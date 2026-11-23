@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
-
+import '../../../core/data/app_storage.dart';
 import '../../../core/domain/app_preferences.dart';
 import '../domain/app_preferences_repository.dart';
 
@@ -12,7 +11,7 @@ final class FileAppPreferencesRepository implements AppPreferencesRepository {
   const FileAppPreferencesRepository();
 
   Future<File> _file() async {
-    final directory = await getApplicationSupportDirectory();
+    final directory = await resolveAppStorageDirectory();
     return File(
       '${directory.path}${Platform.pathSeparator}mikiosk-preferences-v1.json',
     );

@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/app/kiosk_app.dart';
-import 'package:kiosk_pos/app/providers.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
-import 'package:kiosk_pos/features/promotions/domain/promotion_rule.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
-import 'package:kiosk_pos/features/settings/domain/store_configuration.dart';
+import 'package:mikiosk/app/kiosk_app.dart';
+import 'package:mikiosk/app/providers.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/features/promotions/domain/promotion_rule.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/catalog_page_fixture.dart';

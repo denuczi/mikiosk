@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/domain/clock.dart';
-import 'package:kiosk_pos/core/domain/id_generator.dart';
-import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
-import 'package:kiosk_pos/features/settings/domain/initialize_store.dart';
-import 'package:kiosk_pos/features/settings/domain/store_configuration.dart';
-import 'package:kiosk_pos/features/settings/domain/store_configuration_repository.dart';
+import 'package:mikiosk/core/domain/clock.dart';
+import 'package:mikiosk/core/domain/id_generator.dart';
+import 'package:mikiosk/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/features/settings/domain/initialize_store.dart';
+import 'package:mikiosk/features/settings/domain/store_configuration.dart';
+import 'package:mikiosk/features/settings/domain/store_configuration_repository.dart';
 
 final class FixedClock implements Clock {
   @override

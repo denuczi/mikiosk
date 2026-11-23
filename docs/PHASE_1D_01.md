@@ -15,7 +15,7 @@ This release introduces **per-device UI preferences**. They are completely indep
 
 Preferences are serialized to a separate JSON file under the platform's application support directory. The file uses a validated schema version. Changes are committed only when persistence succeeds. A corrupt preferences file is not silently overwritten; the settings screen offers an explicit reset. Writes stage changes and use a temporary recovery copy on Windows. They leave no backups in `~/Descargas`.
 
-No migration or write to the store SQLite database is required. The existing package name `kiosk_pos` stays internal to preserve imports and app storage paths; visible product identity is **Mikiosk**.
+The settings feature requires no SQLite schema migration. The project package is `mikiosk`; the separate identity migration preserves legacy storage as described in README.md.
 
 ## Appearance
 

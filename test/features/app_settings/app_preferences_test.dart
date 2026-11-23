@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/features/app_settings/domain/app_preferences_repository.dart';
-import 'package:kiosk_pos/core/domain/app_preferences.dart';
-import 'package:kiosk_pos/features/app_settings/presentation/app_preferences_controller.dart';
+import 'package:mikiosk/features/app_settings/domain/app_preferences_repository.dart';
+import 'package:mikiosk/core/domain/app_preferences.dart';
+import 'package:mikiosk/features/app_settings/presentation/app_preferences_controller.dart';
 
 final class _InMemoryRepository implements AppPreferencesRepository {
   AppPreferences value = const AppPreferences();

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
+import 'package:mikiosk/core/domain/money.dart';
 
 void main() {
   final ars = Currency('ARS', 2);

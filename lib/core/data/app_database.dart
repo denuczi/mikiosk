@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:path_provider/path_provider.dart';
+
+import 'app_storage.dart';
 
 part 'app_database.g.dart';
 
@@ -142,10 +143,8 @@ final class AppDatabase extends _$AppDatabase {
   /// The app never writes SQLite files beside the Windows executable.
   factory AppDatabase.open() => AppDatabase(
     driftDatabase(
-      name: 'kiosk_pos',
-      native: DriftNativeOptions(
-        databaseDirectory: () async => getApplicationSupportDirectory(),
-      ),
+      name: 'mikiosk',
+      native: DriftNativeOptions(databaseDirectory: resolveAppStorageDirectory),
     ),
   );
 

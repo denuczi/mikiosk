@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/features/regional/domain/country_pack.dart';
 
 Map<String, Object?> fixture() => {
   'schemaVersion': 1,

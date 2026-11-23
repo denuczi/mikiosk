@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/features/sales/domain/draft_cart.dart';
-import 'package:kiosk_pos/features/sales/presentation/widgets/draft_cart_panel.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
-import 'package:kiosk_pos/l10n/generated/app_localizations.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/sales/domain/draft_cart.dart';
+import 'package:mikiosk/features/sales/presentation/widgets/draft_cart_panel.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

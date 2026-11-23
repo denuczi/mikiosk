@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/app/providers.dart';
-import 'package:kiosk_pos/core/data/system_clock.dart';
-import 'package:kiosk_pos/core/data/uuid_v7_generator.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_commands.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_repository.dart';
-import 'package:kiosk_pos/features/catalog/presentation/category_management_screen.dart';
-import 'package:kiosk_pos/features/catalog/presentation/product_management_screen.dart';
-import 'package:kiosk_pos/l10n/generated/app_localizations.dart';
+import 'package:mikiosk/app/providers.dart';
+import 'package:mikiosk/core/data/system_clock.dart';
+import 'package:mikiosk/core/data/uuid_v7_generator.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_commands.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_repository.dart';
+import 'package:mikiosk/features/catalog/presentation/category_management_screen.dart';
+import 'package:mikiosk/features/catalog/presentation/product_management_screen.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Widget tests use a deterministic repository with no SQLite or filesystem I/O.

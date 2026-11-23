@@ -26,11 +26,11 @@ runner **must still be generated** using that SDK. These artifacts could not
 be produced here because Flutter/Dart is absent and the runtime has no
 outbound connection to its SDK download host.
 
-From `~/Descargas/KioskPOS` on Debian, with Flutter 3.50.0 activated:
+From `~/Descargas/mikiosk` on Debian, with Flutter 3.50.0 activated:
 
 ```bash
 flutter --version
-flutter create --platforms=linux --project-name kiosk_pos --org org.kioskpos --no-pub .
+flutter create --platforms=linux --project-name mikiosk --org io.github.denuczi --no-pub .
 flutter pub get
 flutter gen-l10n
 dart run build_runner build
@@ -116,7 +116,7 @@ See `docs/FIX_001_AUDIT.md` for diagnosis, regression coverage and release gates
 
 ## Phase 1B.1: non-fiscal draft pricing
 
-- UI brand **Mikiosk**, neutral Spanish localization, unchanged app/data IDs.
+- UI brand **Mikiosk** and neutral Spanish localization. See project identity below for package and storage migration.
 - Edit whole-unit quantity (1–99999) and percentage discount (0–100) in one
   modal dialog without changing the product itself.
 - Add/remove cart-level discount; calculate subtotal, combined discount and
@@ -127,3 +127,20 @@ See `docs/FIX_001_AUDIT.md` for diagnosis, regression coverage and release gates
 - Requires regeneration of localizations, not Drift or SQLite migrations.
 
 See `docs/PHASE_1B_01.md` for detailed behavior, QA and outstanding scope.
+
+## Project identity and legacy storage
+
+The Dart package, Linux executable and database name are `mikiosk`.
+The Linux application ID is `io.github.denuczi.mikiosk`. Tests import `package:mikiosk/`.
+
+On first launch, storage initialization looks for the legacy `kiosk_pos.sqlite`
+in the current support directory and, on Linux, in the sibling
+`org.kioskpos.kiosk_pos` or `kiosk_pos` directory under the same XDG data home.
+It creates a consistent SQLite backup, including committed WAL transactions,
+and imports local preferences if none exist yet. The backup is staged before
+publication as `mikiosk.sqlite`; existing destination data is never replaced.
+The original database is retained. Close the old app before launching the
+renamed app and use only the new app afterward: the two databases do not sync.
+Migration errors stop initialization instead of silently opening an empty store.
+No SQLite schema version change is needed for a filename or application ID rename.
+Windows packaging has not been generated; its future identifiers must use Mikiosk.

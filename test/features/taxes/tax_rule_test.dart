@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
 
 void main() {
   const id = '00000000-0000-4000-8000-000000000001';

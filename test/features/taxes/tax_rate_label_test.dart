@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rate_label.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rate_label.dart';
 
 void main() {
   test(

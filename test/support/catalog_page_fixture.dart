@@ -1,4 +1,4 @@
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 
 /// Independent UI fixture; does not open SQLite from a widget test.
 Stream<CatalogPage> fixturePage(

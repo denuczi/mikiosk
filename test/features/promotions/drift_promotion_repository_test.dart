@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/promotions/data/drift_promotion_repository.dart';
-import 'package:kiosk_pos/features/promotions/domain/promotion_rule.dart';
+import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/promotions/data/drift_promotion_repository.dart';
+import 'package:mikiosk/features/promotions/domain/promotion_rule.dart';
 
 void main() {
   late AppDatabase db;

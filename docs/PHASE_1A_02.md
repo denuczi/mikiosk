@@ -23,6 +23,6 @@
 
 ## Notes
 
-The project still uses its historical `kiosk_pos` Dart package name and `KioskPOS` directory to avoid breaking persisted paths or imports. Mikiosk is the public-facing name.
+The project uses `mikiosk` as its Dart package and project directory name. Legacy local data is imported by the storage migration described in README.md.
 
 There is no fiscal checkout or finalized sale in this increment. Do not use with real business transactions.

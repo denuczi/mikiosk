@@ -24,8 +24,8 @@
 - Overlapping rules are allowed as configuration drafts. A future audited
   tax engine must explicitly define precedence, combination, exemptions,
   rounding allocation and jurisdictions before activating them.
-- Existing `kiosk_pos` package imports, database name and native bundle IDs
-  are never renamed.
+- Project identity is `mikiosk`. Legacy local storage is imported without
+  deleting the original database; see README.md.
 - A successful full-suite `test/` run, analyzer, formatting, and Linux release
   build on the pinned Flutter SDK are required before acceptance.
 

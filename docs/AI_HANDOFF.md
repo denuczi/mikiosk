@@ -29,10 +29,10 @@ Use these instructions as project context and engineering requirements. Follow a
 - Public product name: **Mikiosk**.
 - Author credit: **Ignacio Sanguina · 2026**.
 - Current package version: `0.1.0+1` in `pubspec.yaml`; inspect it again before reporting a version.
-- Historical internal Dart package: `kiosk_pos`.
-- Historical database name: `kiosk_pos`.
-- The working directory may be named `KioskPOS`.
-- Historical native identifiers must remain stable unless a deliberate migration is designed. They must not become the visible brand.
+- Dart package and Linux executable: `mikiosk`.
+- Database filename: `mikiosk.sqlite`.
+- Linux application ID: `io.github.denuczi.mikiosk`.
+- Legacy storage is imported with a SQLite backup before opening the new database; the original data remains intact. See README.md.
 - About/version displays must read installed package metadata through `package_info_plus`, not duplicate a version literal across screens and platform resources.
 
 ### Vision
@@ -410,7 +410,7 @@ Introduce these when their feature requires them, not as empty scaffolding: `Rec
 
 ### Imports and generation
 
-- Relative imports inside `lib/`; `package:kiosk_pos/...` from tests.
+- Relative imports inside `lib/`; `package:mikiosk/...` from tests.
 - Do not import through paths crossing `lib/`, another package's `src/`, or another feature's infrastructure/presentation.
 - Order `dart:`, package, relative imports, and exports consistently; remove unused imports.
 - Keep public barrels small; never import a feature's barrel from its own internals or create giant re-export hubs.

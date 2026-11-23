@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/core/presentation/money_display.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/core/presentation/money_display.dart';
 
 void main() {
   final usd = Currency('USD', 2);

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/app/kiosk_app.dart';
-import 'package:kiosk_pos/app/providers.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/core/presentation/money_display.dart';
-import 'package:kiosk_pos/core/domain/app_preferences.dart';
-import 'package:kiosk_pos/features/app_settings/presentation/app_preferences_controller.dart';
-import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/app/kiosk_app.dart';
+import 'package:mikiosk/app/providers.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/core/presentation/money_display.dart';
+import 'package:mikiosk/core/domain/app_preferences.dart';
+import 'package:mikiosk/features/app_settings/presentation/app_preferences_controller.dart';
+import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

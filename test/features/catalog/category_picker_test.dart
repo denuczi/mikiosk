@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kiosk_pos/app/widgets/category_picker_dialog.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/l10n/generated/app_localizations.dart';
+import 'package:mikiosk/app/widgets/category_picker_dialog.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
 
 void main() {
   testWidgets('searches 500 categories without rendering 500 tiles', (

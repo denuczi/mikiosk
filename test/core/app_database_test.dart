@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
-import 'package:kiosk_pos/features/settings/data/drift_store_configuration_repository.dart';
-import 'package:kiosk_pos/features/settings/domain/store_configuration.dart';
+import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
+import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 
 void main() {
   late AppDatabase db;

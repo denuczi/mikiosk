@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kiosk_pos/app/widgets/search_shortcuts.dart';
+import 'package:mikiosk/app/widgets/search_shortcuts.dart';
 
 void main() {
   test('Spanish uses Ctrl+B while other locales use Ctrl+S', () {

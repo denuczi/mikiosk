@@ -34,10 +34,9 @@ sales, modifying stock, inventing tax policies, or migrating persistent data.
 
 ## Existing data compatibility
 
-No schema migration, no dependency upgrades, no package name changes. The
-public-facing name is **Mikiosk** while internal package `kiosk_pos`, local file
-`kiosk_pos.sqlite` and bundle identification remain unchanged. Renaming those
-requires a separately planned data migration and Windows packaging review.
+The pricing change requires no schema migration or dependency upgrades.
+The subsequent project rename uses `mikiosk` for package, executable and database
+identity, with legacy local data migration described in README.md.
 
 ## Acceptance / regression tests
 

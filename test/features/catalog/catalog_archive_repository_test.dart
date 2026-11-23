@@ -1,11 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
-import 'package:kiosk_pos/core/data/uuid_v7_generator.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/catalog/data/drift_catalog_repository.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/core/data/uuid_v7_generator.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/catalog/data/drift_catalog_repository.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 
 void main() {
   const deviceId = 'b88a5525-974b-478c-a2dd-9b1b3b322777';

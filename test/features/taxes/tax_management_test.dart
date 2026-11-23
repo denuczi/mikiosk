@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/app/providers.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
-import 'package:kiosk_pos/features/taxes/presentation/tax_management_screen.dart';
-import 'package:kiosk_pos/l10n/generated/app_localizations.dart';
+import 'package:mikiosk/app/providers.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/features/taxes/presentation/tax_management_screen.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

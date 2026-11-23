@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:kiosk_pos/app/providers.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/features/catalog/presentation/category_management_screen.dart';
-import 'package:kiosk_pos/l10n/generated/app_localizations.dart';
+import 'package:mikiosk/app/providers.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/catalog/presentation/category_management_screen.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
 
 void main() {
   testWidgets('category administration searches a list of 500 without tabs', (

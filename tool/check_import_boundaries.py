@@ -17,8 +17,8 @@ for source in features.rglob("*.dart"):
         continue
     owner = source.relative_to(features).parts[0]
     for raw_import in regex.findall(source.read_text(encoding="utf-8")):
-        if raw_import.startswith("package:kiosk_pos/features/"):
-            suffix = raw_import.split("package:kiosk_pos/features/", 1)[1]
+        if raw_import.startswith("package:mikiosk/features/"):
+            suffix = raw_import.split("package:mikiosk/features/", 1)[1]
             parts = pathlib.PurePosixPath(suffix).parts
             if len(parts) >= 3 and parts[0] != owner and parts[1] in ("data", "presentation"):
                 violations.append(f"{source.relative_to(root)} imports {raw_import}")

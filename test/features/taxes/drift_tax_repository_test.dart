@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
-import 'package:kiosk_pos/features/taxes/data/drift_tax_repository.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/features/taxes/data/drift_tax_repository.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
 
 void main() {
   late AppDatabase db;

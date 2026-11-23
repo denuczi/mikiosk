@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/domain/money.dart';
-import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
-import 'package:kiosk_pos/features/promotions/domain/promotion_rule.dart';
-import 'package:kiosk_pos/features/sales/domain/draft_cart.dart';
-import 'package:kiosk_pos/features/sales/domain/price_calculation.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_preview.dart';
-import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
+import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/promotions/domain/promotion_rule.dart';
+import 'package:mikiosk/features/sales/domain/draft_cart.dart';
+import 'package:mikiosk/features/sales/domain/price_calculation.dart';
+import 'package:mikiosk/features/taxes/domain/tax_preview.dart';
+import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
 
 void main() {
   final currency = Currency('USD', 2);

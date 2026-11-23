@@ -1,6 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
+import 'package:mikiosk/core/data/app_database.dart';
 
 /// Previous installations need only an additive schema change to v4.
 void main() {

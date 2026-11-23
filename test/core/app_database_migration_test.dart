@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk_pos/core/data/app_database.dart';
-import 'package:kiosk_pos/features/settings/data/drift_store_configuration_repository.dart';
+import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Opens a real v1 database on disk. An in-memory v2 database cannot prove
@@ -13,7 +13,7 @@ void main() {
     'migrating v1 to v4 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
-        'kiosk_pos_v1_',
+        'mikiosk_v1_',
       );
       addTearDown(() async {
         if (await temporaryDirectory.exists()) {
