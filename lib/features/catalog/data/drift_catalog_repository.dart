@@ -1,0 +1,731 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/data/app_database.dart';
+import '../../../core/domain/id_generator.dart';
+import '../../../core/domain/money.dart';
+import '../domain/catalog_models.dart';
+import '../domain/catalog_repository.dart';
+
+/// Converts domain commands to versioned SQLite writes. Product and barcode
+/// changes share one transaction; a conflicting barcode never creates a
+/// partially persisted product.
+final class DriftCatalogRepository implements CatalogRepository {
+  const DriftCatalogRepository(this._database, this._ids);
+
+  final AppDatabase _database;
+  final IdGenerator _ids;
+
+  /// SQLite owns search, category filters and pagination, keeping UI memory
+  /// bounded independently of the total number of stored products.
+  @override
+  Stream<CatalogPage> watchPage(CatalogPageQuery query) {
+    if (query.offset < 0 || query.limit < 1 || query.limit > 100) {
+      throw RangeError('Invalid catalog page offset or limit');
+    }
+    final predicate = _pagePredicate(query);
+    final count = _database.customSelect(
+      'SELECT COUNT(*) AS total FROM catalog_products p WHERE ${predicate.sql}',
+      variables: predicate.variables,
+      readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+    );
+    return count.watchSingle().asyncMap((row) async {
+      final total = row.read<int>('total');
+      if (total == 0 || query.offset >= total) {
+        return CatalogPage(items: const <CatalogItem>[], total: total);
+      }
+      final archived = query.scope == CatalogPageScope.archived;
+      final barcodeJoin = archived
+          ? 'b.product_id = p.id AND b.deleted_at = p.deleted_at'
+          : 'b.product_id = p.id AND b.deleted_at IS NULL';
+      final rows = await _database
+          .customSelect(
+            'SELECT p.id, p.name, p.category_id, p.price_minor, '
+            'p.currency_code, p.currency_fraction_digits, p.is_active, '
+            'p.row_version, b.value AS barcode '
+            'FROM catalog_products p '
+            'LEFT JOIN catalog_barcodes b ON $barcodeJoin '
+            'WHERE ${predicate.sql} '
+            'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC '
+            'LIMIT ? OFFSET ?',
+            variables: [
+              ...predicate.variables,
+              Variable.withInt(query.limit),
+              Variable.withInt(query.offset),
+            ],
+            readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+          )
+          .get();
+      // The catalog currently enforces one active barcode per item. Archived
+      // product barcodes are also selected by matching their deletion stamp.
+      return CatalogPage(
+        items: List<CatalogItem>.unmodifiable(rows.map(_pageItem)),
+        total: total,
+      );
+    });
+  }
+
+  @override
+  Future<CatalogItem?> findSellableByBarcode(String barcode) async {
+    if (barcode.isEmpty) return null;
+    final rows = await _database
+        .customSelect(
+          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'p.currency_code, p.currency_fraction_digits, p.is_active, '
+          'p.row_version, b.value AS barcode '
+          'FROM catalog_barcodes b '
+          'JOIN catalog_products p ON p.id = b.product_id '
+          'WHERE b.value = ? AND b.deleted_at IS NULL '
+          'AND p.deleted_at IS NULL AND p.is_active = 1 LIMIT 1',
+          variables: [Variable.withString(barcode)],
+          readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+        )
+        .get();
+    return rows.isEmpty ? null : _pageItem(rows.first);
+  }
+
+  ({String sql, List<Variable<Object>> variables}) _pagePredicate(
+    CatalogPageQuery query,
+  ) {
+    final clauses = <String>[];
+    final variables = <Variable<Object>>[];
+    switch (query.scope) {
+      case CatalogPageScope.archived:
+        clauses.add('p.deleted_at IS NOT NULL');
+      case CatalogPageScope.sellable:
+      case CatalogPageScope.active:
+        clauses.add('p.deleted_at IS NULL AND p.is_active = 1');
+      case CatalogPageScope.inactive:
+        clauses.add('p.deleted_at IS NULL AND p.is_active = 0');
+      case CatalogPageScope.live:
+        clauses.add('p.deleted_at IS NULL');
+    }
+    if (query.categoryId case final id?) {
+      clauses.add('p.category_id = ?');
+      variables.add(Variable.withString(id));
+    }
+    final search = query.search.trim();
+    if (search.isNotEmpty) {
+      // Escaping LIKE metacharacters prevents literal user searches such as
+      // '%' or '_' from matching arbitrary entries.
+      final escaped = search
+          .replaceAll(r'\', r'\\')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      final pattern = '%$escaped%';
+      final barcodeDeletionCondition = query.scope == CatalogPageScope.archived
+          ? 'bs.deleted_at = p.deleted_at'
+          : 'bs.deleted_at IS NULL';
+      clauses.add(
+        '('
+        r"p.name LIKE ? ESCAPE '\' COLLATE NOCASE OR "
+        'EXISTS (SELECT 1 FROM catalog_barcodes bs '
+        'WHERE bs.product_id = p.id AND '
+        '$barcodeDeletionCondition '
+        r"AND bs.value LIKE ? ESCAPE '\' COLLATE NOCASE))",
+      );
+      variables.add(Variable.withString(pattern));
+      variables.add(Variable.withString(pattern));
+    }
+    return (sql: clauses.join(' AND '), variables: variables);
+  }
+
+  CatalogItem _pageItem(QueryRow row) => CatalogItem(
+    id: row.read<String>('id'),
+    name: row.read<String>('name'),
+    categoryId: row.readNullable<String>('category_id'),
+    price: Money(
+      row.read<int>('price_minor'),
+      Currency(
+        row.read<String>('currency_code'),
+        row.read<int>('currency_fraction_digits'),
+      ),
+    ),
+    barcode: row.readNullable<String>('barcode'),
+    isActive: row.read<bool>('is_active'),
+    rowVersion: row.read<int>('row_version'),
+  );
+
+  @override
+  Stream<List<CatalogItem>> watchItems() => _watchProducts(archived: false);
+
+  @override
+  Stream<List<CatalogItem>> watchArchivedItems() =>
+      _watchProducts(archived: true);
+
+  Stream<List<CatalogItem>> _watchProducts({required bool archived}) {
+    final query = _database.select(_database.catalogProducts).join([
+      leftOuterJoin(
+        _database.catalogBarcodes,
+        _database.catalogBarcodes.productId.equalsExp(
+              _database.catalogProducts.id,
+            ) &
+            (archived
+                ? _database.catalogBarcodes.deletedAt.equalsExp(
+                    _database.catalogProducts.deletedAt,
+                  )
+                : _database.catalogBarcodes.deletedAt.isNull()),
+      ),
+    ]);
+    query.where(
+      archived
+          ? _database.catalogProducts.deletedAt.isNotNull()
+          : _database.catalogProducts.deletedAt.isNull(),
+    );
+    query.orderBy([OrderingTerm.asc(_database.catalogProducts.name)]);
+    return query.watch().map((rows) {
+      final items = <String, CatalogItem>{};
+      for (final row in rows) {
+        final product = row.readTable(_database.catalogProducts);
+        final barcode = row.readTableOrNull(_database.catalogBarcodes);
+        items.putIfAbsent(
+          product.id,
+          () => CatalogItem(
+            id: product.id,
+            name: product.name,
+            price: Money(
+              product.priceMinor,
+              Currency(product.currencyCode, product.currencyFractionDigits),
+            ),
+            categoryId: product.categoryId,
+            barcode: barcode?.value,
+            isActive: product.isActive,
+            rowVersion: product.rowVersion,
+          ),
+        );
+      }
+      return List.unmodifiable(items.values);
+    });
+  }
+
+  @override
+  Stream<List<ProductCategory>> watchCategories() {
+    final query = _database.select(_database.catalogCategories)
+      ..where((category) => category.deletedAt.isNull())
+      ..orderBy([(category) => OrderingTerm.asc(category.name)]);
+    return query.watch().map(
+      (rows) => List.unmodifiable(
+        rows.map(
+          (row) => ProductCategory(
+            id: row.id,
+            name: row.name,
+            rowVersion: row.rowVersion,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Stream<List<ProductCategory>> watchArchivedCategories() {
+    final query = _database.select(_database.catalogCategories)
+      ..where((category) => category.deletedAt.isNotNull())
+      ..orderBy([(category) => OrderingTerm.asc(category.name)]);
+    return query.watch().map(
+      (rows) => List.unmodifiable(
+        rows.map(
+          (row) => ProductCategory(
+            id: row.id,
+            name: row.name,
+            rowVersion: row.rowVersion,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Stream<Map<String, int>> watchCategoryProductCounts() {
+    return _database
+        .customSelect(
+          'SELECT category_id, COUNT(*) AS total FROM catalog_products '
+          'WHERE deleted_at IS NULL AND category_id IS NOT NULL '
+          'GROUP BY category_id',
+          readsFrom: {_database.catalogProducts},
+        )
+        .watch()
+        .map(
+          (rows) => Map.unmodifiable({
+            for (final row in rows)
+              row.read<String>('category_id'): row.read<int>('total'),
+          }),
+        );
+  }
+
+  @override
+  Future<int> countProductsInCategory(String categoryId) async {
+    final row = await _database
+        .customSelect(
+          'SELECT COUNT(*) AS total FROM catalog_products '
+          'WHERE category_id = ? AND deleted_at IS NULL',
+          variables: [Variable.withString(categoryId)],
+          readsFrom: {_database.catalogProducts},
+        )
+        .getSingle();
+    return row.read<int>('total');
+  }
+
+  @override
+  Future<void> archiveItem(
+    CatalogItem item, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      // Keep this tombstone distinct from previously retired barcodes even
+      // when two edits happen in the same clock millisecond.
+      final previous = await _database
+          .customSelect(
+            'SELECT COALESCE(MAX(deleted_at), -1) AS latest '
+            'FROM catalog_barcodes WHERE product_id = ?',
+            variables: [Variable.withString(item.id)],
+          )
+          .getSingle();
+      final lastBarcodeDeletion = previous.read<int>('latest');
+      final archiveAt = timestampUtcMs <= lastBarcodeDeletion
+          ? lastBarcodeDeletion + 1
+          : timestampUtcMs;
+      final updated =
+          await (_database.update(_database.catalogProducts)..where(
+                (row) =>
+                    row.id.equals(item.id) &
+                    row.deletedAt.isNull() &
+                    row.rowVersion.equals(item.rowVersion),
+              ))
+              .write(
+                CatalogProductsCompanion(
+                  deletedAt: Value(archiveAt),
+                  updatedAt: Value(archiveAt),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(item.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      // Preserve archived barcode rows, but release their active uniqueness.
+      // Restoring checks availability before reactivating the exact old codes.
+      await _database.customUpdate(
+        'UPDATE catalog_barcodes SET deleted_at = ?, updated_at = ?, '
+        'device_id = ?, row_version = row_version + 1 '
+        'WHERE product_id = ? AND deleted_at IS NULL',
+        variables: [
+          Variable.withInt(archiveAt),
+          Variable.withInt(archiveAt),
+          Variable.withString(deviceId),
+          Variable.withString(item.id),
+        ],
+        updates: {_database.catalogBarcodes},
+      );
+    });
+  }
+
+  @override
+  Future<void> restoreItem(
+    CatalogItem item, {
+    required String deviceId,
+    required int timestampUtcMs,
+    bool withoutBarcode = false,
+  }) async {
+    await _database.transaction(() async {
+      final stored =
+          await (_database.select(_database.catalogProducts)..where(
+                (row) =>
+                    row.id.equals(item.id) &
+                    row.deletedAt.isNotNull() &
+                    row.rowVersion.equals(item.rowVersion),
+              ))
+              .getSingleOrNull();
+      if (stored == null || stored.deletedAt == null) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      await _requireActiveCategory(stored.categoryId);
+      // Only barcodes archived by this deletion are candidates for restore;
+      // earlier edited-out barcodes remain tombstoned.
+      final archivedCodes =
+          await (_database.select(_database.catalogBarcodes)..where(
+                (code) =>
+                    code.productId.equals(item.id) &
+                    code.deletedAt.equals(stored.deletedAt!),
+              ))
+              .get();
+      if (!withoutBarcode) {
+        // The current catalog supports one active barcode per product. If
+        // historical timestamps collide, do not resurrect extra old codes.
+        if (archivedCodes.length > 1) {
+          throw const CatalogException(CatalogErrorCode.staleRecord);
+        }
+        for (final code in archivedCodes) {
+          await _requireAvailableBarcode(
+            code.value,
+            excludingProductId: item.id,
+          );
+        }
+      }
+      final updated =
+          await (_database.update(_database.catalogProducts)..where(
+                (row) =>
+                    row.id.equals(item.id) &
+                    row.deletedAt.equals(stored.deletedAt!) &
+                    row.rowVersion.equals(item.rowVersion),
+              ))
+              .write(
+                CatalogProductsCompanion(
+                  deletedAt: const Value<int?>(null),
+                  updatedAt: Value(timestampUtcMs),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(item.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      if (!withoutBarcode) {
+        for (final code in archivedCodes) {
+          final restored =
+              await (_database.update(_database.catalogBarcodes)..where(
+                    (row) =>
+                        row.id.equals(code.id) &
+                        row.deletedAt.equals(stored.deletedAt!) &
+                        row.rowVersion.equals(code.rowVersion),
+                  ))
+                  .write(
+                    CatalogBarcodesCompanion(
+                      deletedAt: const Value<int?>(null),
+                      updatedAt: Value(timestampUtcMs),
+                      deviceId: Value(deviceId),
+                      rowVersion: Value(code.rowVersion + 1),
+                    ),
+                  );
+          if (restored != 1) {
+            throw const CatalogException(CatalogErrorCode.staleRecord);
+          }
+        }
+      }
+    });
+  }
+
+  @override
+  Future<void> archiveCategory(
+    ProductCategory category, {
+    required String deviceId,
+    required int timestampUtcMs,
+    bool unassignProducts = false,
+    int? expectedLinkedProducts,
+  }) async {
+    await _database.transaction(() async {
+      final linkedProducts = await countProductsInCategory(category.id);
+      if (expectedLinkedProducts != null &&
+          expectedLinkedProducts != linkedProducts) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      if (linkedProducts > 0 && !unassignProducts) {
+        throw const CatalogException(CatalogErrorCode.categoryHasProducts);
+      }
+      final updated =
+          await (_database.update(_database.catalogCategories)..where(
+                (row) =>
+                    row.id.equals(category.id) &
+                    row.deletedAt.isNull() &
+                    row.rowVersion.equals(category.rowVersion),
+              ))
+              .write(
+                CatalogCategoriesCompanion(
+                  deletedAt: Value(timestampUtcMs),
+                  updatedAt: Value(timestampUtcMs),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(category.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      if (linkedProducts > 0) {
+        // Unassignment is a separate explicit choice from the confirmation UI.
+        // Every live product version is advanced to invalidate stale editors.
+        final moved = await _database.customUpdate(
+          'UPDATE catalog_products SET category_id = NULL, '
+          'updated_at = ?, device_id = ?, row_version = row_version + 1 '
+          'WHERE category_id = ? AND deleted_at IS NULL',
+          variables: [
+            Variable.withInt(timestampUtcMs),
+            Variable.withString(deviceId),
+            Variable.withString(category.id),
+          ],
+          updates: {_database.catalogProducts},
+        );
+        if (moved != linkedProducts) {
+          throw const CatalogException(CatalogErrorCode.staleRecord);
+        }
+      }
+    });
+  }
+
+  @override
+  Future<void> restoreCategory(
+    ProductCategory category, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      final duplicate = await _database
+          .customSelect(
+            'SELECT id FROM catalog_categories WHERE lower(name) = lower(?) '
+            'AND deleted_at IS NULL AND id != ? LIMIT 1',
+            variables: [
+              Variable.withString(category.name),
+              Variable.withString(category.id),
+            ],
+          )
+          .getSingleOrNull();
+      if (duplicate != null) {
+        throw const CatalogException(CatalogErrorCode.invalidCategory);
+      }
+      final updated =
+          await (_database.update(_database.catalogCategories)..where(
+                (row) =>
+                    row.id.equals(category.id) &
+                    row.deletedAt.isNotNull() &
+                    row.rowVersion.equals(category.rowVersion),
+              ))
+              .write(
+                CatalogCategoriesCompanion(
+                  deletedAt: const Value<int?>(null),
+                  updatedAt: Value(timestampUtcMs),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(category.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+    });
+  }
+
+  @override
+  Future<void> insertItem(
+    CatalogItem item, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      if (item.price.minorUnits < 0) {
+        throw const CatalogException(CatalogErrorCode.invalidPrice);
+      }
+      await _requireActiveCategory(item.categoryId);
+      await _requireAvailableBarcode(item.barcode);
+      await _database
+          .into(_database.catalogProducts)
+          .insert(
+            CatalogProductsCompanion.insert(
+              id: item.id,
+              name: item.name,
+              categoryId: Value(item.categoryId),
+              priceMinor: item.price.minorUnits,
+              currencyCode: item.price.currency.code,
+              currencyFractionDigits: item.price.currency.fractionDigits,
+              isActive: Value(item.isActive),
+              deviceId: deviceId,
+              createdAt: timestampUtcMs,
+              updatedAt: timestampUtcMs,
+              rowVersion: 1,
+            ),
+          );
+      if (item.barcode case final barcode?) {
+        await _insertBarcode(item.id, barcode, deviceId, timestampUtcMs);
+      }
+    });
+  }
+
+  @override
+  Future<void> updateItem(
+    CatalogItem item, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      if (item.price.minorUnits < 0) {
+        throw const CatalogException(CatalogErrorCode.invalidPrice);
+      }
+      await _requireActiveCategory(item.categoryId);
+      await _requireAvailableBarcode(item.barcode, excludingProductId: item.id);
+      final updated =
+          await (_database.update(_database.catalogProducts)..where(
+                (product) =>
+                    product.id.equals(item.id) &
+                    product.deletedAt.isNull() &
+                    product.rowVersion.equals(item.rowVersion),
+              ))
+              .write(
+                CatalogProductsCompanion(
+                  name: Value(item.name),
+                  categoryId: Value(item.categoryId),
+                  priceMinor: Value(item.price.minorUnits),
+                  currencyCode: Value(item.price.currency.code),
+                  currencyFractionDigits: Value(
+                    item.price.currency.fractionDigits,
+                  ),
+                  isActive: Value(item.isActive),
+                  deviceId: Value(deviceId),
+                  updatedAt: Value(timestampUtcMs),
+                  rowVersion: Value(item.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+
+      final oldBarcodes =
+          await (_database.select(_database.catalogBarcodes)..where(
+                (code) =>
+                    code.productId.equals(item.id) & code.deletedAt.isNull(),
+              ))
+              .get();
+      if (oldBarcodes.length == 1 && oldBarcodes.single.value == item.barcode) {
+        return;
+      }
+      for (final oldCode in oldBarcodes) {
+        await (_database.update(
+          _database.catalogBarcodes,
+        )..where((code) => code.id.equals(oldCode.id))).write(
+          CatalogBarcodesCompanion(
+            deletedAt: Value(timestampUtcMs),
+            updatedAt: Value(timestampUtcMs),
+            rowVersion: Value(oldCode.rowVersion + 1),
+          ),
+        );
+      }
+      if (item.barcode case final barcode?) {
+        await _insertBarcode(item.id, barcode, deviceId, timestampUtcMs);
+      }
+    });
+  }
+
+  @override
+  Future<void> insertCategory(
+    ProductCategory category, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      final existing = await _database
+          .customSelect(
+            'SELECT id FROM catalog_categories '
+            'WHERE lower(name) = lower(?) AND deleted_at IS NULL LIMIT 1',
+            variables: [Variable.withString(category.name)],
+          )
+          .getSingleOrNull();
+      if (existing != null) {
+        throw const CatalogException(CatalogErrorCode.invalidCategory);
+      }
+      await _database
+          .into(_database.catalogCategories)
+          .insert(
+            CatalogCategoriesCompanion.insert(
+              id: category.id,
+              name: category.name,
+              deviceId: deviceId,
+              createdAt: timestampUtcMs,
+              updatedAt: timestampUtcMs,
+              rowVersion: 1,
+            ),
+          );
+    });
+  }
+
+  @override
+  Future<void> updateCategory(
+    ProductCategory category, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    await _database.transaction(() async {
+      // Enforce uniqueness even if two editors attempt the same name.
+      final duplicate = await _database
+          .customSelect(
+            'SELECT id FROM catalog_categories '
+            'WHERE lower(name) = lower(?) AND deleted_at IS NULL AND id != ? LIMIT 1',
+            variables: [
+              Variable.withString(category.name),
+              Variable.withString(category.id),
+            ],
+          )
+          .getSingleOrNull();
+      if (duplicate != null) {
+        throw const CatalogException(CatalogErrorCode.invalidCategory);
+      }
+      final count =
+          await (_database.update(_database.catalogCategories)..where(
+                (row) =>
+                    row.id.equals(category.id) &
+                    row.deletedAt.isNull() &
+                    row.rowVersion.equals(category.rowVersion),
+              ))
+              .write(
+                CatalogCategoriesCompanion(
+                  name: Value(category.name),
+                  updatedAt: Value(timestampUtcMs),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(category.rowVersion + 1),
+                ),
+              );
+      if (count != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+    });
+  }
+
+  Future<void> _requireActiveCategory(String? categoryId) async {
+    if (categoryId == null) return;
+    final exists =
+        await (_database.select(_database.catalogCategories)..where(
+              (category) =>
+                  category.id.equals(categoryId) & category.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (exists == null) {
+      throw const CatalogException(CatalogErrorCode.invalidCategory);
+    }
+  }
+
+  Future<void> _requireAvailableBarcode(
+    String? barcode, {
+    String? excludingProductId,
+  }) async {
+    if (barcode == null) return;
+    final existing =
+        await (_database.select(_database.catalogBarcodes)..where(
+              (code) => code.value.equals(barcode) & code.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (existing != null && existing.productId != excludingProductId) {
+      throw const CatalogException(CatalogErrorCode.duplicateBarcode);
+    }
+  }
+
+  Future<void> _insertBarcode(
+    String productId,
+    String barcode,
+    String deviceId,
+    int timestampUtcMs,
+  ) async {
+    await _database
+        .into(_database.catalogBarcodes)
+        .insert(
+          CatalogBarcodesCompanion.insert(
+            id: _ids.next(),
+            productId: productId,
+            value: barcode,
+            symbology: switch (barcode.length) {
+              8 when RegExp(r'^\d+$').hasMatch(barcode) => 'EAN8',
+              12 when RegExp(r'^\d+$').hasMatch(barcode) => 'UPCA',
+              13 when RegExp(r'^\d+$').hasMatch(barcode) => 'EAN13',
+              _ => 'CODE128',
+            },
+            deviceId: deviceId,
+            createdAt: timestampUtcMs,
+            updatedAt: timestampUtcMs,
+            rowVersion: 1,
+          ),
+        );
+  }
+}

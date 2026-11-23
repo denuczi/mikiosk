@@ -1,0 +1,110 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kiosk_pos/app/kiosk_app.dart';
+import 'package:kiosk_pos/app/providers.dart';
+import 'package:kiosk_pos/core/domain/money.dart';
+import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
+import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
+import 'package:kiosk_pos/features/promotions/domain/promotion_rule.dart';
+import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
+import 'package:kiosk_pos/features/settings/domain/store_configuration.dart';
+import 'package:kiosk_pos/features/sales/presentation/widgets/draft_cart_panel.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/catalog_page_fixture.dart';
+
+void main() {
+  testWidgets(
+    'catalog renders without product images and checkout remains disabled',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final pack = CountryPack.fromJson({
+        'schemaVersion': 1,
+        'id': 'generic',
+        'version': 1,
+        'locale': 'en',
+        'currency': <String, Object?>{'code': 'USD', 'fractionDigits': 2},
+        'receipt': <String, Object?>{'fiscalMode': 'non_fiscal'},
+        'taxes': <Object?>[],
+        'cashRoundingMinorUnits': 1,
+      });
+      final store = StoreConfiguration(
+        id: '1db18e77-8142-42b7-b3d6-a00be0b2c2ef',
+        businessName: 'Corner shop',
+        countryPackId: 'generic',
+        countryPackVersion: 1,
+        currencyCode: 'USD',
+        locale: 'en',
+        deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+        createdAtUtcMs: 1795262400000,
+        updatedAtUtcMs: 1795262400000,
+        rowVersion: 1,
+      );
+      final product = CatalogItem(
+        id: 'product-1',
+        name: 'Rice without photo',
+        price: Money(349, pack.currency),
+        categoryId: null,
+        barcode: null,
+        isActive: true,
+        rowVersion: 1,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            countryPackProvider.overrideWithValue(pack),
+            appDatabaseProvider.overrideWith(
+              (ref) =>
+                  throw StateError('Unexpected SQLite access in widget test'),
+            ),
+            storeConfigurationProvider.overrideWith((ref) async => store),
+            promotionRulesProvider.overrideWith(
+              (ref) => Stream.value(<PromotionRule>[]),
+            ),
+
+            taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
+            catalogPageProvider.overrideWith(
+              (ref, query) => fixturePage([product], query),
+            ),
+            catalogCategoriesProvider.overrideWith(
+              (ref) => Stream.value(<ProductCategory>[]),
+            ),
+          ],
+          child: const KioskApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Corner shop'), findsWidgets);
+      expect(find.text('Rice without photo'), findsOneWidget);
+      // An empty cart intentionally does not render the checkout summary.
+      expect(find.text('Checkout not available yet'), findsNothing);
+      await tester.tap(find.byKey(const Key('add-product-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rice without photo'), findsNWidgets(2));
+      expect(find.text(r'$ 3.49'), findsWidgets);
+      // Checkout appears in the populated draft, remains non-functional.
+      final cartScrollable = find
+          .descendant(
+            of: find.byType(DraftCartPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('cart-estimated-total-amount')),
+        160,
+        scrollable: cartScrollable,
+        maxScrolls: 15,
+      );
+      await tester.pump();
+      final checkoutText = find.text('Checkout not available yet');
+      expect(checkoutText, findsOneWidget);
+      final checkoutButton = find
+          .ancestor(of: checkoutText, matching: find.byType(FilledButton))
+          .first;
+      expect(tester.widget<FilledButton>(checkoutButton).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Image), findsNothing);
+    },
+  );
+}

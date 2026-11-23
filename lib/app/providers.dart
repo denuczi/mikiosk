@@ -1,0 +1,171 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/data/app_database.dart';
+import '../core/data/system_clock.dart';
+import '../core/data/uuid_v7_generator.dart';
+import '../features/app_settings/presentation/app_preferences_controller.dart';
+import '../features/catalog/data/drift_catalog_repository.dart';
+import '../features/catalog/domain/catalog_commands.dart';
+import '../features/catalog/domain/catalog_models.dart';
+import '../features/catalog/domain/catalog_repository.dart';
+import '../features/regional/domain/country_pack.dart';
+import '../features/promotions/data/drift_promotion_repository.dart';
+import '../features/promotions/domain/promotion_commands.dart';
+import '../features/promotions/domain/promotion_repository.dart';
+import '../features/promotions/domain/promotion_rule.dart';
+import '../features/taxes/data/drift_tax_repository.dart';
+import '../features/taxes/domain/tax_commands.dart';
+import '../features/taxes/domain/tax_repository.dart';
+import '../features/taxes/domain/tax_rule.dart';
+import '../features/settings/data/drift_store_configuration_repository.dart';
+import '../features/settings/domain/initialize_store.dart';
+import '../features/settings/domain/store_configuration.dart';
+import '../features/settings/domain/store_configuration_repository.dart';
+
+/// Widgets/tests without a real bootstrap use an in-memory preference store.
+/// main.dart overrides this provider with a disk-backed controller.
+final appPreferencesControllerProvider = Provider<AppPreferencesController>((
+  ref,
+) {
+  final controller = AppPreferencesController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+/// Must be overridden during bootstrap; missing assets are a startup error.
+final countryPackProvider = Provider<CountryPack>(
+  (ref) => throw StateError('Country pack was not loaded at startup'),
+);
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase.open();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final storeConfigurationRepositoryProvider =
+    Provider<StoreConfigurationRepository>(
+      (ref) =>
+          DriftStoreConfigurationRepository(ref.watch(appDatabaseProvider)),
+    );
+
+final storeConfigurationProvider = FutureProvider<StoreConfiguration?>(
+  (ref) => ref.watch(storeConfigurationRepositoryProvider).load(),
+);
+
+final initializeStoreProvider = Provider<InitializeStore>((ref) {
+  return InitializeStore(
+    repository: ref.watch(storeConfigurationRepositoryProvider),
+    clock: const SystemClock(),
+    ids: const UuidV7Generator(),
+    countryPack: ref.watch(countryPackProvider),
+  );
+});
+
+/// Persisted catalog streams update only when the relevant SQLite tables change.
+final catalogRepositoryProvider = Provider<CatalogRepository>(
+  (ref) => DriftCatalogRepository(
+    ref.watch(appDatabaseProvider),
+    const UuidV7Generator(),
+  ),
+);
+
+/// Family providers key subscriptions by filter and page; old pages are
+/// disposed when the user navigates or changes a search query.
+final catalogPageProvider = StreamProvider.autoDispose
+    .family<CatalogPage, CatalogPageQuery>(
+      (ref, query) => ref.watch(catalogRepositoryProvider).watchPage(query),
+    );
+
+final catalogItemsProvider = StreamProvider<List<CatalogItem>>(
+  (ref) => ref.watch(catalogRepositoryProvider).watchItems(),
+);
+
+final catalogCategoriesProvider = StreamProvider<List<ProductCategory>>(
+  (ref) => ref.watch(catalogRepositoryProvider).watchCategories(),
+);
+
+/// Archive streams are subscribed only while an archive view is visible.
+final catalogCategoryCountsProvider =
+    StreamProvider.autoDispose<Map<String, int>>(
+      (ref) =>
+          ref.watch(catalogRepositoryProvider).watchCategoryProductCounts(),
+    );
+
+final archivedCatalogItemsProvider =
+    StreamProvider.autoDispose<List<CatalogItem>>(
+      (ref) => ref.watch(catalogRepositoryProvider).watchArchivedItems(),
+    );
+
+final archivedCatalogCategoriesProvider =
+    StreamProvider.autoDispose<List<ProductCategory>>(
+      (ref) => ref.watch(catalogRepositoryProvider).watchArchivedCategories(),
+    );
+
+final catalogCommandsProvider = FutureProvider<CatalogCommands>((ref) async {
+  final store = await ref.watch(storeConfigurationProvider.future);
+  if (store == null) throw StateError('The store must be configured first');
+  final pack = ref.watch(countryPackProvider);
+  if (store.currencyCode != pack.currency.code ||
+      store.countryPackId != pack.id ||
+      store.countryPackVersion != pack.version) {
+    throw StateError('Active country pack does not match the saved store');
+  }
+  return CatalogCommands(
+    repository: ref.watch(catalogRepositoryProvider),
+    clock: const SystemClock(),
+    ids: const UuidV7Generator(),
+    currency: pack.currency,
+    deviceId: store.deviceId,
+  );
+});
+
+/// Local promotional rules are not fetched by loading the product catalog.
+final promotionRepositoryProvider = Provider<PromotionRepository>(
+  (ref) => DriftPromotionRepository(ref.watch(appDatabaseProvider)),
+);
+
+final promotionRulesProvider = StreamProvider<List<PromotionRule>>(
+  (ref) => ref.watch(promotionRepositoryProvider).watchRules(),
+);
+
+final promotionCommandsProvider = FutureProvider<PromotionCommands>((
+  ref,
+) async {
+  final store = await ref.watch(storeConfigurationProvider.future);
+  if (store == null) throw StateError('The store must be configured first');
+  final pack = ref.watch(countryPackProvider);
+  if (store.currencyCode != pack.currency.code) {
+    throw StateError(
+      'Store currency does not match the configured country pack',
+    );
+  }
+  return PromotionCommands(
+    repository: ref.watch(promotionRepositoryProvider),
+    clock: const SystemClock(),
+    ids: const UuidV7Generator(),
+    currency: pack.currency,
+    deviceId: store.deviceId,
+  );
+});
+
+/// Tax rules are configuration-only. Neither this provider nor the POS
+/// provides an automatic tax-calculation path in this milestone.
+final taxRepositoryProvider = Provider<TaxRepository>(
+  (ref) => DriftTaxRepository(ref.watch(appDatabaseProvider)),
+);
+
+final taxRulesProvider = StreamProvider.autoDispose<List<TaxRule>>(
+  (ref) => ref.watch(taxRepositoryProvider).watchRules(),
+);
+
+final taxCommandsProvider = FutureProvider<TaxCommands>((ref) async {
+  final store = await ref.watch(storeConfigurationProvider.future);
+  if (store == null) throw StateError('The store must be configured first');
+  return TaxCommands(
+    repository: ref.watch(taxRepositoryProvider),
+    clock: const SystemClock(),
+    ids: const UuidV7Generator(),
+    deviceId: store.deviceId,
+  );
+});

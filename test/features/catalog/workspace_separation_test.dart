@@ -1,0 +1,261 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kiosk_pos/app/kiosk_app.dart';
+import 'package:kiosk_pos/app/providers.dart';
+import 'package:kiosk_pos/core/domain/money.dart';
+import 'package:kiosk_pos/features/catalog/domain/catalog_models.dart';
+import 'package:kiosk_pos/features/regional/domain/country_pack.dart';
+import 'package:kiosk_pos/features/promotions/domain/promotion_rule.dart';
+import 'package:kiosk_pos/features/taxes/domain/tax_rule.dart';
+import 'package:kiosk_pos/features/settings/domain/store_configuration.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/catalog_page_fixture.dart';
+
+void main() {
+  for (final width in <double>[920, 1440]) {
+    testWidgets(
+      'separate POS and product management preserve the cart at $width px',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final pack = CountryPack.fromJson({
+          'schemaVersion': 1,
+          'id': 'generic',
+          'version': 1,
+          'locale': 'en',
+          'currency': <String, Object?>{'code': 'USD', 'fractionDigits': 2},
+          'receipt': <String, Object?>{'fiscalMode': 'non_fiscal'},
+          'taxes': <Object?>[],
+          'cashRoundingMinorUnits': 1,
+        });
+        final store = StoreConfiguration(
+          id: '1db18e77-8142-42b7-b3d6-a00be0b2c2ef',
+          businessName: 'Corner shop',
+          countryPackId: 'generic',
+          countryPackVersion: 1,
+          currencyCode: 'USD',
+          locale: 'en',
+          deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+          createdAtUtcMs: 1795262400000,
+          updatedAtUtcMs: 1795262400000,
+          rowVersion: 1,
+        );
+        final item = CatalogItem(
+          id: 'product-1',
+          name: 'Rice without picture',
+          price: Money(349, pack.currency),
+          categoryId: null,
+          barcode: '4006381333931',
+          isActive: true,
+          rowVersion: 1,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              countryPackProvider.overrideWithValue(pack),
+              storeConfigurationProvider.overrideWith((ref) async => store),
+              promotionRulesProvider.overrideWith(
+                (ref) => Stream.value(<PromotionRule>[]),
+              ),
+
+              taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
+              catalogPageProvider.overrideWith(
+                (ref, query) => fixturePage([item], query),
+              ),
+              catalogCategoriesProvider.overrideWith(
+                (ref) => Stream.value(<ProductCategory>[]),
+              ),
+              catalogCategoryCountsProvider.overrideWith(
+                (ref) => Stream.value(<String, int>{}),
+              ),
+            ],
+            child: const KioskApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('manage-add-product')), findsNothing);
+        expect(find.byKey(const Key('manage-add-category')), findsNothing);
+        expect(find.byKey(const Key('add-product-1')), findsOneWidget);
+        expect(find.text('Categories: All'), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('catalog-search')))
+              .focusNode
+              ?.hasFocus,
+          isTrue,
+        );
+        await tester.tap(find.byKey(const Key('add-product-1')));
+        await tester.pumpAndSettle();
+        expect(find.text(r'$ 3.49'), findsWidgets);
+        await tester.tap(find.byKey(const Key('nav-products')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('manage-add-product')), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('manage-search')))
+              .focusNode
+              ?.hasFocus,
+          isTrue,
+        );
+        expect(find.byKey(const Key('manage-categories')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('manage-categories')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('category-add')), findsOneWidget);
+        expect(find.byKey(const Key('manage-add-product')), findsNothing);
+        await tester.tap(find.byKey(const Key('categories-back')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('manage-add-product')), findsOneWidget);
+        expect(
+          find.byKey(const Key('manage-product-product-1')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('add-product-1')), findsNothing);
+        expect(find.byType(Image), findsNothing);
+        await tester.tap(find.byKey(const Key('nav-pos')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('add-product-1')), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('catalog-search')))
+              .focusNode
+              ?.hasFocus,
+          isTrue,
+        );
+        expect(find.text('Checkout not available yet'), findsOneWidget);
+        expect(find.text(r'$ 3.49'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('inactive products remain manageable but cannot be sold', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(920, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pack = CountryPack.fromJson({
+      'schemaVersion': 1,
+      'id': 'generic',
+      'version': 1,
+      'locale': 'en',
+      'currency': <String, Object?>{'code': 'USD', 'fractionDigits': 2},
+      'receipt': <String, Object?>{'fiscalMode': 'non_fiscal'},
+      'taxes': <Object?>[],
+      'cashRoundingMinorUnits': 1,
+    });
+    final store = StoreConfiguration(
+      id: '1db18e77-8142-42b7-b3d6-a00be0b2c2ef',
+      businessName: 'Corner shop',
+      countryPackId: 'generic',
+      countryPackVersion: 1,
+      currencyCode: 'USD',
+      locale: 'en',
+      deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+      createdAtUtcMs: 1795262400000,
+      updatedAtUtcMs: 1795262400000,
+      rowVersion: 1,
+    );
+    final item = CatalogItem(
+      id: 'inactive-1',
+      name: 'Unavailable item',
+      price: Money(249, pack.currency),
+      categoryId: null,
+      barcode: null,
+      isActive: false,
+      rowVersion: 1,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          countryPackProvider.overrideWithValue(pack),
+          storeConfigurationProvider.overrideWith((ref) async => store),
+          promotionRulesProvider.overrideWith(
+            (ref) => Stream.value(<PromotionRule>[]),
+          ),
+
+          taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
+          catalogPageProvider.overrideWith(
+            (ref, query) => fixturePage([item], query),
+          ),
+          catalogCategoriesProvider.overrideWith(
+            (ref) => Stream.value(<ProductCategory>[]),
+          ),
+          catalogCategoryCountsProvider.overrideWith(
+            (ref) => Stream.value(<String, int>{}),
+          ),
+        ],
+        child: const KioskApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-inactive-1')), findsNothing);
+    expect(
+      find.text('No products are currently available for sale.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('nav-products')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('manage-product-inactive-1')), findsOneWidget);
+    expect(find.text('Unavailable item'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('POS offers the products section when the catalog is empty', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(920, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pack = CountryPack.fromJson({
+      'schemaVersion': 1,
+      'id': 'generic',
+      'version': 1,
+      'locale': 'en',
+      'currency': <String, Object?>{'code': 'USD', 'fractionDigits': 2},
+      'receipt': <String, Object?>{'fiscalMode': 'non_fiscal'},
+      'taxes': <Object?>[],
+      'cashRoundingMinorUnits': 1,
+    });
+    final store = StoreConfiguration(
+      id: '1db18e77-8142-42b7-b3d6-a00be0b2c2ef',
+      businessName: 'Corner shop',
+      countryPackId: 'generic',
+      countryPackVersion: 1,
+      currencyCode: 'USD',
+      locale: 'en',
+      deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+      createdAtUtcMs: 1795262400000,
+      updatedAtUtcMs: 1795262400000,
+      rowVersion: 1,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          countryPackProvider.overrideWithValue(pack),
+          storeConfigurationProvider.overrideWith((ref) async => store),
+          promotionRulesProvider.overrideWith(
+            (ref) => Stream.value(<PromotionRule>[]),
+          ),
+
+          taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
+          catalogPageProvider.overrideWith(
+            (ref, query) => fixturePage(<CatalogItem>[], query),
+          ),
+          catalogCategoriesProvider.overrideWith(
+            (ref) => Stream.value(<ProductCategory>[]),
+          ),
+          catalogCategoryCountsProvider.overrideWith(
+            (ref) => Stream.value(<String, int>{}),
+          ),
+        ],
+        child: const KioskApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Go to Products'), findsOneWidget);
+    await tester.tap(find.text('Go to Products'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('manage-add-product')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

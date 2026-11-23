@@ -1,0 +1,325 @@
+{
+  "@@locale": "es",
+  "appName": "Mikiosk",
+  "introTitle": "Crea tu comercio",
+  "introCaption": "Tus datos permanecen en este equipo. No necesitas internet ni una cuenta.",
+  "storeName": "Nombre del comercio",
+  "storeNameHint": "Por ejemplo, Kiosco Central",
+  "createStore": "Crear comercio",
+  "readyTitle": "Comercio preparado",
+  "readyCaption": "Tu catálogo local está disponible. El cobro seguirá deshabilitado hasta verificar el módulo de ventas.",
+  "countryPack": "Configuración regional",
+  "moneyCurrency": "Moneda base",
+  "ticketNotice": "Esta aplicación no reemplaza un sistema de facturación fiscal.",
+  "setupValidation": "Ingresa un nombre de hasta 120 caracteres.",
+  "setupFailure": "No se pudo guardar el comercio. Revisa el almacenamiento e inténtalo de nuevo.",
+  "retry": "Reintentar",
+  "loading": "Cargando datos locales",
+  "phaseLabel": "Configuración inicial",
+  "storeInfo": "Información del comercio",
+  "unsupportedPack": "Esta configuración regional no está disponible.",
+  "localOnly": "Sin conexión / dispositivo único",
+  "versionLabel": "Versión de desarrollo",
+  "pointOfSale": "Punto de venta",
+  "catalog": "Catálogo",
+  "salesComingSoon": "Ventas (próximamente)",
+  "reportsComingSoon": "Reportes (próximamente)",
+  "searchProducts": "Buscar por nombre o código de barras",
+  "searchHint": "Ctrl + B para buscar · Enter para agregar por código",
+  "allCategories": "Todos",
+  "addProduct": "Agregar producto",
+  "editProduct": "Editar producto",
+  "addCategory": "Nueva categoría",
+  "categoryName": "Nombre de categoría",
+  "saveCategory": "Guardar categoría",
+  "saveProduct": "Guardar producto",
+  "cancel": "Cancelar",
+  "productFormHint": "Solo necesitas un nombre y un precio. Las fotos son opcionales.",
+  "productName": "Nombre del producto",
+  "sellingPrice": "Precio de venta",
+  "barcodeOptional": "Código de barras (opcional)",
+  "barcodeExample": "Escanea o escribe el código",
+  "categoryOptional": "Categoría (opcional)",
+  "noCategory": "Sin categoría",
+  "activeProduct": "Disponible para la venta",
+  "invalidProductName": "Ingresa un nombre válido de hasta 120 caracteres.",
+  "invalidProductPrice": "Ingresa un precio válido, no negativo y sin separadores de miles.",
+  "invalidProductBarcode": "El código de barras no es válido. Revisa su dígito verificador.",
+  "duplicateBarcode": "Ese código de barras ya está asignado a otro producto.",
+  "productChangedElsewhere": "El producto cambió. Cierra y vuelve a abrir la edición.",
+  "invalidProductCategory": "La categoría es inválida o ya existe.",
+  "catalogSaveFailed": "No se pudo guardar. Verifica los datos e inténtalo de nuevo.",
+  "catalogLoadFailed": "No se pudo cargar el catálogo local.",
+  "catalogEmptyTitle": "Todavía no hay productos",
+  "catalogEmptySubtitle": "Comienza agregando el primer artículo. No necesitas cargar fotografías.",
+  "noSearchResults": "No encontramos productos con esos datos.",
+  "edit": "Editar",
+  "addToCart": "Agregar al carrito",
+  "cart": "Carrito",
+  "draft": "Borrador",
+  "emptyCart": "Tu carrito está vacío",
+  "emptyCartHint": "Selecciona artículos para preparar una venta.",
+  "subtotal": "Subtotal",
+  "clearCart": "Vaciar carrito",
+  "checkoutUnavailable": "Cobro aún no disponible",
+  "checkoutNotice": "Esta versión prepara el carrito, pero no registra ventas ni descuenta stock.",
+  "increaseQuantity": "Aumentar cantidad",
+  "decreaseQuantity": "Disminuir cantidad",
+  "showCart": "Ver carrito",
+  "close": "Cerrar",
+  "inactive": "Inactivo",
+  "localDevice": "Datos guardados en este equipo",
+  "keyboardShortcuts": "Ctrl + B buscar · Ctrl + N nuevo producto (en Productos)",
+  "itemsCount": "Artículos",
+  "categoryManagement": "Administrar categorías",
+  "merchant": "Comercio",
+  "scanAdded": "Producto agregado al carrito",
+  "posReady": "Busca o escanea artículos para preparar una venta.",
+  "emptyCategory": "Sin categoría asignada",
+  "cartAddFailed": "No se pudo agregar el producto. Revisa su precio y moneda.",
+  "clearCartConfirm": "Se eliminarán todos los artículos de este borrador.",
+  "editCartLine": "Editar cantidad y descuento",
+  "quantityUnits": "Cantidad (unidades enteras)",
+  "lineDiscountPercent": "Descuento del producto",
+  "orderDiscount": "Descuento del carrito",
+  "orderDiscountHint": "Se aplica después de los descuentos individuales. Usa 0 para quitarlo.",
+  "discountPercent": "Descuento",
+  "totalDiscount": "Descuentos",
+  "estimatedTotal": "Total provisional",
+  "nonFiscalEstimate": "Estimación no fiscal. No hay impuestos configurados.",
+  "applyChanges": "Aplicar",
+  "invalidDiscountPercent": "Ingresa un descuento de 0 a 100, con un máximo de dos decimales.",
+  "invalidCartAdjustment": "Ingresa entre 1 y 99999 unidades y un descuento de 0 a 100.",
+  "lineDiscountValue": "Descuento del producto: {percent}%",
+  "@lineDiscountValue": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "productsSection": "Productos",
+  "productsManagementHint": "Administra el catálogo y sus precios sin interrumpir las ventas.",
+  "manageProducts": "Ir a Productos",
+  "allProducts": "Todos los productos",
+  "activeProducts": "Disponibles",
+  "inactiveProducts": "Inactivos",
+  "clearFilters": "Restablecer filtros",
+  "noSellableProducts": "No hay productos disponibles para vender.",
+  "chooseCategory": "Seleccionar categoría",
+  "searchCategories": "Buscar categorías",
+  "noCategoriesFound": "No se encontraron categorías.",
+  "noCategoriesYet": "Todavía no hay categorías.",
+  "backToProducts": "Volver a Productos",
+  "categoryManagementHint": "Organiza tus productos sin cambiar su historial ni sus códigos.",
+  "editCategory": "Editar categoría",
+  "categoryChangedElsewhere": "La categoría cambió en otra operación. Cierra y vuelve a abrir la edición.",
+  "categoryProductCount": "{count, plural, =0{Sin productos} one{1 producto} other{{count} productos}}",
+  "@categoryProductCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryFilterValue": "Categorías: {category}",
+  "@categoryFilterValue": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteProduct": "Eliminar producto",
+  "restoreProduct": "Restaurar producto",
+  "deletedProducts": "Eliminados",
+  "noDeletedProducts": "No hay productos eliminados.",
+  "deleteProductConfirm": "¿Eliminar «{name}»? Se ocultará del catálogo y del punto de venta, pero podrás restaurarlo después.",
+  "deleteCategory": "Eliminar categoría",
+  "restoreCategory": "Restaurar categoría",
+  "deletedCategories": "Eliminadas",
+  "activeCategories": "Actuales",
+  "noDeletedCategories": "No hay categorías eliminadas.",
+  "deleteEmptyCategoryConfirm": "¿Eliminar la categoría «{name}»? Podrás restaurarla más adelante.",
+  "deleteCategoryWithProducts": "La categoría «{name}» contiene {count, plural, one{1 producto} other{{count} productos}}. Si continúas, todos quedarán sin categoría. No se eliminará ningún producto.",
+  "unassignAndDeleteCategory": "Desvincular y eliminar",
+  "productDeleted": "Producto eliminado. Puedes restaurarlo desde Eliminados.",
+  "productRestored": "Producto restaurado.",
+  "categoryDeleted": "Categoría eliminada.",
+  "categoryRestored": "Categoría restaurada.",
+  "categoryHasProducts": "La categoría contiene productos. Actualiza la lista e inténtalo de nuevo.",
+  "archiveActionFailed": "No se pudo completar la operación. Inténtalo de nuevo.",
+  "archiveStaleRecord": "Los datos cambiaron. Actualiza la lista e inténtalo de nuevo.",
+  "barcodeAlreadyReused": "Código de barras en uso",
+  "restoreWithoutBarcodeHint": "Otro producto utiliza este código. Puedes restaurar el producto sin código de barras y asignarle uno diferente más adelante.",
+  "restoreWithoutBarcode": "Restaurar sin código",
+  "restoreRequiresCategory": "Primero debes restaurar la categoría de este producto.",
+  "categoryNameAlreadyUsed": "Ya existe una categoría con ese nombre. Cambia el nombre de la categoría activa antes de restaurar esta.",
+  "@deleteProductConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@deleteEmptyCategoryConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@deleteCategoryWithProducts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "archivedCategoryReference": "Categoría eliminada",
+  "deletedItemStatus": "Eliminado",
+  "deletedCategoryStatus": "Eliminada",
+  "@catalogPageLabel": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogNextPage": "Página siguiente",
+  "catalogPageLabel": "Página {current} de {total}",
+  "catalogPreviousPage": "Página anterior",
+  "cartUnitPrice": "Precio unitario",
+  "cartSummary": "Resumen",
+  "cartTaxes": "Impuestos",
+  "cartTaxesNotConfigured": "No configurados",
+  "cartNonFiscalNote": "Importes provisionales. Sin cálculo fiscal.",
+  "promotionsTitle": "Descuentos y cupones",
+  "promotionsHint": "Configura promociones para el carrito, categorías o productos. Solo se aplica una promoción por pedido.",
+  "newPromotion": "Nueva promoción",
+  "editPromotion": "Editar promoción",
+  "promotionName": "Nombre de la promoción",
+  "couponCodeOptional": "Código de cupón (opcional)",
+  "promoCodeHint": "Deja vacío para aplicar automáticamente",
+  "promoScope": "Aplicar a",
+  "promoOrder": "Todo el carrito",
+  "promoCategory": "Una categoría",
+  "promoProduct": "Un producto",
+  "promoKind": "Tipo de descuento",
+  "promoPercentage": "Porcentaje",
+  "promoFixed": "Importe fijo",
+  "promoValue": "Valor del descuento",
+  "promoMinimum": "Compra mínima",
+  "promoStartUtc": "Desde (AAAA-MM-DD, UTC)",
+  "promoEndUtc": "Hasta (AAAA-MM-DD, UTC, inclusive)",
+  "promoActive": "Promoción activa",
+  "promoChooseTarget": "Seleccionar destino",
+  "promoSearchProducts": "Buscar productos",
+  "promoSave": "Guardar promoción",
+  "promoDelete": "Eliminar",
+  "promoDeleteConfirmation": "¿Eliminar esta promoción? Se dejará de aplicar, pero su registro se conservará.",
+  "promoEmpty": "Todavía no hay promociones configuradas.",
+  "promoApplyCoupon": "Aplicar cupón",
+  "promoRemoveCoupon": "Quitar cupón",
+  "promoNotAvailable": "El cupón no existe, no está vigente o no se aplica a este carrito.",
+  "promoDiscount": "Promoción",
+  "promoOneRulePolicy": "Las promociones no se acumulan. El cupón sustituye al descuento automático.",
+  "promoSaved": "Promoción guardada.",
+  "promoDeleted": "Promoción eliminada.",
+  "promoFailed": "No se pudo completar la operación.",
+  "promoCodeInUse": "Ese código de cupón ya está en uso.",
+  "promoTargetMissing": "Selecciona un producto o una categoría válida.",
+  "promoValidationError": "Revisa el nombre, el importe y las fechas de vigencia.",
+  "promoCodeEntry": "Código de cupón",
+  "promoApply": "Aplicar",
+  "promoSelectProduct": "Elegir producto",
+  "promoSelectedTarget": "Destino: {name}",
+  "promoAutomatic": "Automática",
+  "promoCoupon": "Cupón",
+  "promoValidity": "Vigencia opcional",
+  "promoNoMatch": "No hay productos coincidentes.",
+  "promoRuleInactive": "Inactiva",
+  "promoRuleActive": "Activa",
+  "promoPriceHint": "Importes en la moneda configurada de la tienda.",
+  "promoNoDiscount": "No hay una promoción aplicable.",
+  "promoChosen": "Promoción aplicada: {name}",
+  "@promoSelectedTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@promoChosen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "promoTargetConfigured": "Destino seleccionado",
+  "taxesTitle": "Impuestos",
+  "taxNotApplied": "Las reglas se guardan para su configuración. Todavía no calculan impuestos ni alteran los totales del carrito.",
+  "taxNew": "Nuevo impuesto",
+  "taxEdit": "Editar impuesto",
+  "taxEmpty": "Todavía no hay impuestos configurados.",
+  "taxName": "Nombre del impuesto",
+  "taxRate": "Porcentaje",
+  "taxRateHint": "Ejemplo: 21 o 10,5. Máximo 100 %.",
+  "taxScope": "Aplicar a",
+  "taxOrder": "Todo el pedido",
+  "taxCategory": "Una categoría",
+  "taxProduct": "Un producto",
+  "taxMode": "Modalidad",
+  "taxIncluded": "Incluido en el precio",
+  "taxAdded": "Agregado al precio",
+  "taxActive": "Impuesto activo",
+  "taxInactive": "Inactivo",
+  "taxChooseTarget": "Seleccionar producto o categoría",
+  "taxTargetSelected": "Destino seleccionado",
+  "taxSave": "Guardar impuesto",
+  "taxArchive": "Eliminar",
+  "taxArchiveConfirm": "¿Eliminar este impuesto? Se conservará su registro, pero ya no aparecerá en la lista.",
+  "taxArchived": "Impuesto eliminado.",
+  "taxSaveFailed": "No se pudo completar la operación.",
+  "taxValidationError": "Comprueba el nombre, el porcentaje y el producto o categoría seleccionados.",
+  "cartTaxUnavailable": "No se pueden calcular los impuestos. Revisa las reglas.",
+  "cartTaxesNotApplicable": "No aplican a este carrito",
+  "taxPreviewOnly": "Las reglas se reflejan en el total estimado del carrito. No habilitan el cobro ni generan comprobantes fiscales.",
+  "appSettingsTitle": "Configuración de la aplicación",
+  "appSettingsDescription": "Personaliza Mikiosk sin modificar los datos de tu comercio.",
+  "appSettingsAppearance": "Apariencia",
+  "appSettingsTheme": "Tema",
+  "appSettingsSystem": "Seguir sistema",
+  "appSettingsLight": "Claro",
+  "appSettingsDark": "Oscuro",
+  "appSettingsReduceEffects": "Reducir efectos visuales",
+  "appSettingsReduceEffectsHint": "Desactiva los degradados decorativos para reducir el trabajo gráfico.",
+  "appSettingsLanguage": "Idioma",
+  "appSettingsMoney": "Presentación de importes",
+  "appSettingsMoneyHint": "El formato y el símbolo son visuales. No cambian la moneda de tu comercio ni los cálculos.",
+  "appSettingsNumberFormat": "Separadores numéricos",
+  "appSettingsFollowLanguage": "Usar los del idioma",
+  "appSettingsSymbol": "Símbolo de moneda",
+  "appSettingsCompactSymbol": "Breve ($)",
+  "appSettingsDistinctiveSymbol": "Identificable (US$, AR$)",
+  "appSettingsAbout": "Acerca de",
+  "appSettingsVersion": "Versión",
+  "appSettingsSaveFailure": "No se pudieron guardar las preferencias. No se aplicaron los cambios.",
+  "appSettingsCorruptWarning": "El archivo de preferencias no se pudo leer. Para evitar perder datos, la aplicación no lo sobrescribirá hasta que confirmes el restablecimiento.",
+  "appSettingsReset": "Restablecer preferencias",
+  "appSettingsMoneyExample": "Ejemplo: {value}",
+  "@appSettingsMoneyExample": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -1,0 +1,107 @@
+import '../../../core/domain/money.dart';
+
+/// A sellable product from the local catalog. Price is expressed in minor units.
+/// Cart and completed sales must retain their own price snapshots.
+final class CatalogItem {
+  const CatalogItem({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.categoryId,
+    required this.barcode,
+    required this.isActive,
+    required this.rowVersion,
+  });
+
+  final String id;
+  final String name;
+  final Money price;
+  final String? categoryId;
+  final String? barcode;
+  final bool isActive;
+  final int rowVersion;
+}
+
+final class ProductCategory {
+  const ProductCategory({
+    required this.id,
+    required this.name,
+    this.rowVersion = 1,
+  });
+
+  final String id;
+  final String name;
+  final int rowVersion;
+}
+
+/// User-provided values are parsed and validated before reaching SQLite.
+final class ProductInput {
+  const ProductInput({
+    required this.name,
+    required this.price,
+    this.categoryId,
+    this.barcode,
+    this.isActive = true,
+  });
+
+  final String name;
+  final String price;
+  final String? categoryId;
+  final String? barcode;
+  final bool isActive;
+}
+
+enum CatalogErrorCode {
+  invalidName,
+  invalidPrice,
+  invalidBarcode,
+  duplicateBarcode,
+  staleRecord,
+  invalidCategory,
+  categoryHasProducts,
+}
+
+final class CatalogException implements Exception {
+  const CatalogException(this.code);
+
+  final CatalogErrorCode code;
+}
+
+/// A bounded query for the catalog. Offset pages are deterministic thanks to
+/// sorting by case-insensitive name and then immutable product ID.
+enum CatalogPageScope { sellable, live, active, inactive, archived }
+
+final class CatalogPageQuery {
+  const CatalogPageQuery({
+    required this.scope,
+    this.search = '',
+    this.categoryId,
+    this.offset = 0,
+    this.limit = 60,
+  });
+
+  final CatalogPageScope scope;
+  final String search;
+  final String? categoryId;
+  final int offset;
+  final int limit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CatalogPageQuery &&
+      scope == other.scope &&
+      search == other.search &&
+      categoryId == other.categoryId &&
+      offset == other.offset &&
+      limit == other.limit;
+
+  @override
+  int get hashCode => Object.hash(scope, search, categoryId, offset, limit);
+}
+
+final class CatalogPage {
+  const CatalogPage({required this.items, required this.total});
+
+  final List<CatalogItem> items;
+  final int total;
+}

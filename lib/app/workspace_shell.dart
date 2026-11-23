@@ -1,0 +1,417 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../features/sales/presentation/pos_workspace_screen.dart';
+import '../features/catalog/presentation/product_management_screen.dart';
+import '../features/promotions/presentation/promotion_management_screen.dart';
+import '../features/taxes/presentation/tax_management_screen.dart';
+import '../features/settings/domain/store_configuration.dart';
+import '../features/app_settings/presentation/app_settings_screen.dart';
+import '../l10n/generated/app_localizations.dart';
+import 'design/pos_theme.dart';
+
+/// Keeps the draft POS mounted while administrators maintain the catalog.
+/// Switching sections must not dispose the draft cart or trigger checkout.
+final class WorkspaceShell extends StatefulWidget {
+  const WorkspaceShell({required this.store, super.key});
+
+  final StoreConfiguration store;
+
+  @override
+  State<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+enum _WorkspaceSection { sale, products, promotions, taxes, appSettings }
+
+final class _WorkspaceShellState extends State<WorkspaceShell> {
+  _WorkspaceSection _selected = _WorkspaceSection.sale;
+
+  void _select(_WorkspaceSection section) {
+    if (_selected == section) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selected = section);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showRail = constraints.maxWidth >= 1060;
+        final expandedRail = constraints.maxWidth >= 1400;
+        return Scaffold(
+          body: SafeArea(
+            child: Row(
+              children: [
+                if (showRail)
+                  _WorkspaceRail(
+                    expanded: expandedRail,
+                    selected: _selected,
+                    onSelect: _select,
+                  ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      if (!showRail)
+                        _CompactNavigation(
+                          selected: _selected,
+                          onSelect: _select,
+                        ),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _selected.index,
+                          children: [
+                            ExcludeFocus(
+                              excluding: _selected != _WorkspaceSection.sale,
+                              child: PosWorkspaceScreen(
+                                store: widget.store,
+                                active: _selected == _WorkspaceSection.sale,
+                                onManageProducts: () =>
+                                    _select(_WorkspaceSection.products),
+                              ),
+                            ),
+                            ExcludeFocus(
+                              excluding:
+                                  _selected != _WorkspaceSection.products,
+                              child: ProductManagementScreen(
+                                active: _selected == _WorkspaceSection.products,
+                              ),
+                            ),
+                            // Delay promotion-provider subscription until this section is opened.
+                            // Existing cart widget tests must not open SQLite unexpectedly.
+                            if (_selected == _WorkspaceSection.promotions)
+                              const PromotionManagementScreen()
+                            else
+                              const SizedBox.shrink(),
+                            if (_selected == _WorkspaceSection.taxes)
+                              const TaxManagementScreen()
+                            else
+                              const SizedBox.shrink(),
+                            if (_selected == _WorkspaceSection.appSettings)
+                              const AppSettingsScreen()
+                            else
+                              const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+final class _WorkspaceRail extends StatelessWidget {
+  const _WorkspaceRail({
+    required this.expanded,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final bool expanded;
+  final _WorkspaceSection selected;
+  final ValueChanged<_WorkspaceSection> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      width: expanded ? 224 : 78,
+      padding: EdgeInsets.symmetric(
+        horizontal: expanded ? 16 : 10,
+        vertical: 25,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(
+          right: BorderSide(color: Theme.of(context).dividerColor),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: expanded
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _BrandIcon(),
+              if (expanded) ...[
+                const SizedBox(width: 10),
+                const Text(
+                  'Mikiosk',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 38),
+          _RailDestination(
+            label: l10n.pointOfSale,
+            icon: Icons.point_of_sale_rounded,
+            selected: selected == _WorkspaceSection.sale,
+            expanded: expanded,
+            key: const Key('nav-pos'),
+            onTap: () => onSelect(_WorkspaceSection.sale),
+          ),
+          const SizedBox(height: 8),
+          _RailDestination(
+            label: l10n.productsSection,
+            icon: Icons.inventory_2_outlined,
+            selected: selected == _WorkspaceSection.products,
+            expanded: expanded,
+            key: const Key('nav-products'),
+            onTap: () => onSelect(_WorkspaceSection.products),
+          ),
+          const SizedBox(height: 8),
+          _RailDestination(
+            label: l10n.promotionsTitle,
+            icon: Icons.local_offer_outlined,
+            selected: selected == _WorkspaceSection.promotions,
+            expanded: expanded,
+            key: const Key('nav-promotions'),
+            onTap: () => onSelect(_WorkspaceSection.promotions),
+          ),
+          const SizedBox(height: 8),
+          _RailDestination(
+            label: l10n.taxesTitle,
+            icon: Icons.receipt_long_outlined,
+            selected: selected == _WorkspaceSection.taxes,
+            expanded: expanded,
+            key: const Key('nav-taxes'),
+            onTap: () => onSelect(_WorkspaceSection.taxes),
+          ),
+          const Spacer(),
+          _RailDestination(
+            label: l10n.appSettingsTitle,
+            icon: Icons.settings_outlined,
+            selected: selected == _WorkspaceSection.appSettings,
+            expanded: expanded,
+            key: const Key('nav-app-settings'),
+            onTap: () => onSelect(_WorkspaceSection.appSettings),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _RailDestination extends StatelessWidget {
+  const _RailDestination({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Material(
+      color: selected ? PosPalette.accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: 48,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 21,
+                  color: selected
+                      ? PosPalette.ink
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
+                if (expanded) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? PosPalette.ink
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+final class _CompactNavigation extends StatelessWidget {
+  const _CompactNavigation({required this.selected, required this.onSelect});
+
+  final _WorkspaceSection selected;
+  final ValueChanged<_WorkspaceSection> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(color: Theme.of(context).dividerColor),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Row(
+        children: [
+          const _BrandIcon(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _CompactDestination(
+              key: const Key('nav-pos'),
+              label: l10n.pointOfSale,
+              icon: Icons.point_of_sale_rounded,
+              selected: selected == _WorkspaceSection.sale,
+              onTap: () => onSelect(_WorkspaceSection.sale),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _CompactDestination(
+              key: const Key('nav-products'),
+              label: l10n.productsSection,
+              icon: Icons.inventory_2_outlined,
+              selected: selected == _WorkspaceSection.products,
+              onTap: () => onSelect(_WorkspaceSection.products),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _CompactDestination(
+              key: const Key('nav-promotions'),
+              label: l10n.promotionsTitle,
+              icon: Icons.local_offer_outlined,
+              selected: selected == _WorkspaceSection.promotions,
+              onTap: () => onSelect(_WorkspaceSection.promotions),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _CompactDestination(
+              key: const Key('nav-taxes'),
+              label: l10n.taxesTitle,
+              icon: Icons.receipt_long_outlined,
+              selected: selected == _WorkspaceSection.taxes,
+              onTap: () => onSelect(_WorkspaceSection.taxes),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            key: const Key('nav-app-settings'),
+            tooltip: l10n.appSettingsTitle,
+            isSelected: selected == _WorkspaceSection.appSettings,
+            onPressed: () => onSelect(_WorkspaceSection.appSettings),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _CompactDestination extends StatelessWidget {
+  const _CompactDestination({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected
+        ? PosPalette.accent
+        : Theme.of(context).scaffoldBackgroundColor,
+    borderRadius: BorderRadius.circular(10),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: selected
+                  ? PosPalette.ink
+                  : Theme.of(context).colorScheme.onSurface,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected
+                      ? PosPalette.ink
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+final class _BrandIcon extends StatelessWidget {
+  const _BrandIcon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 34,
+    height: 34,
+    decoration: BoxDecoration(
+      color: PosPalette.accent,
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: const Icon(
+      Icons.shopping_basket_outlined,
+      size: 21,
+      color: PosPalette.ink,
+    ),
+  );
+}

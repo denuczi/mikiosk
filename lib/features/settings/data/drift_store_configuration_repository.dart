@@ -1,0 +1,65 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/data/app_database.dart';
+import '../domain/store_configuration.dart';
+import '../domain/store_configuration_repository.dart';
+
+final class DriftStoreConfigurationRepository
+    implements StoreConfigurationRepository {
+  const DriftStoreConfigurationRepository(this._database);
+
+  static const _primarySlot = 'primary';
+  final AppDatabase _database;
+
+  @override
+  Future<StoreConfiguration?> load() async {
+    final row =
+        await (_database.select(_database.storeProfiles)..where(
+              (table) =>
+                  table.slot.equals(_primarySlot) & table.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+    return StoreConfiguration(
+      id: row.id,
+      businessName: row.businessName,
+      countryPackId: row.countryPackId,
+      countryPackVersion: row.countryPackVersion,
+      currencyCode: row.currencyCode,
+      locale: row.locale,
+      deviceId: row.deviceId,
+      createdAtUtcMs: row.createdAt,
+      updatedAtUtcMs: row.updatedAt,
+      rowVersion: row.rowVersion,
+    );
+  }
+
+  @override
+  Future<void> create(StoreConfiguration configuration) async {
+    await _database.transaction(() async {
+      final existing = await (_database.select(
+        _database.storeProfiles,
+      )..where((table) => table.slot.equals(_primarySlot))).getSingleOrNull();
+      if (existing != null) {
+        throw StateError('Local store is already initialized');
+      }
+      await _database
+          .into(_database.storeProfiles)
+          .insert(
+            StoreProfilesCompanion.insert(
+              id: configuration.id,
+              slot: _primarySlot,
+              businessName: configuration.businessName,
+              countryPackId: configuration.countryPackId,
+              countryPackVersion: configuration.countryPackVersion,
+              currencyCode: configuration.currencyCode,
+              locale: configuration.locale,
+              deviceId: configuration.deviceId,
+              createdAt: configuration.createdAtUtcMs,
+              updatedAt: configuration.updatedAtUtcMs,
+              rowVersion: configuration.rowVersion,
+            ),
+          );
+    });
+  }
+}

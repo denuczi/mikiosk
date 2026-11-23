@@ -1,0 +1,708 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/providers.dart';
+import '../../../core/presentation/money_display.dart';
+import '../../../app/widgets/catalog_pager.dart';
+import '../../../app/widgets/category_picker_dialog.dart';
+import '../../../app/widgets/search_shortcuts.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../domain/catalog_models.dart';
+import 'catalog_archive_dialogs.dart';
+import 'category_management_screen.dart';
+import 'product_editor_dialog.dart';
+
+/// Management-only catalog surface. A saved product becomes available to the
+/// point of sale through Drift streams; this screen never touches draft sales.
+final class ProductManagementScreen extends ConsumerStatefulWidget {
+  const ProductManagementScreen({required this.active, super.key});
+
+  final bool active;
+
+  @override
+  ConsumerState<ProductManagementScreen> createState() =>
+      _ProductManagementScreenState();
+}
+
+enum _AvailabilityFilter { all, active, inactive, deleted }
+
+final class _ProductManagementScreenState
+    extends ConsumerState<ProductManagementScreen> {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+  }
+
+  void _focusSearch() {
+    if (!mounted || !widget.active || _showCategories) return;
+    _searchFocus.requestFocus();
+    _search.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _search.text.length,
+    );
+  }
+
+  Timer? _debounce;
+  String _query = '';
+  String? _categoryId;
+  _AvailabilityFilter _availability = _AvailabilityFilter.all;
+  bool _showCategories = false;
+  static const int _pageSize = 60;
+  int _offset = 0;
+
+  void _movePage(int direction) {
+    setState(() => _offset += _pageSize * direction);
+  }
+
+  void _setAvailability(_AvailabilityFilter value) {
+    setState(() {
+      _availability = value;
+      _offset = 0;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _focusSearch();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) {
+        setState(() {
+          _query = value.trim();
+          _offset = 0;
+        });
+      }
+    });
+  }
+
+  Future<void> _edit([CatalogItem? item]) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => ProductEditorDialog(existing: item),
+    );
+    if (mounted) {
+      _focusSearch();
+    }
+  }
+
+  bool _busy = false;
+
+  Future<void> _archive(CatalogItem item) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await confirmProductArchive(context, item.name);
+    if (!mounted || !confirmed) return;
+    setState(() => _busy = true);
+    try {
+      final commands = await ref.read(catalogCommandsProvider.future);
+      await commands.archiveProduct(item);
+      if (mounted) {
+        _notify(l10n.productDeleted);
+      }
+    } on CatalogException catch (error) {
+      if (mounted) {
+        _notify(
+          error.code == CatalogErrorCode.staleRecord
+              ? l10n.archiveStaleRecord
+              : l10n.archiveActionFailed,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _notify(l10n.archiveActionFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _restore(CatalogItem item) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    try {
+      final commands = await ref.read(catalogCommandsProvider.future);
+      try {
+        await commands.restoreProduct(item);
+      } on CatalogException catch (error) {
+        if (error.code != CatalogErrorCode.duplicateBarcode) rethrow;
+        if (!mounted) return;
+        final confirmed = await confirmRestoreWithoutBarcode(context);
+        if (!mounted || !confirmed) return;
+        await commands.restoreProduct(item, withoutBarcode: true);
+      }
+      if (mounted) {
+        _notify(l10n.productRestored);
+      }
+    } on CatalogException catch (error) {
+      if (mounted) {
+        _notify(switch (error.code) {
+          CatalogErrorCode.invalidCategory => l10n.restoreRequiresCategory,
+          CatalogErrorCode.staleRecord => l10n.archiveStaleRecord,
+          _ => l10n.archiveActionFailed,
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        _notify(l10n.archiveActionFailed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  void _notify(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _chooseCategory(List<ProductCategory> categories) async {
+    final selected = await showDialog<CategorySelection>(
+      context: context,
+      builder: (context) => CategoryPickerDialog(
+        categories: categories,
+        selectedCategoryId: _categoryId,
+        forProduct: false,
+      ),
+    );
+    if (mounted && selected != null) {
+      setState(() {
+        _categoryId = selected.categoryId;
+        _offset = 0;
+      });
+      _focusSearch();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showCategories) {
+      return CategoryManagementScreen(
+        onBack: () => setState(() => _showCategories = false),
+      );
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final categoriesState = ref.watch(catalogCategoriesProvider);
+    final pageQuery = CatalogPageQuery(
+      scope: switch (_availability) {
+        _AvailabilityFilter.all => CatalogPageScope.live,
+        _AvailabilityFilter.active => CatalogPageScope.active,
+        _AvailabilityFilter.inactive => CatalogPageScope.inactive,
+        _AvailabilityFilter.deleted => CatalogPageScope.archived,
+      },
+      search: _query,
+      categoryId: _categoryId,
+      offset: _offset,
+      limit: _pageSize,
+    );
+    final productsState = ref.watch(catalogPageProvider(pageQuery));
+    final categories = categoriesState.value ?? const <ProductCategory>[];
+    return CallbackShortcuts(
+      bindings: {
+        ...searchShortcutBindings(
+          Localizations.localeOf(context),
+          _focusSearch,
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): _edit,
+      },
+      child: Focus(
+        autofocus: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              constraints.maxWidth >= 960 ? 32 : 18,
+              25,
+              constraints.maxWidth >= 960 ? 32 : 18,
+              18,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.productsSection,
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.7,
+                                ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            l10n.productsManagementHint,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (constraints.maxWidth >= 580) ...[
+                      const SizedBox(width: 16),
+                      FilledButton.icon(
+                        key: const Key('manage-add-product'),
+                        onPressed: _edit,
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(l10n.addProduct),
+                      ),
+                    ],
+                  ],
+                ),
+                if (constraints.maxWidth < 580) ...[
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    key: const Key('manage-add-product'),
+                    onPressed: _edit,
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(l10n.addProduct),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                TextField(
+                  key: const Key('manage-search'),
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  onChanged: _onSearchChanged,
+                  onSubmitted: (value) {
+                    _debounce?.cancel();
+                    setState(() {
+                      _query = value.trim();
+                      _offset = 0;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: l10n.searchProducts,
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: l10n.cancel,
+                            onPressed: () {
+                              _search.clear();
+                              _debounce?.cancel();
+                              setState(() {
+                                _query = '';
+                                _offset = 0;
+                              });
+                              _focusSearch();
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: OutlinedButton.icon(
+                          key: const Key('manage-category-filter'),
+                          onPressed: () => _chooseCategory(categories),
+                          icon: const Icon(Icons.filter_list_rounded),
+                          label: Text(
+                            categories
+                                    .where(
+                                      (category) => category.id == _categoryId,
+                                    )
+                                    .isEmpty
+                                ? l10n.allCategories
+                                : categories
+                                      .firstWhere(
+                                        (category) =>
+                                            category.id == _categoryId,
+                                      )
+                                      .name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        key: const Key('manage-categories'),
+                        onPressed: () => setState(() => _showCategories = true),
+                        icon: const Icon(Icons.tune_rounded),
+                        label: Text(l10n.categoryManagement),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _FilterChip(
+                      label: l10n.allProducts,
+                      selected: _availability == _AvailabilityFilter.all,
+                      onTap: () => _setAvailability(_AvailabilityFilter.all),
+                    ),
+                    _FilterChip(
+                      label: l10n.activeProducts,
+                      selected: _availability == _AvailabilityFilter.active,
+                      onTap: () => _setAvailability(_AvailabilityFilter.active),
+                    ),
+                    _FilterChip(
+                      label: l10n.inactiveProducts,
+                      selected: _availability == _AvailabilityFilter.inactive,
+                      onTap: () =>
+                          _setAvailability(_AvailabilityFilter.inactive),
+                    ),
+                    _FilterChip(
+                      label: l10n.deletedProducts,
+                      selected: _availability == _AvailabilityFilter.deleted,
+                      onTap: () =>
+                          _setAvailability(_AvailabilityFilter.deleted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Expanded(
+                  child: productsState.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, stack) => _ManagementNotice(
+                      icon: Icons.error_outline_rounded,
+                      title: l10n.catalogLoadFailed,
+                      action: l10n.retry,
+                      onPressed: () =>
+                          ref.invalidate(catalogPageProvider(pageQuery)),
+                    ),
+                    data: (page) {
+                      if (page.items.isEmpty && _offset > 0) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && _offset == pageQuery.offset) {
+                            setState(
+                              () => _offset = (page.total == 0
+                                  ? 0
+                                  : ((page.total - 1) ~/ _pageSize) *
+                                        _pageSize),
+                            );
+                          }
+                        });
+                      }
+                      if (page.total == 0 &&
+                          _availability == _AvailabilityFilter.deleted &&
+                          _query.isEmpty &&
+                          _categoryId == null) {
+                        return Center(child: Text(l10n.noDeletedProducts));
+                      }
+                      if (page.total == 0 &&
+                          _query.isEmpty &&
+                          _categoryId == null) {
+                        return _ManagementNotice(
+                          icon: Icons.inventory_2_outlined,
+                          title: l10n.catalogEmptyTitle,
+                          action: l10n.addProduct,
+                          onPressed: _edit,
+                        );
+                      }
+                      if (page.total == 0) {
+                        return _ManagementNotice(
+                          icon: Icons.search_off_rounded,
+                          title: l10n.noSearchResults,
+                          action: l10n.clearFilters,
+                          onPressed: () {
+                            _search.clear();
+                            _debounce?.cancel();
+                            setState(() {
+                              _query = '';
+                              _categoryId = null;
+                              _availability = _AvailabilityFilter.all;
+                              _offset = 0;
+                            });
+                          },
+                        );
+                      }
+                      final names = {for (final c in categories) c.id: c.name};
+                      return Column(
+                        children: [
+                          Expanded(
+                            child: ListView.separated(
+                              key: const Key('manage-product-list'),
+                              itemCount: page.items.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 9),
+                              itemBuilder: (context, index) {
+                                final item = page.items[index];
+                                return _ProductManagementRow(
+                                  key: Key('manage-product-${item.id}'),
+                                  item: item,
+                                  category: item.categoryId == null
+                                      ? l10n.emptyCategory
+                                      : names[item.categoryId] ??
+                                            l10n.archivedCategoryReference,
+                                  onEdit: () => _edit(item),
+                                  onDelete: () => _archive(item),
+                                  onRestore: () => _restore(item),
+                                  archived:
+                                      _availability ==
+                                      _AvailabilityFilter.deleted,
+                                  busy: _busy,
+                                );
+                              },
+                            ),
+                          ),
+                          CatalogPager(
+                            offset: _offset,
+                            limit: _pageSize,
+                            total: page.total,
+                            onPrevious: () => _movePage(-1),
+                            onNext: () => _movePage(1),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _ProductManagementRow extends StatelessWidget {
+  const _ProductManagementRow({
+    required this.item,
+    required this.category,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onRestore,
+    required this.archived,
+    required this.busy,
+    super.key,
+  });
+
+  final CatalogItem item;
+  final String category;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final VoidCallback onRestore;
+  final bool archived;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: archived || busy ? null : onEdit,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).dividerColor),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 500;
+              final identity = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    [
+                      category,
+                      if (item.barcode != null) item.barcode!,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (archived || !item.isActive) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      archived ? l10n.deletedItemStatus : l10n.inactive,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+              final money = MoneyDisplay.of(context);
+              final price = Text(
+                money.format(item.price),
+                maxLines: 2,
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: archived
+                    ? [
+                        IconButton(
+                          key: Key('restore-product-${item.id}'),
+                          tooltip: l10n.restoreProduct,
+                          icon: const Icon(Icons.restore_rounded),
+                          onPressed: busy ? null : onRestore,
+                        ),
+                      ]
+                    : [
+                        IconButton(
+                          key: Key('edit-product-${item.id}'),
+                          tooltip: l10n.editProduct,
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: busy ? null : onEdit,
+                        ),
+                        IconButton(
+                          key: Key('delete-product-${item.id}'),
+                          tooltip: l10n.deleteProduct,
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: busy ? null : onDelete,
+                        ),
+                      ],
+              );
+              if (compact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    identity,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: price),
+                        actions,
+                      ],
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(flex: 3, child: identity),
+                  const SizedBox(width: 18),
+                  Expanded(child: price),
+                  const SizedBox(width: 10),
+                  actions,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onTap(),
+    showCheckmark: false,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+  );
+}
+
+final class _ManagementNotice extends StatelessWidget {
+  const _ManagementNotice({
+    required this.icon,
+    required this.title,
+    required this.action,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String title;
+  final String action;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          size: 46,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: onPressed,
+          icon: const Icon(Icons.add_rounded),
+          label: Text(action),
+        ),
+      ],
+    ),
+  );
+}

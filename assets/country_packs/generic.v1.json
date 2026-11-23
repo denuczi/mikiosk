@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "generic",
+  "version": 1,
+  "locale": "en",
+  "currency": {
+    "code": "USD",
+    "fractionDigits": 2
+  },
+  "receipt": {
+    "fiscalMode": "non_fiscal"
+  },
+  "taxes": [],
+  "cashRoundingMinorUnits": 1
+}

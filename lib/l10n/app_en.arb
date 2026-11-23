@@ -1,0 +1,325 @@
+{
+  "@@locale": "en",
+  "appName": "Mikiosk",
+  "introTitle": "Create your local store",
+  "introCaption": "Your data stays on this computer. No internet connection or account is required.",
+  "storeName": "Business name",
+  "storeNameHint": "e.g. Corner market",
+  "createStore": "Create store",
+  "readyTitle": "Store ready",
+  "readyCaption": "Your local catalog is ready. Checkout will stay disabled until sales are implemented and verified.",
+  "countryPack": "Country pack",
+  "moneyCurrency": "Base currency",
+  "ticketNotice": "This application is not a fiscal invoicing solution.",
+  "setupValidation": "Enter a business name (up to 120 characters).",
+  "setupFailure": "Could not save the store. Check local storage and try again.",
+  "retry": "Retry",
+  "loading": "Loading your local data",
+  "phaseLabel": "Getting started",
+  "storeInfo": "Store information",
+  "unsupportedPack": "This regional configuration is not available.",
+  "localOnly": "Offline-first / single device",
+  "versionLabel": "Development build",
+  "pointOfSale": "Point of sale",
+  "catalog": "Catalog",
+  "salesComingSoon": "Sales (coming soon)",
+  "reportsComingSoon": "Reports (coming soon)",
+  "searchProducts": "Search by name or barcode",
+  "searchHint": "Ctrl + S to search · Enter to add by barcode",
+  "allCategories": "All",
+  "addProduct": "Add product",
+  "editProduct": "Edit product",
+  "addCategory": "New category",
+  "categoryName": "Category name",
+  "saveCategory": "Save category",
+  "saveProduct": "Save product",
+  "cancel": "Cancel",
+  "productFormHint": "Only a name and price are required. Photos are optional.",
+  "productName": "Product name",
+  "sellingPrice": "Selling price",
+  "barcodeOptional": "Barcode (optional)",
+  "barcodeExample": "Scan or enter a barcode",
+  "categoryOptional": "Category (optional)",
+  "noCategory": "No category",
+  "activeProduct": "Available for sale",
+  "invalidProductName": "Enter a valid product name (up to 120 characters).",
+  "invalidProductPrice": "Enter a valid, non-negative price without thousands separators.",
+  "invalidProductBarcode": "Invalid barcode. Check its check digit.",
+  "duplicateBarcode": "This barcode is already assigned to another product.",
+  "productChangedElsewhere": "This product changed. Close and reopen the editor.",
+  "invalidProductCategory": "The category is invalid or already exists.",
+  "catalogSaveFailed": "Could not save. Check the data and try again.",
+  "catalogLoadFailed": "Could not load the local catalog.",
+  "catalogEmptyTitle": "No products yet",
+  "catalogEmptySubtitle": "Start with your first item. Product photos are not required.",
+  "noSearchResults": "No matching products found.",
+  "edit": "Edit",
+  "addToCart": "Add to cart",
+  "cart": "Cart",
+  "draft": "Draft",
+  "emptyCart": "Your cart is empty",
+  "emptyCartHint": "Choose products to prepare a sale.",
+  "subtotal": "Subtotal",
+  "clearCart": "Clear cart",
+  "checkoutUnavailable": "Checkout not available yet",
+  "checkoutNotice": "This version prepares a cart but does not register sales or change stock.",
+  "increaseQuantity": "Increase quantity",
+  "decreaseQuantity": "Decrease quantity",
+  "showCart": "View cart",
+  "close": "Close",
+  "inactive": "Inactive",
+  "localDevice": "Saved on this device",
+  "keyboardShortcuts": "Ctrl + S search · Ctrl + N new product (in Products)",
+  "itemsCount": "Items",
+  "categoryManagement": "Manage categories",
+  "merchant": "Business",
+  "scanAdded": "Product added to cart",
+  "posReady": "Search or scan items to prepare a sale.",
+  "emptyCategory": "Uncategorized",
+  "cartAddFailed": "Could not add this product. Check its price and currency.",
+  "clearCartConfirm": "All items will be removed from this draft.",
+  "editCartLine": "Edit quantity and discount",
+  "quantityUnits": "Quantity (whole units)",
+  "lineDiscountPercent": "Line discount",
+  "orderDiscount": "Cart discount",
+  "orderDiscountHint": "Applies after individual product discounts. Enter 0 to remove it.",
+  "discountPercent": "Discount",
+  "totalDiscount": "Discounts",
+  "estimatedTotal": "Draft total",
+  "nonFiscalEstimate": "Non-fiscal estimate. No taxes are configured.",
+  "applyChanges": "Apply",
+  "invalidDiscountPercent": "Enter a discount from 0 to 100, with at most two decimals.",
+  "invalidCartAdjustment": "Enter a quantity from 1 to 99999 and a discount from 0 to 100.",
+  "lineDiscountValue": "Line discount: {percent}%",
+  "@lineDiscountValue": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "productsSection": "Products",
+  "productsManagementHint": "Manage your catalog and prices away from checkout.",
+  "manageProducts": "Go to Products",
+  "allProducts": "All products",
+  "activeProducts": "Available",
+  "inactiveProducts": "Inactive",
+  "clearFilters": "Reset filters",
+  "noSellableProducts": "No products are currently available for sale.",
+  "chooseCategory": "Choose category",
+  "searchCategories": "Search categories",
+  "noCategoriesFound": "No matching categories.",
+  "noCategoriesYet": "No categories yet.",
+  "backToProducts": "Back to Products",
+  "categoryManagementHint": "Organize products without changing their history or barcodes.",
+  "editCategory": "Edit category",
+  "categoryChangedElsewhere": "This category changed elsewhere. Close and reopen the editor.",
+  "categoryProductCount": "{count, plural, =0{No products} one{1 product} other{{count} products}}",
+  "@categoryProductCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryFilterValue": "Categories: {category}",
+  "@categoryFilterValue": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteProduct": "Delete product",
+  "restoreProduct": "Restore product",
+  "deletedProducts": "Deleted",
+  "noDeletedProducts": "No deleted products.",
+  "deleteProductConfirm": "Delete “{name}”? The product will be hidden from the catalog and checkout, but you can restore it later.",
+  "deleteCategory": "Delete category",
+  "restoreCategory": "Restore category",
+  "deletedCategories": "Deleted",
+  "activeCategories": "Current",
+  "noDeletedCategories": "No deleted categories.",
+  "deleteEmptyCategoryConfirm": "Delete the “{name}” category? You can restore it later.",
+  "deleteCategoryWithProducts": "The “{name}” category contains {count, plural, one{1 product} other{{count} products}}. If you continue, they will all become uncategorized. No products will be deleted.",
+  "unassignAndDeleteCategory": "Unassign and delete",
+  "productDeleted": "Product deleted. You can restore it from Deleted.",
+  "productRestored": "Product restored.",
+  "categoryDeleted": "Category deleted.",
+  "categoryRestored": "Category restored.",
+  "categoryHasProducts": "This category contains products. Refresh the list and try again.",
+  "archiveActionFailed": "The operation could not be completed. Try again.",
+  "archiveStaleRecord": "The data has changed. Refresh the list and try again.",
+  "barcodeAlreadyReused": "Barcode already in use",
+  "restoreWithoutBarcodeHint": "Another product uses this barcode. You can restore the product without a barcode and assign a different one later.",
+  "restoreWithoutBarcode": "Restore without barcode",
+  "restoreRequiresCategory": "Restore this product’s category first.",
+  "categoryNameAlreadyUsed": "A category with that name already exists. Rename the active category before restoring this one.",
+  "@deleteProductConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@deleteEmptyCategoryConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@deleteCategoryWithProducts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "archivedCategoryReference": "Deleted category",
+  "deletedItemStatus": "Deleted",
+  "deletedCategoryStatus": "Deleted",
+  "@catalogPageLabel": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogNextPage": "Next page",
+  "catalogPageLabel": "Page {current} of {total}",
+  "catalogPreviousPage": "Previous page",
+  "cartUnitPrice": "Unit price",
+  "cartSummary": "Summary",
+  "cartTaxes": "Taxes",
+  "cartTaxesNotConfigured": "Not configured",
+  "cartNonFiscalNote": "Provisional amounts. No fiscal calculation.",
+  "promotionsTitle": "Discounts and coupons",
+  "promotionsHint": "Set discounts for the cart, categories or products. Only one promotion applies per order.",
+  "newPromotion": "New promotion",
+  "editPromotion": "Edit promotion",
+  "promotionName": "Promotion name",
+  "couponCodeOptional": "Coupon code (optional)",
+  "promoCodeHint": "Leave blank to apply automatically",
+  "promoScope": "Apply to",
+  "promoOrder": "Entire cart",
+  "promoCategory": "One category",
+  "promoProduct": "One product",
+  "promoKind": "Discount type",
+  "promoPercentage": "Percentage",
+  "promoFixed": "Fixed amount",
+  "promoValue": "Discount value",
+  "promoMinimum": "Minimum purchase",
+  "promoStartUtc": "Starts (YYYY-MM-DD, UTC)",
+  "promoEndUtc": "Ends (YYYY-MM-DD, UTC, inclusive)",
+  "promoActive": "Promotion active",
+  "promoChooseTarget": "Choose target",
+  "promoSearchProducts": "Search products",
+  "promoSave": "Save promotion",
+  "promoDelete": "Delete",
+  "promoDeleteConfirmation": "Delete this promotion? It will stop applying, but its record will be retained.",
+  "promoEmpty": "No promotions configured yet.",
+  "promoApplyCoupon": "Apply coupon",
+  "promoRemoveCoupon": "Remove coupon",
+  "promoNotAvailable": "Coupon not found, expired or not applicable to this cart.",
+  "promoDiscount": "Promotion",
+  "promoOneRulePolicy": "Promotions do not stack. A coupon replaces the automatic discount.",
+  "promoSaved": "Promotion saved.",
+  "promoDeleted": "Promotion deleted.",
+  "promoFailed": "Could not complete the operation.",
+  "promoCodeInUse": "This coupon code is already in use.",
+  "promoTargetMissing": "Choose a valid category or product.",
+  "promoValidationError": "Check name, value and validity dates.",
+  "promoCodeEntry": "Coupon code",
+  "promoApply": "Apply",
+  "promoSelectProduct": "Choose product",
+  "promoSelectedTarget": "Target: {name}",
+  "promoAutomatic": "Automatic",
+  "promoCoupon": "Coupon",
+  "promoValidity": "Optional validity period",
+  "promoNoMatch": "No matching products.",
+  "promoRuleInactive": "Inactive",
+  "promoRuleActive": "Active",
+  "promoPriceHint": "Amounts use the store’s configured currency.",
+  "promoNoDiscount": "No applicable promotion.",
+  "promoChosen": "Applied promotion: {name}",
+  "@promoSelectedTarget": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@promoChosen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "promoTargetConfigured": "Target selected",
+  "taxesTitle": "Taxes",
+  "taxNotApplied": "Rules are saved for configuration only. They do not calculate tax or change cart totals yet.",
+  "taxNew": "New tax",
+  "taxEdit": "Edit tax",
+  "taxEmpty": "No taxes configured yet.",
+  "taxName": "Tax name",
+  "taxRate": "Percentage",
+  "taxRateHint": "Example: 21 or 10.5. Maximum 100%.",
+  "taxScope": "Apply to",
+  "taxOrder": "Entire order",
+  "taxCategory": "One category",
+  "taxProduct": "One product",
+  "taxMode": "Treatment",
+  "taxIncluded": "Included in price",
+  "taxAdded": "Added to price",
+  "taxActive": "Tax enabled",
+  "taxInactive": "Disabled",
+  "taxChooseTarget": "Choose product or category",
+  "taxTargetSelected": "Target selected",
+  "taxSave": "Save tax",
+  "taxArchive": "Delete",
+  "taxArchiveConfirm": "Delete this tax? Its record will be retained but removed from the list.",
+  "taxArchived": "Tax deleted.",
+  "taxSaveFailed": "The operation could not be completed.",
+  "taxValidationError": "Check the name, percentage, and selected product or category.",
+  "cartTaxUnavailable": "Taxes cannot be calculated. Review the rules.",
+  "cartTaxesNotApplicable": "Not applicable to this cart",
+  "taxPreviewOnly": "Rules affect the estimated cart total. They do not enable checkout or issue fiscal receipts.",
+  "appSettingsTitle": "Application settings",
+  "appSettingsDescription": "Customize Mikiosk without changing your store data.",
+  "appSettingsAppearance": "Appearance",
+  "appSettingsTheme": "Theme",
+  "appSettingsSystem": "Follow system",
+  "appSettingsLight": "Light",
+  "appSettingsDark": "Dark",
+  "appSettingsReduceEffects": "Reduce visual effects",
+  "appSettingsReduceEffectsHint": "Disable decorative gradients to reduce graphics work.",
+  "appSettingsLanguage": "Language",
+  "appSettingsMoney": "Amount display",
+  "appSettingsMoneyHint": "Formatting and symbols are visual only. They do not change your store currency or calculations.",
+  "appSettingsNumberFormat": "Number separators",
+  "appSettingsFollowLanguage": "Use language defaults",
+  "appSettingsSymbol": "Currency symbol",
+  "appSettingsCompactSymbol": "Compact ($)",
+  "appSettingsDistinctiveSymbol": "Distinct (US$, AR$)",
+  "appSettingsAbout": "About",
+  "appSettingsVersion": "Version",
+  "appSettingsSaveFailure": "Could not save preferences. Changes were not applied.",
+  "appSettingsCorruptWarning": "The preference file could not be read. To avoid losing data, it will not be overwritten until you confirm a reset.",
+  "appSettingsReset": "Reset preferences",
+  "appSettingsMoneyExample": "Example: {value}",
+  "@appSettingsMoneyExample": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
+}

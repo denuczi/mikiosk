@@ -1,0 +1,17 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.idea/
+*.iml
+.fvm/flutter_sdk
+*.log
+lib/l10n/generated/
+# pubspec.lock must be committed for this application once resolved.
+
+# Flutter localization tool output.
+l10n_untranslated.json

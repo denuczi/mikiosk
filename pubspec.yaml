@@ -1,0 +1,41 @@
+name: kiosk_pos
+description: Offline-first point of sale for small retail businesses.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Flutter 3.50 decouples Material and Cupertino from the Flutter SDK.
+  # Pin both design packages to versions already resolved in phase 1A.
+  material_ui: 1.11.1
+  cupertino_ui: 1.1.7
+  flutter_riverpod: 3.5.0
+  drift: 2.35.4
+  drift_flutter: 0.3.1
+  go_router: 18.1.4
+  intl: 0.20.3
+  path_provider: 2.1.6
+  package_info_plus: 10.2.2
+  uuid: 4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+  drift_dev: 2.35.3
+  # Direct test dependency to build a real legacy SQLite file.
+  sqlite3: 3.9.1
+  build_runner: 2.17.1
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/country_packs/generic.v1.json
