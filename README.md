@@ -3,7 +3,7 @@
 A local-first desktop point of sale for kiosks and small retailers, built with
 Flutter and SQLite. Local operation is intended to remain free and independent
 of an account or internet connection. Windows is the intended distribution
-platform; Linux is currently available for development.
+platform; Linux and a minimal Windows runner are available for development.
 
 The application supports store setup, catalog and category management, a draft
 cart, discounts, coupons, non-fiscal tax estimates, and application preferences.
@@ -31,7 +31,7 @@ python3 tool/configure_analyzer.py
 flutter run -d linux
 ```
 
-The Linux runner and application lockfile are already tracked. Do not run
+The Linux/Windows runners and application lockfile are already tracked. Do not run
 `flutter create` as a setup step. Generated localizations are ignored; the Drift
 output `lib/core/data/app_database.g.dart` is tracked and should be regenerated
 when its inputs change. Avoid dependency upgrades as part of ordinary setup.
@@ -51,10 +51,16 @@ flutter test --no-pub
 flutter build linux --release --no-pub
 ```
 
-Windows has no runner in this repository yet. CI runs analysis and tests on
-Windows and reports the native build as skipped. That build runs automatically
-once `windows/CMakeLists.txt` is tracked; a passing job alone does not establish
-Windows application support.
+For Windows development, use the same pinned Flutter SDK on Windows with Visual
+Studio's Desktop development with C++ workload and a Windows SDK. After setup,
+use `flutter run -d windows` and `flutter build windows --release --no-pub`
+instead of the Linux commands. The x64 executable is
+`build/windows/x64/runner/Release/mikiosk.exe`; keep its DLLs and `data/` directory
+beside it. MSIX, installers, signing, and Store distribution are not configured.
+
+CI runs analysis, tests, and native release builds on both Linux and Windows.
+A passing build does not establish startup, peripheral, or installation behavior;
+those need testing on Windows itself.
 
 ## Project context
 

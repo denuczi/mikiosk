@@ -12,6 +12,7 @@ analyzer:
     - linux/**
     - 'lib/l10n/generated/**'
     - '**/*.g.dart'
+    - windows/**
 linter:
   rules:
     always_declare_return_types: true

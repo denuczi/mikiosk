@@ -25,6 +25,7 @@ separate from processing it through a provider.
 | Product | Mikiosk |
 | Dart package and Linux executable | `mikiosk` |
 | Linux application ID | `io.github.denuczi.mikiosk` |
+| Windows resource identity | CompanyName `io.github.denuczi`, ProductName `Mikiosk` |
 | SQLite filename | `mikiosk.sqlite` |
 | Preferences filename | `mikiosk-preferences-v1.json` |
 | Flutter | `3.50.0`, pinned in `.fvmrc` and CI |
@@ -128,6 +129,11 @@ Close the old app before migrating and use the renamed app afterward: old and
 new databases do not synchronize. Filename migration does not change the schema
 version. This migration is not a user-facing backup/restore feature.
 
+On Windows, `path_provider` derives support storage from the executable's
+CompanyName/ProductName resources: `%APPDATA%\io.github.denuczi\Mikiosk` for the
+unpackaged runner. Keep these resource values stable; changing them changes the
+storage location. Package identity and MSIX data behavior are not configured.
+
 ## Engineering rules
 
 - Keep code, comments, tests, commit messages, and documentation in English;
@@ -177,11 +183,17 @@ Do not repeatedly retry the same environment failure or weaken checks to hide it
 Use the pinned SDK when `PATH` selects an older Flutter. CMake caches are tied to
 source paths; regenerate ignored build output after moving the project.
 
-The CI matrix includes Linux and Windows. Both run analysis and tests; the
-Windows native build runs only when `windows/CMakeLists.txt` exists. With no
-Windows runner tracked, CI skips that build and emits a notice. A passing job
-does not establish Windows application support. Windows packaging, upgrades,
-devices, and hardware behavior remain unvalidated.
+The CI matrix includes Linux and Windows. Both require analysis, tests, and a
+native release build. The minimal Windows runner was generated from Flutter
+3.50.0 on 2026-11-23. It uses `mikiosk.exe`, the visible name Mikiosk, generated
+plugin registration, and version metadata from `pubspec.yaml`. The standard
+Flutter icon is a development placeholder. No MSIX, installer, signing, or Store
+configuration is included. The runner cannot be compiled on this Linux host;
+its first Windows CI build and native startup remain pending. A successful
+compile does not validate preferences/restart, data paths, devices, or upgrades.
+Windows CMake disables optional JNI discovery: the Android path provider brings
+that transitive plugin, but the Windows implementation uses Win32, not a JVM.
+Keep generated plugin files generated; do not remove the plugin by editing them.
 
 Manual acceptance still needs coverage for catalog archive/restore collisions,
 scanner/focus behavior, draft preservation, restart/preferences recovery, tax
@@ -209,7 +221,8 @@ criteria. Do not infer completion from an old phase number.
    combos, price history, validated CSV import/export, cash shifts/reconciliation,
    reports, customers/credit, suppliers/purchasing, lots/expiry, multi-currency
    with exact exchange-rate snapshots, PDFs/labels, printers and cash drawer.
-6. **Windows release:** runner, build/install/upgrade/data-path tests, hardware
+6. **Windows release:** validate the minimal runner, startup/data paths,
+   install/upgrade tests, hardware
    acceptance, packaging, release artifacts, third-party attribution and Store
    materials. The repository already has an MIT license.
 7. **Optional services and markets:** durable sync outbox and conflict policies,
