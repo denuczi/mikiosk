@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
+import '../../../core/domain/quantity.dart';
 import '../domain/catalog_models.dart';
 import '../domain/catalog_repository.dart';
 
@@ -40,7 +41,7 @@ final class DriftCatalogRepository implements CatalogRepository {
       final rows = await _database
           .customSelect(
             'SELECT p.id, p.name, p.category_id, p.price_minor, '
-            'p.currency_code, p.currency_fraction_digits, p.is_active, '
+            'p.currency_code, p.currency_fraction_digits, p.unit_code, p.is_active, '
             'p.row_version, b.value AS barcode '
             'FROM catalog_products p '
             'LEFT JOIN catalog_barcodes b ON $barcodeJoin '
@@ -70,7 +71,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     final rows = await _database
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, '
-          'p.currency_code, p.currency_fraction_digits, p.is_active, '
+          'p.currency_code, p.currency_fraction_digits, p.unit_code, p.is_active, '
           'p.row_version, b.value AS barcode '
           'FROM catalog_barcodes b '
           'JOIN catalog_products p ON p.id = b.product_id '
@@ -81,6 +82,24 @@ final class DriftCatalogRepository implements CatalogRepository {
         )
         .get();
     return rows.isEmpty ? null : _pageItem(rows.first);
+  }
+
+  @override
+  Future<CatalogItem?> findSellableById(String productId) async {
+    final row = await _database
+        .customSelect(
+          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+          'p.is_active, p.row_version, b.value AS barcode '
+          'FROM catalog_products p '
+          'LEFT JOIN catalog_barcodes b ON b.product_id = p.id '
+          'AND b.deleted_at IS NULL '
+          'WHERE p.id = ? AND p.deleted_at IS NULL AND p.is_active = 1 LIMIT 1',
+          variables: [Variable.withString(productId)],
+          readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+        )
+        .getSingleOrNull();
+    return row == null ? null : _pageItem(row);
   }
 
   ({String sql, List<Variable<Object>> variables}) _pagePredicate(
@@ -143,6 +162,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     barcode: row.readNullable<String>('barcode'),
     isActive: row.read<bool>('is_active'),
     rowVersion: row.read<int>('row_version'),
+    unit: QuantityUnit.fromCode(row.read<String>('unit_code')),
   );
 
   @override
@@ -190,6 +210,7 @@ final class DriftCatalogRepository implements CatalogRepository {
             barcode: barcode?.value,
             isActive: product.isActive,
             rowVersion: product.rowVersion,
+            unit: QuantityUnit.fromCode(product.unitCode),
           ),
         );
       }
@@ -523,6 +544,7 @@ final class DriftCatalogRepository implements CatalogRepository {
               priceMinor: item.price.minorUnits,
               currencyCode: item.price.currency.code,
               currencyFractionDigits: item.price.currency.fractionDigits,
+              unitCode: Value(item.unit.code),
               isActive: Value(item.isActive),
               deviceId: deviceId,
               createdAt: timestampUtcMs,
@@ -564,6 +586,7 @@ final class DriftCatalogRepository implements CatalogRepository {
                   currencyFractionDigits: Value(
                     item.price.currency.fractionDigits,
                   ),
+                  unitCode: Value(item.unit.code),
                   isActive: Value(item.isActive),
                   deviceId: Value(deviceId),
                   updatedAt: Value(timestampUtcMs),

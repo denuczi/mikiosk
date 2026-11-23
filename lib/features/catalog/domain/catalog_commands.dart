@@ -6,6 +6,7 @@
 import '../../../core/domain/clock.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
+import '../../../core/domain/quantity.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
 
@@ -44,6 +45,7 @@ final class CatalogCommands {
       input,
       id: existing.id,
       rowVersion: existing.rowVersion,
+      fallbackUnit: existing.unit,
     );
     await _repository.updateItem(
       item,
@@ -119,6 +121,7 @@ final class CatalogCommands {
     ProductInput input, {
     required String id,
     required int rowVersion,
+    QuantityUnit? fallbackUnit,
   }) {
     final name = _validateName(input.name);
     final normalizedPrice = input.price.trim().replaceAll(',', '.');
@@ -149,6 +152,7 @@ final class CatalogCommands {
       barcode: barcode == null || barcode.isEmpty ? null : barcode,
       isActive: input.isActive,
       rowVersion: rowVersion,
+      unit: input.unit ?? fallbackUnit ?? QuantityUnit.each,
     );
   }
 

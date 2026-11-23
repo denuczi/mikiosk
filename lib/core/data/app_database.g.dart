@@ -1292,6 +1292,18 @@ class $CatalogProductsTable extends CatalogProducts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _unitCodeMeta = const VerificationMeta(
+    'unitCode',
+  );
+  @override
+  late final GeneratedColumn<String> unitCode = GeneratedColumn<String>(
+    'unit_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('each'),
+  );
   static const VerificationMeta _currencyFractionDigitsMeta =
       const VerificationMeta('currencyFractionDigits');
   @override
@@ -1383,6 +1395,7 @@ class $CatalogProductsTable extends CatalogProducts
     categoryId,
     priceMinor,
     currencyCode,
+    unitCode,
     currencyFractionDigits,
     isActive,
     deviceId,
@@ -1440,6 +1453,12 @@ class $CatalogProductsTable extends CatalogProducts
       );
     } else if (isInserting) {
       context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('unit_code')) {
+      context.handle(
+        _unitCodeMeta,
+        unitCode.isAcceptableOrUnknown(data['unit_code']!, _unitCodeMeta),
+      );
     }
     if (data.containsKey('currency_fraction_digits')) {
       context.handle(
@@ -1525,6 +1544,10 @@ class $CatalogProductsTable extends CatalogProducts
         DriftSqlType.string,
         data['${effectivePrefix}currency_code'],
       )!,
+      unitCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_code'],
+      )!,
       currencyFractionDigits: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}currency_fraction_digits'],
@@ -1568,6 +1591,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
   final String? categoryId;
   final int priceMinor;
   final String currencyCode;
+  final String unitCode;
   final int currencyFractionDigits;
   final bool isActive;
   final String deviceId;
@@ -1581,6 +1605,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     this.categoryId,
     required this.priceMinor,
     required this.currencyCode,
+    required this.unitCode,
     required this.currencyFractionDigits,
     required this.isActive,
     required this.deviceId,
@@ -1599,6 +1624,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     }
     map['price_minor'] = Variable<int>(priceMinor);
     map['currency_code'] = Variable<String>(currencyCode);
+    map['unit_code'] = Variable<String>(unitCode);
     map['currency_fraction_digits'] = Variable<int>(currencyFractionDigits);
     map['is_active'] = Variable<bool>(isActive);
     map['device_id'] = Variable<String>(deviceId);
@@ -1620,6 +1646,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           : Value(categoryId),
       priceMinor: Value(priceMinor),
       currencyCode: Value(currencyCode),
+      unitCode: Value(unitCode),
       currencyFractionDigits: Value(currencyFractionDigits),
       isActive: Value(isActive),
       deviceId: Value(deviceId),
@@ -1643,6 +1670,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       priceMinor: serializer.fromJson<int>(json['priceMinor']),
       currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      unitCode: serializer.fromJson<String>(json['unitCode']),
       currencyFractionDigits: serializer.fromJson<int>(
         json['currencyFractionDigits'],
       ),
@@ -1663,6 +1691,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       'categoryId': serializer.toJson<String?>(categoryId),
       'priceMinor': serializer.toJson<int>(priceMinor),
       'currencyCode': serializer.toJson<String>(currencyCode),
+      'unitCode': serializer.toJson<String>(unitCode),
       'currencyFractionDigits': serializer.toJson<int>(currencyFractionDigits),
       'isActive': serializer.toJson<bool>(isActive),
       'deviceId': serializer.toJson<String>(deviceId),
@@ -1679,6 +1708,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     Value<String?> categoryId = const Value.absent(),
     int? priceMinor,
     String? currencyCode,
+    String? unitCode,
     int? currencyFractionDigits,
     bool? isActive,
     String? deviceId,
@@ -1692,6 +1722,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     priceMinor: priceMinor ?? this.priceMinor,
     currencyCode: currencyCode ?? this.currencyCode,
+    unitCode: unitCode ?? this.unitCode,
     currencyFractionDigits:
         currencyFractionDigits ?? this.currencyFractionDigits,
     isActive: isActive ?? this.isActive,
@@ -1714,6 +1745,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       currencyCode: data.currencyCode.present
           ? data.currencyCode.value
           : this.currencyCode,
+      unitCode: data.unitCode.present ? data.unitCode.value : this.unitCode,
       currencyFractionDigits: data.currencyFractionDigits.present
           ? data.currencyFractionDigits.value
           : this.currencyFractionDigits,
@@ -1736,6 +1768,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
           ..write('currencyCode: $currencyCode, ')
+          ..write('unitCode: $unitCode, ')
           ..write('currencyFractionDigits: $currencyFractionDigits, ')
           ..write('isActive: $isActive, ')
           ..write('deviceId: $deviceId, ')
@@ -1754,6 +1787,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     categoryId,
     priceMinor,
     currencyCode,
+    unitCode,
     currencyFractionDigits,
     isActive,
     deviceId,
@@ -1771,6 +1805,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           other.categoryId == this.categoryId &&
           other.priceMinor == this.priceMinor &&
           other.currencyCode == this.currencyCode &&
+          other.unitCode == this.unitCode &&
           other.currencyFractionDigits == this.currencyFractionDigits &&
           other.isActive == this.isActive &&
           other.deviceId == this.deviceId &&
@@ -1786,6 +1821,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
   final Value<String?> categoryId;
   final Value<int> priceMinor;
   final Value<String> currencyCode;
+  final Value<String> unitCode;
   final Value<int> currencyFractionDigits;
   final Value<bool> isActive;
   final Value<String> deviceId;
@@ -1800,6 +1836,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     this.categoryId = const Value.absent(),
     this.priceMinor = const Value.absent(),
     this.currencyCode = const Value.absent(),
+    this.unitCode = const Value.absent(),
     this.currencyFractionDigits = const Value.absent(),
     this.isActive = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -1815,6 +1852,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     this.categoryId = const Value.absent(),
     required int priceMinor,
     required String currencyCode,
+    this.unitCode = const Value.absent(),
     required int currencyFractionDigits,
     this.isActive = const Value.absent(),
     required String deviceId,
@@ -1838,6 +1876,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Expression<String>? categoryId,
     Expression<int>? priceMinor,
     Expression<String>? currencyCode,
+    Expression<String>? unitCode,
     Expression<int>? currencyFractionDigits,
     Expression<bool>? isActive,
     Expression<String>? deviceId,
@@ -1853,6 +1892,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       if (categoryId != null) 'category_id': categoryId,
       if (priceMinor != null) 'price_minor': priceMinor,
       if (currencyCode != null) 'currency_code': currencyCode,
+      if (unitCode != null) 'unit_code': unitCode,
       if (currencyFractionDigits != null)
         'currency_fraction_digits': currencyFractionDigits,
       if (isActive != null) 'is_active': isActive,
@@ -1871,6 +1911,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Value<String?>? categoryId,
     Value<int>? priceMinor,
     Value<String>? currencyCode,
+    Value<String>? unitCode,
     Value<int>? currencyFractionDigits,
     Value<bool>? isActive,
     Value<String>? deviceId,
@@ -1886,6 +1927,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       categoryId: categoryId ?? this.categoryId,
       priceMinor: priceMinor ?? this.priceMinor,
       currencyCode: currencyCode ?? this.currencyCode,
+      unitCode: unitCode ?? this.unitCode,
       currencyFractionDigits:
           currencyFractionDigits ?? this.currencyFractionDigits,
       isActive: isActive ?? this.isActive,
@@ -1915,6 +1957,9 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     }
     if (currencyCode.present) {
       map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (unitCode.present) {
+      map['unit_code'] = Variable<String>(unitCode.value);
     }
     if (currencyFractionDigits.present) {
       map['currency_fraction_digits'] = Variable<int>(
@@ -1953,6 +1998,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
           ..write('currencyCode: $currencyCode, ')
+          ..write('unitCode: $unitCode, ')
           ..write('currencyFractionDigits: $currencyFractionDigits, ')
           ..write('isActive: $isActive, ')
           ..write('deviceId: $deviceId, ')
@@ -4293,6 +4339,579 @@ class TaxRuleRecordsCompanion extends UpdateCompanion<TaxRuleRecord> {
   }
 }
 
+class $SavedDraftRecordsTable extends SavedDraftRecords
+    with TableInfo<$SavedDraftRecordsTable, SavedDraftRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedDraftRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 36,
+      maxTextLength: 36,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES store_profiles (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _couponCodeMeta = const VerificationMeta(
+    'couponCode',
+  );
+  @override
+  late final GeneratedColumn<String> couponCode = GeneratedColumn<String>(
+    'coupon_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rowVersionMeta = const VerificationMeta(
+    'rowVersion',
+  );
+  @override
+  late final GeneratedColumn<int> rowVersion = GeneratedColumn<int>(
+    'row_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    storeId,
+    title,
+    state,
+    payload,
+    couponCode,
+    createdAt,
+    updatedAt,
+    rowVersion,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_draft_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedDraftRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storeIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('coupon_code')) {
+      context.handle(
+        _couponCodeMeta,
+        couponCode.isAcceptableOrUnknown(data['coupon_code']!, _couponCodeMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('row_version')) {
+      context.handle(
+        _rowVersionMeta,
+        rowVersion.isAcceptableOrUnknown(data['row_version']!, _rowVersionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rowVersionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedDraftRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedDraftRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      couponCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}coupon_code'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      rowVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}row_version'],
+      )!,
+    );
+  }
+
+  @override
+  $SavedDraftRecordsTable createAlias(String alias) {
+    return $SavedDraftRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SavedDraftRecord extends DataClass
+    implements Insertable<SavedDraftRecord> {
+  final String id;
+  final String storeId;
+  final String title;
+  final String state;
+  final String payload;
+  final String? couponCode;
+  final int createdAt;
+  final int updatedAt;
+  final int rowVersion;
+  const SavedDraftRecord({
+    required this.id,
+    required this.storeId,
+    required this.title,
+    required this.state,
+    required this.payload,
+    this.couponCode,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.rowVersion,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['store_id'] = Variable<String>(storeId);
+    map['title'] = Variable<String>(title);
+    map['state'] = Variable<String>(state);
+    map['payload'] = Variable<String>(payload);
+    if (!nullToAbsent || couponCode != null) {
+      map['coupon_code'] = Variable<String>(couponCode);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['row_version'] = Variable<int>(rowVersion);
+    return map;
+  }
+
+  SavedDraftRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SavedDraftRecordsCompanion(
+      id: Value(id),
+      storeId: Value(storeId),
+      title: Value(title),
+      state: Value(state),
+      payload: Value(payload),
+      couponCode: couponCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(couponCode),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      rowVersion: Value(rowVersion),
+    );
+  }
+
+  factory SavedDraftRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedDraftRecord(
+      id: serializer.fromJson<String>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
+      title: serializer.fromJson<String>(json['title']),
+      state: serializer.fromJson<String>(json['state']),
+      payload: serializer.fromJson<String>(json['payload']),
+      couponCode: serializer.fromJson<String?>(json['couponCode']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      rowVersion: serializer.fromJson<int>(json['rowVersion']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'storeId': serializer.toJson<String>(storeId),
+      'title': serializer.toJson<String>(title),
+      'state': serializer.toJson<String>(state),
+      'payload': serializer.toJson<String>(payload),
+      'couponCode': serializer.toJson<String?>(couponCode),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'rowVersion': serializer.toJson<int>(rowVersion),
+    };
+  }
+
+  SavedDraftRecord copyWith({
+    String? id,
+    String? storeId,
+    String? title,
+    String? state,
+    String? payload,
+    Value<String?> couponCode = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+    int? rowVersion,
+  }) => SavedDraftRecord(
+    id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
+    title: title ?? this.title,
+    state: state ?? this.state,
+    payload: payload ?? this.payload,
+    couponCode: couponCode.present ? couponCode.value : this.couponCode,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    rowVersion: rowVersion ?? this.rowVersion,
+  );
+  SavedDraftRecord copyWithCompanion(SavedDraftRecordsCompanion data) {
+    return SavedDraftRecord(
+      id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
+      title: data.title.present ? data.title.value : this.title,
+      state: data.state.present ? data.state.value : this.state,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      couponCode: data.couponCode.present
+          ? data.couponCode.value
+          : this.couponCode,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      rowVersion: data.rowVersion.present
+          ? data.rowVersion.value
+          : this.rowVersion,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedDraftRecord(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('title: $title, ')
+          ..write('state: $state, ')
+          ..write('payload: $payload, ')
+          ..write('couponCode: $couponCode, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowVersion: $rowVersion')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    storeId,
+    title,
+    state,
+    payload,
+    couponCode,
+    createdAt,
+    updatedAt,
+    rowVersion,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedDraftRecord &&
+          other.id == this.id &&
+          other.storeId == this.storeId &&
+          other.title == this.title &&
+          other.state == this.state &&
+          other.payload == this.payload &&
+          other.couponCode == this.couponCode &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.rowVersion == this.rowVersion);
+}
+
+class SavedDraftRecordsCompanion extends UpdateCompanion<SavedDraftRecord> {
+  final Value<String> id;
+  final Value<String> storeId;
+  final Value<String> title;
+  final Value<String> state;
+  final Value<String> payload;
+  final Value<String?> couponCode;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowVersion;
+  final Value<int> rowid;
+  const SavedDraftRecordsCompanion({
+    this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.state = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.couponCode = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowVersion = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedDraftRecordsCompanion.insert({
+    required String id,
+    required String storeId,
+    required String title,
+    required String state,
+    required String payload,
+    this.couponCode = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    required int rowVersion,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       storeId = Value(storeId),
+       title = Value(title),
+       state = Value(state),
+       payload = Value(payload),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       rowVersion = Value(rowVersion);
+  static Insertable<SavedDraftRecord> custom({
+    Expression<String>? id,
+    Expression<String>? storeId,
+    Expression<String>? title,
+    Expression<String>? state,
+    Expression<String>? payload,
+    Expression<String>? couponCode,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowVersion,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
+      if (title != null) 'title': title,
+      if (state != null) 'state': state,
+      if (payload != null) 'payload': payload,
+      if (couponCode != null) 'coupon_code': couponCode,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowVersion != null) 'row_version': rowVersion,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedDraftRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? storeId,
+    Value<String>? title,
+    Value<String>? state,
+    Value<String>? payload,
+    Value<String?>? couponCode,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowVersion,
+    Value<int>? rowid,
+  }) {
+    return SavedDraftRecordsCompanion(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      title: title ?? this.title,
+      state: state ?? this.state,
+      payload: payload ?? this.payload,
+      couponCode: couponCode ?? this.couponCode,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowVersion: rowVersion ?? this.rowVersion,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (couponCode.present) {
+      map['coupon_code'] = Variable<String>(couponCode.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowVersion.present) {
+      map['row_version'] = Variable<int>(rowVersion.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedDraftRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('title: $title, ')
+          ..write('state: $state, ')
+          ..write('payload: $payload, ')
+          ..write('couponCode: $couponCode, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowVersion: $rowVersion, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4307,6 +4926,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $DiscountRulesTable discountRules = $DiscountRulesTable(this);
   late final $TaxRuleRecordsTable taxRuleRecords = $TaxRuleRecordsTable(this);
+  late final $SavedDraftRecordsTable savedDraftRecords =
+      $SavedDraftRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4318,6 +4939,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     catalogBarcodes,
     discountRules,
     taxRuleRecords,
+    savedDraftRecords,
   ];
 }
 
@@ -4353,6 +4975,36 @@ typedef $$StoreProfilesTableUpdateCompanionBuilder =
       Value<int> rowVersion,
       Value<int> rowid,
     });
+
+final class $$StoreProfilesTableReferences
+    extends BaseReferences<_$AppDatabase, $StoreProfilesTable, StoreProfile> {
+  $$StoreProfilesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SavedDraftRecordsTable, List<SavedDraftRecord>>
+  _savedDraftRecordsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.savedDraftRecords,
+        aliasName: 'store_profiles__id__saved_draft_records__store_id',
+      );
+
+  $$SavedDraftRecordsTableProcessedTableManager get savedDraftRecordsRefs {
+    final manager = $$SavedDraftRecordsTableTableManager(
+      $_db,
+      $_db.savedDraftRecords,
+    ).filter((f) => f.storeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _savedDraftRecordsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$StoreProfilesTableFilterComposer
     extends Composer<_$AppDatabase, $StoreProfilesTable> {
@@ -4422,6 +5074,31 @@ class $$StoreProfilesTableFilterComposer
     column: $table.rowVersion,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> savedDraftRecordsRefs(
+    Expression<bool> Function($$SavedDraftRecordsTableFilterComposer f) f,
+  ) {
+    final $$SavedDraftRecordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.savedDraftRecords,
+      getReferencedColumn: (t) => t.storeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SavedDraftRecordsTableFilterComposer(
+            $db: $db,
+            $table: $db.savedDraftRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$StoreProfilesTableOrderingComposer
@@ -4548,6 +5225,32 @@ class $$StoreProfilesTableAnnotationComposer
     column: $table.rowVersion,
     builder: (column) => column,
   );
+
+  Expression<T> savedDraftRecordsRefs<T extends Object>(
+    Expression<T> Function($$SavedDraftRecordsTableAnnotationComposer a) f,
+  ) {
+    final $$SavedDraftRecordsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.savedDraftRecords,
+          getReferencedColumn: (t) => t.storeId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SavedDraftRecordsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.savedDraftRecords,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$StoreProfilesTableTableManager
@@ -4561,12 +5264,9 @@ class $$StoreProfilesTableTableManager
           $$StoreProfilesTableAnnotationComposer,
           $$StoreProfilesTableCreateCompanionBuilder,
           $$StoreProfilesTableUpdateCompanionBuilder,
-          (
-            StoreProfile,
-            BaseReferences<_$AppDatabase, $StoreProfilesTable, StoreProfile>,
-          ),
+          (StoreProfile, $$StoreProfilesTableReferences),
           StoreProfile,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool savedDraftRecordsRefs})
         > {
   $$StoreProfilesTableTableManager(_$AppDatabase db, $StoreProfilesTable table)
     : super(
@@ -4643,15 +5343,43 @@ class $$StoreProfilesTableTableManager
               .map(
                 (e) => (
                   e.readTable<$StoreProfilesTable, StoreProfile>(table),
-                  BaseReferences<
-                    _$AppDatabase,
-                    $StoreProfilesTable,
-                    StoreProfile
-                  >(db, table, e),
+                  $$StoreProfilesTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({savedDraftRecordsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (savedDraftRecordsRefs) db.savedDraftRecords,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (savedDraftRecordsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      StoreProfile,
+                      $StoreProfilesTable,
+                      SavedDraftRecord,
+                      $SavedDraftRecordsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$StoreProfilesTableReferences
+                          ._savedDraftRecordsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$StoreProfilesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).savedDraftRecordsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'store_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -4666,12 +5394,9 @@ typedef $$StoreProfilesTableProcessedTableManager =
       $$StoreProfilesTableAnnotationComposer,
       $$StoreProfilesTableCreateCompanionBuilder,
       $$StoreProfilesTableUpdateCompanionBuilder,
-      (
-        StoreProfile,
-        BaseReferences<_$AppDatabase, $StoreProfilesTable, StoreProfile>,
-      ),
+      (StoreProfile, $$StoreProfilesTableReferences),
       StoreProfile,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool savedDraftRecordsRefs})
     >;
 typedef $$CatalogCategoriesTableCreateCompanionBuilder =
     CatalogCategoriesCompanion Function({
@@ -5040,6 +5765,7 @@ typedef $$CatalogProductsTableCreateCompanionBuilder =
       Value<String?> categoryId,
       required int priceMinor,
       required String currencyCode,
+      Value<String> unitCode,
       required int currencyFractionDigits,
       Value<bool> isActive,
       required String deviceId,
@@ -5056,6 +5782,7 @@ typedef $$CatalogProductsTableUpdateCompanionBuilder =
       Value<String?> categoryId,
       Value<int> priceMinor,
       Value<String> currencyCode,
+      Value<String> unitCode,
       Value<int> currencyFractionDigits,
       Value<bool> isActive,
       Value<String> deviceId,
@@ -5140,6 +5867,11 @@ class $$CatalogProductsTableFilterComposer
 
   ColumnFilters<String> get currencyCode => $composableBuilder(
     column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5256,6 +5988,11 @@ class $$CatalogProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get currencyFractionDigits => $composableBuilder(
     column: $table.currencyFractionDigits,
     builder: (column) => ColumnOrderings(column),
@@ -5339,6 +6076,9 @@ class $$CatalogProductsTableAnnotationComposer
     column: $table.currencyCode,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get unitCode =>
+      $composableBuilder(column: $table.unitCode, builder: (column) => column);
 
   GeneratedColumn<int> get currencyFractionDigits => $composableBuilder(
     column: $table.currencyFractionDigits,
@@ -5450,6 +6190,7 @@ class $$CatalogProductsTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 Value<int> priceMinor = const Value.absent(),
                 Value<String> currencyCode = const Value.absent(),
+                Value<String> unitCode = const Value.absent(),
                 Value<int> currencyFractionDigits = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String> deviceId = const Value.absent(),
@@ -5464,6 +6205,7 @@ class $$CatalogProductsTableTableManager
                 categoryId: categoryId,
                 priceMinor: priceMinor,
                 currencyCode: currencyCode,
+                unitCode: unitCode,
                 currencyFractionDigits: currencyFractionDigits,
                 isActive: isActive,
                 deviceId: deviceId,
@@ -5480,6 +6222,7 @@ class $$CatalogProductsTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 required int priceMinor,
                 required String currencyCode,
+                Value<String> unitCode = const Value.absent(),
                 required int currencyFractionDigits,
                 Value<bool> isActive = const Value.absent(),
                 required String deviceId,
@@ -5494,6 +6237,7 @@ class $$CatalogProductsTableTableManager
                 categoryId: categoryId,
                 priceMinor: priceMinor,
                 currencyCode: currencyCode,
+                unitCode: unitCode,
                 currencyFractionDigits: currencyFractionDigits,
                 isActive: isActive,
                 deviceId: deviceId,
@@ -6807,6 +7551,415 @@ typedef $$TaxRuleRecordsTableProcessedTableManager =
       TaxRuleRecord,
       PrefetchHooks Function()
     >;
+typedef $$SavedDraftRecordsTableCreateCompanionBuilder =
+    SavedDraftRecordsCompanion Function({
+      required String id,
+      required String storeId,
+      required String title,
+      required String state,
+      required String payload,
+      Value<String?> couponCode,
+      required int createdAt,
+      required int updatedAt,
+      required int rowVersion,
+      Value<int> rowid,
+    });
+typedef $$SavedDraftRecordsTableUpdateCompanionBuilder =
+    SavedDraftRecordsCompanion Function({
+      Value<String> id,
+      Value<String> storeId,
+      Value<String> title,
+      Value<String> state,
+      Value<String> payload,
+      Value<String?> couponCode,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowVersion,
+      Value<int> rowid,
+    });
+
+final class $$SavedDraftRecordsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SavedDraftRecordsTable,
+          SavedDraftRecord
+        > {
+  $$SavedDraftRecordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $StoreProfilesTable _storeIdTable(_$AppDatabase db) => db.storeProfiles
+      .createAlias('saved_draft_records__store_id__store_profiles__id');
+
+  $$StoreProfilesTableProcessedTableManager get storeId {
+    final $_column = $_itemColumn<String>('store_id')!;
+
+    final manager = $$StoreProfilesTableTableManager(
+      $_db,
+      $_db.storeProfiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_storeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SavedDraftRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedDraftRecordsTable> {
+  $$SavedDraftRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get couponCode => $composableBuilder(
+    column: $table.couponCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$StoreProfilesTableFilterComposer get storeId {
+    final $$StoreProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedDraftRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedDraftRecordsTable> {
+  $$SavedDraftRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get couponCode => $composableBuilder(
+    column: $table.couponCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$StoreProfilesTableOrderingComposer get storeId {
+    final $$StoreProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedDraftRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedDraftRecordsTable> {
+  $$SavedDraftRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<String> get couponCode => $composableBuilder(
+    column: $table.couponCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => column,
+  );
+
+  $$StoreProfilesTableAnnotationComposer get storeId {
+    final $$StoreProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedDraftRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedDraftRecordsTable,
+          SavedDraftRecord,
+          $$SavedDraftRecordsTableFilterComposer,
+          $$SavedDraftRecordsTableOrderingComposer,
+          $$SavedDraftRecordsTableAnnotationComposer,
+          $$SavedDraftRecordsTableCreateCompanionBuilder,
+          $$SavedDraftRecordsTableUpdateCompanionBuilder,
+          (SavedDraftRecord, $$SavedDraftRecordsTableReferences),
+          SavedDraftRecord,
+          PrefetchHooks Function({bool storeId})
+        > {
+  $$SavedDraftRecordsTableTableManager(
+    _$AppDatabase db,
+    $SavedDraftRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedDraftRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedDraftRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedDraftRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<String?> couponCode = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowVersion = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedDraftRecordsCompanion(
+                id: id,
+                storeId: storeId,
+                title: title,
+                state: state,
+                payload: payload,
+                couponCode: couponCode,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowVersion: rowVersion,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String storeId,
+                required String title,
+                required String state,
+                required String payload,
+                Value<String?> couponCode = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                required int rowVersion,
+                Value<int> rowid = const Value.absent(),
+              }) => SavedDraftRecordsCompanion.insert(
+                id: id,
+                storeId: storeId,
+                title: title,
+                state: state,
+                payload: payload,
+                couponCode: couponCode,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowVersion: rowVersion,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SavedDraftRecordsTable, SavedDraftRecord>(table),
+                  $$SavedDraftRecordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({storeId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (storeId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.storeId,
+                        referencedTable: $$SavedDraftRecordsTableReferences
+                            ._storeIdTable(db),
+                        referencedColumn: $$SavedDraftRecordsTableReferences
+                            ._storeIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SavedDraftRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedDraftRecordsTable,
+      SavedDraftRecord,
+      $$SavedDraftRecordsTableFilterComposer,
+      $$SavedDraftRecordsTableOrderingComposer,
+      $$SavedDraftRecordsTableAnnotationComposer,
+      $$SavedDraftRecordsTableCreateCompanionBuilder,
+      $$SavedDraftRecordsTableUpdateCompanionBuilder,
+      (SavedDraftRecord, $$SavedDraftRecordsTableReferences),
+      SavedDraftRecord,
+      PrefetchHooks Function({bool storeId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6823,4 +7976,6 @@ class $AppDatabaseManager {
       $$DiscountRulesTableTableManager(_db, _db.discountRules);
   $$TaxRuleRecordsTableTableManager get taxRuleRecords =>
       $$TaxRuleRecordsTableTableManager(_db, _db.taxRuleRecords);
+  $$SavedDraftRecordsTableTableManager get savedDraftRecords =>
+      $$SavedDraftRecordsTableTableManager(_db, _db.savedDraftRecords);
 }

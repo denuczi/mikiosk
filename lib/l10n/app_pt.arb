@@ -321,5 +321,77 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sellingUnit": "Unidade de venda",
+  "unitEach": "Unidade",
+  "unitKilogram": "Quilograma (kg)",
+  "unitLiter": "Litro (L)",
+  "pricePerEach": "Preço por unidade",
+  "pricePerKilogram": "Preço por 1 kg (por exemplo, 0,250 kg = 250 g)",
+  "pricePerLiter": "Preço por 1 L (por exemplo, 0,500 L = 500 mL)",
+  "measuredQuantity": "Quantidade ({unit})",
+  "@measuredQuantity": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityPrecisionHint": "Digite até 3 casas decimais. Use vírgula ou ponto.",
+  "updateLinePrice": "Atualizar preço",
+  "priceAlreadyCurrent": "Este item já usa o preço atual do catálogo.",
+  "repriceConfirmation": "Atualizar o preço de {before} para {after}? Quantidade e descontos serão mantidos.",
+  "@repriceConfirmation": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "draftSaveFailed": "Não foi possível salvar o carrinho. As últimas alterações salvas foram preservadas.",
+  "draftLoadFailed": "Não foi possível recuperar os carrinhos salvos. Nenhum dado foi alterado. Verifique o armazenamento e tente novamente.",
+  "parkDraft": "Salvar para depois",
+  "parkDraftName": "Nome do rascunho",
+  "parkedDraftDefault": "Carrinho {number}",
+  "@parkedDraftDefault": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "parkedDrafts": "Carrinhos salvos",
+  "parkedDraftsCount": "Carrinhos salvos ({count})",
+  "@parkedDraftsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noParkedDrafts": "Ainda não há carrinhos salvos para depois.",
+  "discardParkedDraft": "Excluir carrinho salvo",
+  "discardParkedDraftConfirm": "Excluir este carrinho salvo? Não é possível desfazer.",
+  "resumeDraft": "Retomar",
+  "draftSaving": "Salvando alterações…",
+  "enterMeasuredQuantity": "Informe a quantidade",
+  "cannotResumeDraft": "Salve ou esvazie o carrinho atual antes de continuar outro.",
+  "repriceUnavailable": "Este produto está indisponível ou a unidade de venda mudou. Remova-o do carrinho e adicione-o novamente.",
+  "cartSaveHint": "O carrinho atual é salvo automaticamente. Salve-o para depois se precisar começar outro.",
+  "saveAndStartNewCart": "Salvar e começar outro",
+  "saveCartExplanation": "Guarde os produtos, quantidades, preços e descontos para continuar depois. Isso não registra uma venda nem altera o estoque.",
+  "saveCartForLater": "Salvar carrinho",
+  "saveCartTitle": "Salvar o carrinho atual",
+  "savedCartHideContents": "Ocultar produtos",
+  "savedCartName": "Nome do carrinho",
+  "savedCartNameInvalid": "Digite um nome válido (até 120 caracteres).",
+  "savedCartSuccess": "Carrinho salvo. Encontre-o em Carrinhos salvos.",
+  "savedCartViewContents": "Ver produtos",
+  "savedCartProductCount": "{count, plural, =1{1 produto} other{{count} produtos}}",
+  "savedCartQuantity": "Quantidade: {quantity}",
+  "savedCartDeleteTitle": "Excluir carrinho",
+  "savedCartDeleteAction": "Excluir"
 }

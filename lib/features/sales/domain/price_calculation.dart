@@ -1,4 +1,5 @@
 import '../../../core/domain/money.dart';
+import '../../../core/domain/quantity.dart';
 
 /// Percentage represented in hundredths of one percent (100.00% = 10000).
 /// Values are validated before use; no floating-point input is accepted.
@@ -90,6 +91,20 @@ abstract final class PricingMath {
         (doubleRemainder == denominator &&
             (mode == RoundingMode.halfUp || whole.isOdd));
     return whole + (increment ? BigInt.one : BigInt.zero);
+  }
+
+  /// Price is per full kilogram/liter or piece. Round half-up only after
+  /// multiplying the unit price by the exact scaled quantity.
+  static Money extendedPrice(Money unitPrice, ExactQuantity quantity) {
+    if (unitPrice.minorUnits < 0) {
+      throw ArgumentError.value(unitPrice, 'unitPrice');
+    }
+    final total = _roundUnsigned(
+      BigInt.from(unitPrice.minorUnits) * BigInt.from(quantity.steps),
+      BigInt.from(quantity.unit.scale),
+      RoundingMode.halfUp,
+    );
+    return Money(_bounded(total), unitPrice.currency);
   }
 
   static Money percentage(

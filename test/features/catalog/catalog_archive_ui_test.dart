@@ -75,6 +75,9 @@ final class _CatalogFixture implements CatalogRepository {
       _observe(() => _page(query), _productChanges.stream);
 
   @override
+  Future<CatalogItem?> findSellableById(String productId) async => null;
+
+  @override
   Future<CatalogItem?> findSellableByBarcode(String barcode) async {
     for (final item in _products.values) {
       if (item.isActive && item.barcode == barcode) {

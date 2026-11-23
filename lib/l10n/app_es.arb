@@ -321,5 +321,77 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sellingUnit": "Unidad de venta",
+  "unitEach": "Unidad",
+  "unitKilogram": "Kilogramo (kg)",
+  "unitLiter": "Litro (L)",
+  "pricePerEach": "Precio por unidad",
+  "pricePerKilogram": "Precio por 1 kg (por ejemplo, 0,250 kg = 250 g)",
+  "pricePerLiter": "Precio por 1 L (por ejemplo, 0,500 L = 500 mL)",
+  "measuredQuantity": "Cantidad ({unit})",
+  "@measuredQuantity": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityPrecisionHint": "Ingresa hasta 3 decimales. Puedes usar coma o punto.",
+  "updateLinePrice": "Actualizar precio",
+  "priceAlreadyCurrent": "El precio de este artículo ya está actualizado.",
+  "repriceConfirmation": "¿Actualizar el precio de {before} a {after}? Se conservarán la cantidad y los descuentos.",
+  "@repriceConfirmation": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "draftSaveFailed": "No se pudo guardar el carrito. Se conservaron los últimos cambios guardados.",
+  "draftLoadFailed": "No se pudieron recuperar los carritos guardados. No se modificaron tus datos. Comprueba el almacenamiento e inténtalo nuevamente.",
+  "parkDraft": "Guardar para después",
+  "parkDraftName": "Nombre del borrador",
+  "parkedDraftDefault": "Carrito {number}",
+  "@parkedDraftDefault": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "parkedDrafts": "Carritos guardados",
+  "parkedDraftsCount": "Carritos guardados ({count})",
+  "@parkedDraftsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noParkedDrafts": "Todavía no has guardado ningún carrito para después.",
+  "discardParkedDraft": "Eliminar carrito guardado",
+  "discardParkedDraftConfirm": "¿Eliminar este carrito guardado? No se puede deshacer.",
+  "resumeDraft": "Retomar",
+  "draftSaving": "Guardando cambios…",
+  "enterMeasuredQuantity": "Indica la cantidad",
+  "cannotResumeDraft": "Guarda para después o vacía el carrito actual antes de retomar otro.",
+  "repriceUnavailable": "El producto no está disponible o cambió su unidad de venta. Elimínalo del carrito y agrégalo de nuevo.",
+  "cartSaveHint": "El carrito actual se guarda automáticamente. Guárdalo para después si necesitas empezar otro.",
+  "saveAndStartNewCart": "Guardar y empezar otro",
+  "saveCartExplanation": "Conserva los productos, cantidades, precios y descuentos para retomarlos después. No registra una venta ni modifica las existencias.",
+  "saveCartForLater": "Guardar carrito",
+  "saveCartTitle": "Guardar el carrito actual",
+  "savedCartHideContents": "Ocultar productos",
+  "savedCartName": "Nombre del carrito",
+  "savedCartNameInvalid": "Ingresa un nombre válido (hasta 120 caracteres).",
+  "savedCartSuccess": "Carrito guardado. Puedes encontrarlo en Carritos guardados.",
+  "savedCartViewContents": "Ver productos",
+  "savedCartProductCount": "{count, plural, =1{1 producto} other{{count} productos}}",
+  "savedCartQuantity": "Cantidad: {quantity}",
+  "savedCartDeleteTitle": "Eliminar carrito",
+  "savedCartDeleteAction": "Eliminar"
 }

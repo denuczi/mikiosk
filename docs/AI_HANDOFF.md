@@ -46,7 +46,7 @@ Owned Material UI uses `package:material_ui/material_ui.dart`; Cupertino uses
 ## Source map and architecture
 
 - `lib/app/`: startup, routing, Riverpod composition, workspace, theme, shared widgets.
-- `lib/core/domain/`: exact money, currency, clock, IDs, application preferences.
+- `lib/core/domain/`: exact money, decimal quantities/units, currency, clock, IDs, application preferences.
 - `lib/core/data/`: Drift schema, storage initialization, legacy migration, adapters.
 - `lib/core/presentation/`: money display and formatting preferences.
 - `lib/features/`: `catalog`, `sales`, `promotions`, `taxes`, `regional`,
@@ -70,9 +70,9 @@ parallel architecture or speculative interfaces.
 | --- | --- | --- |
 | Store setup | Persistent store identity, currency and Country Pack | One bundled generic USD, non-fiscal pack |
 | Money | Exact minor units, currency precision, checked arithmetic and rounding | No implicit conversion between currencies |
-| Catalog | Products, categories, active state, SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; richer fields and images remain pending |
+| Catalog | Products and categories, product selling unit (piece/kg/L), SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; richer fields and images remain pending |
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
-| Draft cart | Product/price snapshots, whole-unit quantities, line/order discounts, responsive cart | In memory; navigation preserves it, restart does not; no fractional quantities |
+| Draft cart | Exact piece/kg/L quantities, line/order discounts, price snapshots, SQLite autosave, park/resume/discard, coupon recovery, explicit repricing | Not a finalized sale; no stock or payment effects |
 | Promotions | Persisted automatic discounts and coupons, scoped rules and validity dates | One promotion per draft; no redemption ledger or arbitrary stacking |
 | Taxes | Persisted rules and non-fiscal included/added tax estimates in the cart | No fiscal authorization, compound taxes, or finalized-sale tax snapshots |
 | Preferences | Live theme/language/number-format/currency-display options, reduced effects, JSON persistence, About/version | No arbitrary custom currency-symbol text or before/after position option |
@@ -83,6 +83,12 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
 
 ### Behavior to preserve
 
+- Saved carts replace the catalog area with a scrollable list; the active cart
+  stays docked on wide windows. Entries show a name, product count and subtotal.
+  Product inspection opens a scrollable detail dialog. Deletion requires a
+  separate modal confirmation naming the cart; cancellation never deletes it.
+  The subtotal is the stored gross line sum, not a recalculated tax/coupon total.
+
 - Selling and product administration are separate workspaces. Categories live
   under Products. The router has `/`; section navigation uses an `IndexedStack`,
   preserving draft lifetime. Separate `/pos` and `/products` routes do not exist.
@@ -91,8 +97,20 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
 - Product archival archives active barcodes atomically. Category archival does
   not delete products; unassigning linked products requires explicit approval.
   Restoration checks collisions and dependencies instead of silently discarding them.
-- Draft product names/prices are snapshots. Catalog edits must not silently
-  reprice existing lines. Quantities are currently integers from 1 to 99,999.
+- Draft product names, unit, prices and discount rates are snapshots. Catalog
+  edits never silently reprice existing lines. Repricing is explicit and only
+  allowed when the sellable product has the same currency and selling unit.
+- Quantities use integer increments (1 piece or 0.001 kg/L), capped at
+  99,999 whole units. Line extension multiplies price per piece/kg/L by exact
+  increments using BigInt, then rounds half-up to a currency minor unit.
+  Manual line and order discounts retain their existing precedence.
+- Saving a draft is transactional. UI state updates only after SQLite reports
+  success; edits are serialized, row-version checked, and cannot overwrite a
+  concurrent update. Corrupt/incompatible drafts block POS restoration rather
+  than being erased. Parked drafts keep immutable product/price snapshots.
+- The active draft is auto-restored after restart; the user can park it, start
+  a new cart and explicitly resume an earlier draft only when the current cart
+  is empty. Clearing a cart is not a finalized sale or stock movement.
 - Manual discounts precede the selected promotion. An explicit coupon suppresses
   automatic promotions; automatic selection uses the greatest eligible discount
   with deterministic ID tie-breaking. Totals must not become negative.
@@ -107,10 +125,15 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v4, with additive migrations from
-versions 1–3. It contains store profiles, categories, products, barcodes,
-discount rules, and tax rules. Preserve foreign keys, indexes, transactional
-writes, soft deletion, and optimistic concurrency.
+`app_database.dart` defines SQLite schema v5, with additive migrations from
+versions 1–4. It contains store profiles, categories, products (including their
+selling unit), barcodes, discount rules, tax rules and saved draft snapshots.
+A partial unique index allows only one active draft per store; parked drafts
+are independent. Restore and park operations use optimistic row versions;
+resuming replaces an empty active draft in one transaction. Saved drafts store
+versioned JSON data with exact quantity and money values, with strict decoding.
+Preserve foreign keys, indexes, transactional writes, soft deletion, and
+optimistic concurrency.
 
 Database and preference repositories share initialization through
 `app_storage.dart`, using platform application-support storage. Do not store
@@ -208,8 +231,10 @@ criteria. Do not infer completion from an old phase number.
 
 1. **Baseline acceptance:** run the complete suite with the pinned SDK and
    complete the manual checks above. Review actual CI results.
-2. **Exact quantities and durable drafts:** units/weight/volume, rounding and
-   allocation contracts, parked sales, restart recovery, explicit repricing rules.
+2. **Exact quantities and durable drafts:** implementation added. Complete
+   CI verification, manually test weight/volume input, scanner focus, parked
+   draft UI, restart restoration, and full v1–v4 schema migration before marking
+   accepted. The initial market pack remains generic USD (non-fiscal).
 3. **Local checkout:** atomic/idempotent finalized sales, payment recording and
    change, inventory ledger, cash effects, returns/reversals, non-fiscal receipts,
    and transaction failure/recovery tests. In-app payment processing remains out

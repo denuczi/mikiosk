@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/presentation/money_display.dart';
+import '../../../core/domain/quantity.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/draft_cart.dart';
 import '../domain/price_calculation.dart';
@@ -33,7 +34,9 @@ final class _CartLineAdjustmentDialogState
   @override
   void initState() {
     super.initState();
-    _quantity = TextEditingController(text: widget.line.quantity.toString());
+    _quantity = TextEditingController(
+      text: widget.line.exactQuantity.toDecimalString(),
+    );
     _discount = TextEditingController(
       text: widget.line.discount.toDecimalString(),
     );
@@ -47,13 +50,16 @@ final class _CartLineAdjustmentDialogState
   }
 
   void _submit() {
-    final quantity = int.tryParse(_quantity.text.trim());
     try {
-      if (quantity == null || quantity < 1 || quantity > 99999) {
-        throw const FormatException('Invalid quantity');
-      }
+      final quantity = ExactQuantity.parse(
+        _quantity.text,
+        widget.line.unit,
+      ).steps;
       final discount = DiscountRate.parse(_discount.text);
-      final gross = widget.line.unitPrice.times(quantity);
+      final gross = PricingMath.extendedPrice(
+        widget.line.unitPrice,
+        ExactQuantity(quantity, widget.line.unit),
+      );
       PricingMath.percentage(gross, discount);
       Navigator.of(context)
           .pop(CartLineAdjustment(quantity: quantity, discount: discount));
@@ -94,9 +100,18 @@ final class _CartLineAdjustmentDialogState
               key: const Key('edit-line-quantity'),
               controller: _quantity,
               autofocus: true,
-              keyboardType: TextInputType.number,
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: widget.line.unit != QuantityUnit.each,
+              ),
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(labelText: l10n.quantityUnits),
+              decoration: InputDecoration(
+                labelText: widget.line.unit == QuantityUnit.each
+                    ? l10n.quantityUnits
+                    : l10n.measuredQuantity(widget.line.unit.symbol),
+                helperText: widget.line.unit == QuantityUnit.each
+                    ? null
+                    : l10n.quantityPrecisionHint,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(

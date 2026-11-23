@@ -31,6 +31,9 @@ final class _RecordingCatalog implements CatalogRepository {
   );
 
   @override
+  Future<CatalogItem?> findSellableById(String productId) async => null;
+
+  @override
   Future<CatalogItem?> findSellableByBarcode(String barcode) async {
     for (final item in items) {
       if (item.isActive && item.barcode == barcode) return item;

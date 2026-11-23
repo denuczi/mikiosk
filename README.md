@@ -6,7 +6,9 @@ of an account or internet connection. Windows is the intended distribution
 platform; Linux and a minimal Windows runner are available for development.
 
 The application supports store setup, catalog and category management, a draft
-cart, discounts, coupons, non-fiscal tax estimates, and application preferences.
+cart with exact piece/weight/volume quantities, automatically saved and
+parked drafts, explicit line repricing, discounts, coupons, non-fiscal tax
+estimates, and application preferences.
 **Checkout is disabled:** completed sales, payments, inventory movements, cash
 shifts, and receipts are not implemented.
 
@@ -33,8 +35,8 @@ flutter run -d linux
 
 The Linux/Windows runners and application lockfile are already tracked. Do not run
 `flutter create` as a setup step. Generated localizations are ignored; the Drift
-output `lib/core/data/app_database.g.dart` is tracked and should be regenerated
-when its inputs change. Avoid dependency upgrades as part of ordinary setup.
+output `lib/core/data/app_database.g.dart` is tracked and must be regenerated
+when its inputs change (this milestone extends the Drift schema). Avoid dependency upgrades as part of ordinary setup.
 
 ## Verification
 

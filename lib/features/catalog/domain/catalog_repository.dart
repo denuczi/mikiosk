@@ -8,6 +8,9 @@ abstract interface class CatalogRepository {
   /// Exact, indexed barcode lookup does not materialize the entire catalog.
   Future<CatalogItem?> findSellableByBarcode(String barcode);
 
+  /// Look up the current sellable version only for an explicit repricing action.
+  Future<CatalogItem?> findSellableById(String productId);
+
   /// Retained for compatibility with existing repository/domain tests.
   Stream<List<CatalogItem>> watchItems();
 

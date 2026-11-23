@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/money_display.dart';
+import '../../../../core/domain/quantity.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/draft_cart.dart';
 import '../../../promotions/domain/promotion_rule.dart';
@@ -26,6 +27,7 @@ final class DraftCartPanel extends StatelessWidget {
     this.couponCode,
     this.onCouponApply,
     this.onCouponClear,
+    this.onReprice,
     super.key,
   });
 
@@ -41,6 +43,7 @@ final class DraftCartPanel extends StatelessWidget {
   final String? couponCode;
   final VoidCallback? onCouponApply;
   final VoidCallback? onCouponClear;
+  final ValueChanged<DraftCartLine>? onReprice;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +137,7 @@ final class DraftCartPanel extends StatelessWidget {
                           line: lines[index],
                           onQuantityChanged: onQuantityChanged,
                           onLineEdit: onLineEdit,
+                          onReprice: onReprice,
                         ),
                       ),
                       SliverFillRemaining(
@@ -206,12 +210,14 @@ final class _CartLineTile extends StatelessWidget {
     required this.line,
     required this.onQuantityChanged,
     required this.onLineEdit,
+    this.onReprice,
     super.key,
   });
 
   final DraftCartLine line;
   final void Function(String productId, int quantity) onQuantityChanged;
   final ValueChanged<DraftCartLine> onLineEdit;
+  final ValueChanged<DraftCartLine>? onReprice;
 
   @override
   Widget build(BuildContext context) {
@@ -233,7 +239,9 @@ final class _CartLineTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${l10n.cartUnitPrice}: ${money.format(line.unitPrice)}',
+            line.unit == QuantityUnit.each
+                ? '${l10n.cartUnitPrice}: ${money.format(line.unitPrice)}'
+                : '${l10n.cartUnitPrice} / ${line.unit.symbol}: ${money.format(line.unitPrice)}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -257,10 +265,17 @@ final class _CartLineTile extends StatelessWidget {
             children: [
               IconButton.outlined(
                 tooltip: l10n.decreaseQuantity,
-                onPressed: () =>
-                    onQuantityChanged(line.productId, line.quantity - 1),
+                onPressed: () => onQuantityChanged(
+                  line.productId,
+                  line.quantity <= (line.unit == QuantityUnit.each ? 1 : 100)
+                      ? 0
+                      : line.quantity -
+                            (line.unit == QuantityUnit.each ? 1 : 100),
+                ),
                 icon: Icon(
-                  line.quantity == 1 ? Icons.delete_outline : Icons.remove,
+                  line.quantity <= (line.unit == QuantityUnit.each ? 1 : 100)
+                      ? Icons.delete_outline
+                      : Icons.remove,
                   size: 20,
                 ),
               ),
@@ -268,7 +283,12 @@ final class _CartLineTile extends StatelessWidget {
                 key: Key('edit-line-${line.productId}'),
                 onPressed: () => onLineEdit(line),
                 child: Text(
-                  '${line.quantity}',
+                  line.unit == QuantityUnit.each
+                      ? '${line.quantity}'
+                      : line.exactQuantity.display.replaceAll(
+                          '.',
+                          money.decimalSeparator,
+                        ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -276,10 +296,15 @@ final class _CartLineTile extends StatelessWidget {
               ),
               IconButton.outlined(
                 tooltip: l10n.increaseQuantity,
-                onPressed: line.quantity >= 99999
+                onPressed:
+                    line.quantity + (line.unit == QuantityUnit.each ? 1 : 100) >
+                        99999 * line.unit.scale
                     ? null
-                    : () =>
-                          onQuantityChanged(line.productId, line.quantity + 1),
+                    : () => onQuantityChanged(
+                        line.productId,
+                        line.quantity +
+                            (line.unit == QuantityUnit.each ? 1 : 100),
+                      ),
                 icon: const Icon(Icons.add, size: 20),
               ),
               const SizedBox(width: 6),
@@ -303,10 +328,25 @@ final class _CartLineTile extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => onLineEdit(line),
-              icon: const Icon(Icons.tune_rounded, size: 16),
-              label: Text(l10n.edit, style: theme.textTheme.labelMedium),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => onLineEdit(line),
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: Text(l10n.edit, style: theme.textTheme.labelMedium),
+                ),
+                if (onReprice != null)
+                  TextButton.icon(
+                    key: Key('reprice-${line.productId}'),
+                    onPressed: () => onReprice!(line),
+                    icon: const Icon(Icons.price_change_outlined, size: 16),
+                    label: Text(
+                      l10n.updateLinePrice,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                  ),
+              ],
             ),
           ),
           Divider(height: 1, color: Theme.of(context).dividerColor),
@@ -480,7 +520,7 @@ final class _DraftSummary extends StatelessWidget {
           for (final line in taxPreview.lines) ...[
             _SummaryRow(
               label:
-                  '${line.rule.name} ${TaxRateLabel.format(line.rule.rateBasisPoints, money.decimalSeparator)}% · ${line.rule.mode == TaxMode.included ? l10n.taxIncluded : l10n.taxAdded}',
+                  '${line.rule.name} ${TaxRateLabel.format(line.rule.rateBasisPoints, money.decimalSeparator)}%',
               amount: money.format(line.amount),
               amountKey: Key('cart-tax-line-${line.rule.id}'),
             ),

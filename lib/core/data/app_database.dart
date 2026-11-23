@@ -50,6 +50,7 @@ class CatalogProducts extends Table {
   )();
   IntColumn get priceMinor => integer().named('price_minor')();
   TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
+  TextColumn get unitCode => text().withDefault(const Constant('each'))();
   IntColumn get currencyFractionDigits =>
       integer().named('currency_fraction_digits')();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
@@ -126,6 +127,24 @@ class TaxRuleRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Drafts are mutable work in progress, never financial ledger entries.
+/// Their serialized cart is validated on every read before use.
+class SavedDraftRecords extends Table {
+  TextColumn get id => text().withLength(min: 36, max: 36)();
+  TextColumn get storeId =>
+      text().references(StoreProfiles, #id, onDelete: KeyAction.restrict)();
+  TextColumn get title => text().withLength(min: 1, max: 120)();
+  TextColumn get state => text()();
+  TextColumn get payload => text()();
+  TextColumn get couponCode => text().nullable()();
+  IntColumn get createdAt => integer().named('created_at')();
+  IntColumn get updatedAt => integer().named('updated_at')();
+  IntColumn get rowVersion => integer().named('row_version')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     StoreProfiles,
@@ -134,6 +153,7 @@ class TaxRuleRecords extends Table {
     CatalogBarcodes,
     DiscountRules,
     TaxRuleRecords,
+    SavedDraftRecords,
   ],
 )
 final class AppDatabase extends _$AppDatabase {
@@ -149,7 +169,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -158,10 +178,11 @@ final class AppDatabase extends _$AppDatabase {
       await _createCatalogIndexes();
       await _createDiscountIndexes();
       await _createTaxIndexes();
+      await _createDraftIndexes();
     },
     onUpgrade: (migrator, from, to) async {
-      // Every supported starting schema migrates to v4 without deleting rows.
-      if (to == 4 && from >= 1 && from <= 3) {
+      // v5 extends all supported installations without touching merchant data.
+      if (to == 5 && from >= 1 && from <= 4) {
         if (from == 1) {
           await migrator.createTable(catalogCategories);
           await migrator.createTable(catalogProducts);
@@ -172,8 +193,15 @@ final class AppDatabase extends _$AppDatabase {
           await migrator.createTable(discountRules);
           await _createDiscountIndexes();
         }
-        await migrator.createTable(taxRuleRecords);
-        await _createTaxIndexes();
+        if (from <= 3) {
+          await migrator.createTable(taxRuleRecords);
+          await _createTaxIndexes();
+        }
+        if (from >= 2) {
+          await migrator.addColumn(catalogProducts, catalogProducts.unitCode);
+        }
+        await migrator.createTable(savedDraftRecords);
+        await _createDraftIndexes();
         return;
       }
       throw StateError('Unsupported database migration $from → $to');
@@ -183,6 +211,17 @@ final class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA busy_timeout = 5000');
     },
   );
+
+  Future<void> _createDraftIndexes() async {
+    await customStatement(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_drafts_active_store "
+      "ON saved_draft_records (store_id) WHERE state = 'active'",
+    );
+    await customStatement(
+      "CREATE INDEX IF NOT EXISTS idx_drafts_parked "
+      "ON saved_draft_records (store_id, state, updated_at DESC)",
+    );
+  }
 
   Future<void> _createTaxIndexes() async {
     await customStatement(

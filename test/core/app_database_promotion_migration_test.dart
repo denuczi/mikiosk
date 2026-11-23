@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 
-/// Previous installations need only an additive schema change to v4.
+/// Previous installations need only an additive schema change to v5.
 void main() {
   for (final version in [1, 2]) {
     test('upgrading schema v$version retains existing store and adds promotions', () async {
@@ -32,13 +32,18 @@ INSERT INTO store_profiles (id, slot, business_name, country_pack_id,
 VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1, NULL, 1)''',
             );
             // Schema v2 adds catalog structures; these tables do not need to be
-            // accessed to verify the additive v2→v4 promotion-table migration.
+            // accessed to verify the additive v2→v5 promotion-table migration.
+            if (version >= 2) {
+              sqlite.execute(
+                'CREATE TABLE catalog_products (id TEXT PRIMARY KEY)',
+              );
+            }
             sqlite.execute('PRAGMA user_version = $version');
           },
         ),
       );
       addTearDown(db.close);
-      expect(db.schemaVersion, 4);
+      expect(db.schemaVersion, 5);
       final store = await db
           .customSelect('SELECT business_name FROM store_profiles')
           .getSingle();
@@ -52,7 +57,7 @@ VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1,
       final userVersion = await db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.read<int>('user_version'), 4);
+      expect(userVersion.read<int>('user_version'), 5);
     });
   }
 }

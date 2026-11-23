@@ -321,5 +321,91 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sellingUnit": "Sold by",
+  "unitEach": "Piece",
+  "unitKilogram": "Kilogram (kg)",
+  "unitLiter": "Liter (L)",
+  "pricePerEach": "Price for one item",
+  "pricePerKilogram": "Price per 1 kg (e.g., 0.250 kg = 250 g)",
+  "pricePerLiter": "Price per 1 L (e.g., 0.500 L = 500 mL)",
+  "measuredQuantity": "Quantity ({unit})",
+  "@measuredQuantity": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityPrecisionHint": "Enter up to 3 decimal places. Use a dot or comma.",
+  "updateLinePrice": "Update price",
+  "priceAlreadyCurrent": "This line already uses the current catalog price.",
+  "repriceConfirmation": "Update this line from {before} to {after}? Existing quantities and discounts will be preserved.",
+  "@repriceConfirmation": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "draftSaveFailed": "Could not save the cart. Your last saved changes are still available.",
+  "draftLoadFailed": "Saved carts could not be recovered. No data has been overwritten. Check storage and try again.",
+  "parkDraft": "Save for later",
+  "parkDraftName": "Draft name",
+  "parkedDraftDefault": "Cart {number}",
+  "@parkedDraftDefault": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "parkedDrafts": "Saved carts",
+  "parkedDraftsCount": "Saved carts ({count})",
+  "@parkedDraftsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noParkedDrafts": "No carts saved for later yet.",
+  "discardParkedDraft": "Delete saved cart",
+  "discardParkedDraftConfirm": "Delete this saved cart? This cannot be undone.",
+  "resumeDraft": "Resume",
+  "draftSaving": "Saving changes…",
+  "enterMeasuredQuantity": "Enter quantity",
+  "cannotResumeDraft": "Save for later or clear your current cart before resuming another.",
+  "repriceUnavailable": "This product is unavailable or its selling unit has changed. Remove it and add it again.",
+  "cartSaveHint": "The current cart is saved automatically. Save it for later to start another cart.",
+  "saveAndStartNewCart": "Save and start a new cart",
+  "saveCartExplanation": "Keep the products, quantities, prices and discounts to resume later. This does not register a sale or change stock.",
+  "saveCartForLater": "Save cart for later",
+  "saveCartTitle": "Save the current cart",
+  "savedCartHideContents": "Hide products",
+  "savedCartName": "Cart name",
+  "savedCartNameInvalid": "Enter a valid name (up to 120 characters).",
+  "savedCartSuccess": "Cart saved. You can find it under Saved carts.",
+  "savedCartViewContents": "View products",
+  "savedCartProductCount": "{count, plural, =1{1 product} other{{count} products}}",
+  "@savedCartProductCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savedCartQuantity": "Quantity: {quantity}",
+  "@savedCartQuantity": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "savedCartDeleteTitle": "Delete cart",
+  "savedCartDeleteAction": "Delete"
 }

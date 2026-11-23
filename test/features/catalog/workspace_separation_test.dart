@@ -11,6 +11,7 @@ import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/catalog_page_fixture.dart';
+import '../../support/fake_draft_repository.dart';
 
 void main() {
   for (final width in <double>[920, 1440]) {
@@ -54,6 +55,13 @@ void main() {
           ProviderScope(
             overrides: [
               countryPackProvider.overrideWithValue(pack),
+              draftRepositoryProvider.overrideWith(
+                (ref) => FakeDraftRepository(),
+              ),
+              appDatabaseProvider.overrideWith(
+                (ref) =>
+                    throw StateError('Unexpected SQLite access in widget test'),
+              ),
               storeConfigurationProvider.overrideWith((ref) async => store),
               promotionRulesProvider.overrideWith(
                 (ref) => Stream.value(<PromotionRule>[]),
@@ -169,6 +177,11 @@ void main() {
       ProviderScope(
         overrides: [
           countryPackProvider.overrideWithValue(pack),
+          draftRepositoryProvider.overrideWith((ref) => FakeDraftRepository()),
+          appDatabaseProvider.overrideWith(
+            (ref) =>
+                throw StateError('Unexpected SQLite access in widget test'),
+          ),
           storeConfigurationProvider.overrideWith((ref) async => store),
           promotionRulesProvider.overrideWith(
             (ref) => Stream.value(<PromotionRule>[]),
@@ -232,6 +245,11 @@ void main() {
       ProviderScope(
         overrides: [
           countryPackProvider.overrideWithValue(pack),
+          draftRepositoryProvider.overrideWith((ref) => FakeDraftRepository()),
+          appDatabaseProvider.overrideWith(
+            (ref) =>
+                throw StateError('Unexpected SQLite access in widget test'),
+          ),
           storeConfigurationProvider.overrideWith((ref) async => store),
           promotionRulesProvider.overrideWith(
             (ref) => Stream.value(<PromotionRule>[]),

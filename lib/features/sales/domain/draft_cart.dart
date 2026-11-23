@@ -1,8 +1,9 @@
 import '../../../core/domain/money.dart';
+import '../../../core/domain/quantity.dart';
 import '../../catalog/domain/catalog_models.dart';
 import 'price_calculation.dart';
 
-/// A local, non-persistent draft. This does not represent a completed sale.
+/// An immutable, non-fiscal draft. Persistence is handled by DraftRepository.
 /// Names and prices are snapshotted on first addition, including after edits
 /// to the catalog. Discounts do not modify catalog prices or saved stock.
 final class DraftCart {
@@ -19,7 +20,13 @@ final class DraftCart {
 
   bool get isEmpty => lines.isEmpty;
 
-  int get unitCount => lines.values.fold(0, (sum, line) => sum + line.quantity);
+  /// Badge count: whole pieces plus one entry for each measured product.
+  int get unitCount => lines.values.fold(
+    0,
+    (sum, line) => sum + (line.unit == QuantityUnit.each ? line.quantity : 1),
+  );
+
+  int get lineCount => lines.length;
 
   Money get subtotal => priceBreakdown.subtotal;
 
@@ -49,7 +56,10 @@ final class DraftCart {
     }
     final existing = lines[item.id];
     if (existing != null) {
-      return withQuantity(item.id, existing.quantity + 1);
+      if (existing.unit != item.unit) {
+        throw StateError('Product unit changed; remove and re-add the line');
+      }
+      return withQuantity(item.id, existing.quantity + item.unit.scale);
     }
     return _checked({
       ...lines,
@@ -58,7 +68,8 @@ final class DraftCart {
         name: item.name,
         categoryId: item.categoryId,
         unitPrice: item.price,
-        quantity: 1,
+        quantity: item.unit.scale,
+        unit: item.unit,
       ),
     });
   }
@@ -82,8 +93,13 @@ final class DraftCart {
   }) {
     final existing = lines[productId];
     if (existing == null) throw StateError('Product is not in this draft');
-    if (quantity < 0 || quantity > 99999) {
-      throw RangeError.range(quantity, 0, 99999, 'quantity');
+    if (quantity < 0 || quantity > 99999 * existing.unit.scale) {
+      throw RangeError.range(
+        quantity,
+        0,
+        99999 * existing.unit.scale,
+        'quantity',
+      );
     }
     final updated = Map<String, DraftCartLine>.of(lines);
     if (quantity == 0) {
@@ -95,6 +111,25 @@ final class DraftCart {
       );
     }
     return _checked(updated);
+  }
+
+  /// Explicit repricing never happens in response to catalog edits alone.
+  /// Changing the pricing unit requires removing and re-adding the product.
+  DraftCart repriceLine(CatalogItem current) {
+    final existing = lines[current.id];
+    if (existing == null ||
+        !current.isActive ||
+        current.unit != existing.unit ||
+        current.price.currency != currency) {
+      throw StateError('Cannot reprice missing or incompatible product');
+    }
+    return _checked({
+      ...lines,
+      current.id: existing.copyWith(
+        quantity: existing.quantity,
+        unitPrice: current.price,
+      ),
+    });
   }
 
   DraftCart withOrderDiscount(DiscountRate discount) =>
@@ -123,11 +158,10 @@ final class DraftCartLine {
     this.categoryId,
     required this.unitPrice,
     required this.quantity,
+    this.unit = QuantityUnit.each,
     DiscountRate? discount,
   }) : discount = discount ?? DiscountRate.zero {
-    if (quantity <= 0 || quantity > 99999) {
-      throw RangeError.range(quantity, 1, 99999, 'quantity');
-    }
+    ExactQuantity(quantity, unit);
     if (unitPrice.minorUnits < 0) {
       throw ArgumentError.value(
         unitPrice,
@@ -141,22 +175,31 @@ final class DraftCartLine {
   final String name;
   final String? categoryId;
   final Money unitPrice;
+
+  /// Number of exact unit increments, not floating-point quantities.
   final int quantity;
+  final QuantityUnit unit;
   final DiscountRate discount;
 
-  Money get gross => unitPrice.times(quantity);
+  ExactQuantity get exactQuantity => ExactQuantity(quantity, unit);
+
+  Money get gross => PricingMath.extendedPrice(unitPrice, exactQuantity);
 
   Money get discountAmount => PricingMath.percentage(gross, discount);
 
   Money get net => gross - discountAmount;
 
-  DraftCartLine copyWith({required int quantity, DiscountRate? discount}) =>
-      DraftCartLine(
-        productId: productId,
-        name: name,
-        categoryId: categoryId,
-        unitPrice: unitPrice,
-        quantity: quantity,
-        discount: discount ?? this.discount,
-      );
+  DraftCartLine copyWith({
+    required int quantity,
+    DiscountRate? discount,
+    Money? unitPrice,
+  }) => DraftCartLine(
+    productId: productId,
+    name: name,
+    categoryId: categoryId,
+    unitPrice: unitPrice ?? this.unitPrice,
+    quantity: quantity,
+    unit: unit,
+    discount: discount ?? this.discount,
+  );
 }

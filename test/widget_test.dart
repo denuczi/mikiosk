@@ -1,3 +1,5 @@
+import 'support/fake_draft_repository.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/app/kiosk_app.dart';
@@ -54,6 +56,9 @@ void main() {
         ProviderScope(
           overrides: [
             countryPackProvider.overrideWithValue(pack),
+            draftRepositoryProvider.overrideWith(
+              (ref) => FakeDraftRepository(),
+            ),
             appDatabaseProvider.overrideWith(
               (ref) =>
                   throw StateError('Unexpected SQLite access in widget test'),

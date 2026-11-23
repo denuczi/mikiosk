@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v4 retains the store and creates catalog tables',
+    'migrating v1 to v5 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,7 +84,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 4);
+        expect(version.read<int>('user_version'), 5);
       } finally {
         await database.close();
       }

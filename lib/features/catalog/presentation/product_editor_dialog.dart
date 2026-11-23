@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/providers.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
 import '../../../core/presentation/money_display.dart';
+import '../../../core/domain/quantity.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
 
@@ -27,6 +28,7 @@ final class _ProductEditorDialogState
   late final TextEditingController _barcode;
   String? _categoryId;
   bool _active = true;
+  QuantityUnit _unit = QuantityUnit.each;
   bool _saving = false;
   bool _priceLocalized = false;
   String? _error;
@@ -40,6 +42,7 @@ final class _ProductEditorDialogState
     _barcode = TextEditingController(text: item?.barcode ?? '');
     _categoryId = item?.categoryId;
     _active = item?.isActive ?? true;
+    _unit = item?.unit ?? QuantityUnit.each;
   }
 
   @override
@@ -103,6 +106,7 @@ final class _ProductEditorDialogState
         categoryId: _categoryId,
         barcode: _barcode.text,
         isActive: _active,
+        unit: _unit,
       );
       final commands = await ref.read(catalogCommandsProvider.future);
       if (widget.existing case final existing?) {
@@ -178,6 +182,34 @@ final class _ProductEditorDialogState
                       .symbol(ref.watch(countryPackProvider).currency),
                 ),
               ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<QuantityUnit>(
+                key: const Key('product-unit-picker'),
+                initialValue: _unit,
+                decoration: InputDecoration(labelText: l10n.sellingUnit),
+                items: [
+                  for (final unit in QuantityUnit.values)
+                    DropdownMenuItem(
+                      value: unit,
+                      child: Text(switch (unit) {
+                        QuantityUnit.each => l10n.unitEach,
+                        QuantityUnit.kilogram => l10n.unitKilogram,
+                        QuantityUnit.liter => l10n.unitLiter,
+                      }),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => _unit = value);
+                      },
+              ),
+              const SizedBox(height: 5),
+              Text(switch (_unit) {
+                QuantityUnit.each => l10n.pricePerEach,
+                QuantityUnit.kilogram => l10n.pricePerKilogram,
+                QuantityUnit.liter => l10n.pricePerLiter,
+              }, style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
               TextField(
                 controller: _barcode,

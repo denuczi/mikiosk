@@ -33,9 +33,9 @@ void main() {
   tearDown(() async => database.close());
 
   test(
-    'v4 schema retains catalog tables and unique active barcode index',
+    'v5 schema retains catalog tables and unique active barcode index',
     () async {
-      expect(database.schemaVersion, 4);
+      expect(database.schemaVersion, 5);
       final rows = await database
           .customSelect("SELECT name FROM sqlite_master WHERE type='table'")
           .get();

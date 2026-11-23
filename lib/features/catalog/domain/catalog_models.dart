@@ -1,4 +1,5 @@
 import '../../../core/domain/money.dart';
+import '../../../core/domain/quantity.dart';
 
 /// A sellable product from the local catalog. Price is expressed in minor units.
 /// Cart and completed sales must retain their own price snapshots.
@@ -11,6 +12,7 @@ final class CatalogItem {
     required this.barcode,
     required this.isActive,
     required this.rowVersion,
+    this.unit = QuantityUnit.each,
   });
 
   final String id;
@@ -20,6 +22,7 @@ final class CatalogItem {
   final String? barcode;
   final bool isActive;
   final int rowVersion;
+  final QuantityUnit unit;
 }
 
 final class ProductCategory {
@@ -42,6 +45,7 @@ final class ProductInput {
     this.categoryId,
     this.barcode,
     this.isActive = true,
+    this.unit,
   });
 
   final String name;
@@ -49,6 +53,9 @@ final class ProductInput {
   final String? categoryId;
   final String? barcode;
   final bool isActive;
+
+  /// Null preserves the existing selling unit on an update; creates use pieces.
+  final QuantityUnit? unit;
 }
 
 enum CatalogErrorCode {

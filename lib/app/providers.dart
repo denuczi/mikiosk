@@ -9,6 +9,8 @@ import '../features/catalog/domain/catalog_commands.dart';
 import '../features/catalog/domain/catalog_models.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/regional/domain/country_pack.dart';
+import '../features/sales/data/drift_draft_repository.dart';
+import '../features/sales/domain/saved_draft.dart';
 import '../features/promotions/data/drift_promotion_repository.dart';
 import '../features/promotions/domain/promotion_commands.dart';
 import '../features/promotions/domain/promotion_repository.dart';
@@ -119,6 +121,11 @@ final catalogCommandsProvider = FutureProvider<CatalogCommands>((ref) async {
     deviceId: store.deviceId,
   );
 });
+
+/// Drafts are stored separately from finalized sales and catalog records.
+final draftRepositoryProvider = Provider<DraftRepository>(
+  (ref) => DriftDraftRepository(ref.watch(appDatabaseProvider)),
+);
 
 /// Local promotional rules are not fetched by loading the product catalog.
 final promotionRepositoryProvider = Provider<PromotionRepository>(

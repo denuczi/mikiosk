@@ -1,3 +1,5 @@
+import '../../support/fake_draft_repository.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/app/kiosk_app.dart';
@@ -66,6 +68,7 @@ void main() {
       ProviderScope(
         overrides: [
           countryPackProvider.overrideWithValue(pack),
+          draftRepositoryProvider.overrideWith((ref) => FakeDraftRepository()),
           appDatabaseProvider.overrideWith(
             (ref) => throw StateError('Unexpected SQLite access in POS test'),
           ),
@@ -107,7 +110,9 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('cart-tax-line-iva'))).data,
       r'$ 210,00',
     );
-    expect(find.textContaining('IVA 21%'), findsOneWidget);
+    expect(find.text('IVA 21%'), findsOneWidget);
+    expect(find.textContaining('Agregado al precio'), findsNothing);
+    expect(find.textContaining('Incluido en el precio'), findsNothing);
     expect(find.text('Cobro aún no disponible'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
