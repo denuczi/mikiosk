@@ -7,7 +7,9 @@
 build/
 coverage/
 .idea/
+# Agent tooling metadata, not application source.
 .agents/
+skills-lock.json
 *.iml
 .fvm/flutter_sdk
 *.log
