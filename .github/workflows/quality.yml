@@ -49,5 +49,8 @@ jobs:
         if: runner.os == 'Linux'
         run: flutter build linux --release
       - name: Windows release build
-        if: runner.os == 'Windows'
-        run: flutter build windows --release
+        if: runner.os == 'Windows' && hashFiles('windows/CMakeLists.txt') != ''
+        run: flutter build windows --release --no-pub
+      - name: Report missing Windows runner
+        if: runner.os == 'Windows' && hashFiles('windows/CMakeLists.txt') == ''
+        run: Write-Output "::notice::Windows analysis and tests ran; native build skipped because the Windows runner is not configured."

@@ -177,10 +177,11 @@ Do not repeatedly retry the same environment failure or weaken checks to hide it
 Use the pinned SDK when `PATH` selects an older Flutter. CMake caches are tied to
 source paths; regenerate ignored build output after moving the project.
 
-The CI matrix includes Linux and Windows, but no Windows runner is tracked.
-The Windows native-build step needs that implementation; a workflow file is not
-evidence of a passing run. Windows packaging, upgrades, devices, and hardware
-behavior remain unvalidated.
+The CI matrix includes Linux and Windows. Both run analysis and tests; the
+Windows native build runs only when `windows/CMakeLists.txt` exists. With no
+Windows runner tracked, CI skips that build and emits a notice. A passing job
+does not establish Windows application support. Windows packaging, upgrades,
+devices, and hardware behavior remain unvalidated.
 
 Manual acceptance still needs coverage for catalog archive/restore collisions,
 scanner/focus behavior, draft preservation, restart/preferences recovery, tax

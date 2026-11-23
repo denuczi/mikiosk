@@ -51,8 +51,10 @@ flutter test --no-pub
 flutter build linux --release --no-pub
 ```
 
-Windows has no runner in this repository yet. The CI matrix includes Windows,
-but its native build needs that runner before it can pass.
+Windows has no runner in this repository yet. CI runs analysis and tests on
+Windows and reports the native build as skipped. That build runs automatically
+once `windows/CMakeLists.txt` is tracked; a passing job alone does not establish
+Windows application support.
 
 ## Project context
 
