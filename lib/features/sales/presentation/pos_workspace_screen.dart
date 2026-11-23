@@ -23,6 +23,8 @@ import 'coupon_dialog.dart';
 import 'cart_adjustment_dialogs.dart';
 import 'widgets/draft_cart_panel.dart';
 import 'widgets/measured_quantity_dialog.dart';
+import 'widgets/save_cart_dialog.dart';
+import 'widgets/saved_carts_button.dart';
 import 'widgets/saved_carts_panel.dart';
 
 /// Fast-selling workspace. Catalog administration has its own screen.
@@ -60,11 +62,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   bool _draftReady = false;
   bool _draftLoading = true;
   bool _draftSaving = false;
-  bool _showSaveCart = false;
   bool _showSavedCarts = false;
-  bool _saveNameInvalid = false;
-  final _savedCartNameController = TextEditingController();
-  final _savedCartNameFocus = FocusNode();
 
   void _movePage(int direction) {
     setState(() => _offset += _pageSize * direction);
@@ -166,29 +164,27 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _openSaveCart() {
-    if (_draftSaving || _cart.value.isEmpty) return;
+    if (!_draftReady || _draftSaving || _cart.value.isEmpty) return;
     final l10n = AppLocalizations.of(context)!;
-    _savedCartNameController.text = l10n.parkedDraftDefault(
-      _parkedDrafts.length + 1,
+    final initialName = l10n.parkedDraftDefault(_parkedDrafts.length + 1);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) =>
+            SaveCartDialog(initialName: initialName, onSave: _parkDraft),
+      ).then((_) {
+        if (mounted) _focusSearch();
+      }),
     );
-    setState(() {
-      _showSaveCart = true;
-      _showSavedCarts = false;
-      _saveNameInvalid = false;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _showSaveCart) _savedCartNameFocus.requestFocus();
-    });
   }
 
-  Future<void> _parkDraft() async {
-    if (!_draftReady || _draftSaving || _cart.value.isEmpty) return;
-    final title = _savedCartNameController.text.trim();
-    if (title.isEmpty ||
-        title.length > 120 ||
-        RegExp(r'[\x00-\x1F\x7F]').hasMatch(title)) {
-      setState(() => _saveNameInvalid = true);
-      return;
+  Future<SaveCartOutcome> _parkDraft(String title) async {
+    if (!_draftReady || _draftSaving) return SaveCartOutcome.failed;
+    final trimmed = title.trim();
+    if (trimmed.isEmpty ||
+        trimmed.length > 120 ||
+        RegExp(r'[\x00-\x1F\x7F]').hasMatch(trimmed)) {
+      return SaveCartOutcome.invalidName;
     }
     final saved = await _queueWrite(() async {
       final draft = _activeDraft;
@@ -197,14 +193,13 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       }
       final parked = await ref
           .read(draftRepositoryProvider)
-          .park(draft, title, DateTime.now().toUtc().millisecondsSinceEpoch);
+          .park(draft, trimmed, DateTime.now().toUtc().millisecondsSinceEpoch);
       if (!mounted) return;
       _activeDraft = null;
       _cart.value = DraftCart(currency: _cart.value.currency);
       _couponCode.value = null;
       setState(() {
         _parkedDrafts = [parked, ..._parkedDrafts];
-        _showSaveCart = false;
         _showSavedCarts = true;
       });
     });
@@ -213,6 +208,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         SnackBar(content: Text(AppLocalizations.of(context)!.savedCartSuccess)),
       );
     }
+    return saved ? SaveCartOutcome.saved : SaveCartOutcome.failed;
   }
 
   Future<void> _toggleSavedCarts() async {
@@ -229,7 +225,6 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       setState(() {
         _parkedDrafts = parked;
         _showSavedCarts = true;
-        _showSaveCart = false;
       });
     } on Object {
       if (mounted) _showDraftError();
@@ -327,9 +322,12 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _focusSearch() {
-    if (!mounted || !widget.active || _showSaveCart || _showSavedCarts) {
+    if (!mounted || !widget.active || _showSavedCarts) {
       return;
     }
+    // Never pull focus out of an open dialog or bottom sheet.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
     _searchFocus.requestFocus();
     _searchController.selection = TextSelection(
       baseOffset: 0,
@@ -350,8 +348,6 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _savedCartNameController.dispose();
-    _savedCartNameFocus.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _cart.dispose();
@@ -596,6 +592,8 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                   onOrderDiscountEdit: _editOrderDiscount,
                   onClear: _confirmClearCart,
                   showClose: true,
+                  onSave: _openSaveCart,
+                  busy: _draftSaving,
                   promotionRules: promotions,
                   taxRules: taxData ?? const <TaxRule>[],
                   taxRulesReady: taxData != null && !taxState.hasError,
@@ -672,7 +670,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(
                           constraints.maxWidth >= 1050 ? 32 : 18,
-                          22,
+                          18,
                           constraints.maxWidth >= 1050 ? 32 : 18,
                           18,
                         ),
@@ -684,173 +682,32 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                               cart: _cart,
                               showCartButton: !dockCart,
                               onShowCart: _showCart,
+                              savedCartCount: _parkedDrafts.length,
+                              savedCartsSelected: _showSavedCarts,
+                              savedCartsBusy: _draftSaving,
+                              onToggleSavedCarts: _toggleSavedCarts,
                             ),
-                            const SizedBox(height: 16),
-                            if (!_showSavedCarts) ...[
-                              Text(
-                                l10n.pointOfSale,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.7,
-                                    ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                l10n.posReady,
-                                style: TextStyle(
-                                  color: Theme.of(context).hintColor,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                OutlinedButton.icon(
-                                  key: const Key('park-active-draft'),
-                                  onPressed: _draftSaving || _cart.value.isEmpty
-                                      ? null
-                                      : _openSaveCart,
-                                  icon: const Icon(Icons.save_outlined),
-                                  label: Text(l10n.saveCartForLater),
-                                ),
-                                OutlinedButton.icon(
-                                  key: const Key('show-parked-drafts'),
-                                  onPressed: _draftSaving
-                                      ? null
-                                      : _toggleSavedCarts,
-                                  icon: const Icon(Icons.inventory_2_outlined),
-                                  label: Text(
-                                    l10n.parkedDraftsCount(
-                                      _parkedDrafts.length,
-                                    ),
+                            const SizedBox(height: 12),
+                            Text(
+                              l10n.pointOfSale,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
                                   ),
-                                ),
-                                if (_draftSaving)
-                                  Tooltip(
-                                    message: l10n.draftSaving,
-                                    child: const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  ),
-                              ],
                             ),
-                            if (!_showSavedCarts) ...[
-                              const SizedBox(height: 5),
-                              Text(
-                                l10n.cartSaveHint,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
-                              ),
-                            ],
-                            if (_showSaveCart) ...[
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                height: constraints.maxHeight * 0.28,
-                                child: SingleChildScrollView(
-                                  child: Card(
-                                    key: const Key('save-cart-panel'),
-                                    margin: EdgeInsets.zero,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            l10n.saveCartTitle,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            l10n.saveCartExplanation,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                          const SizedBox(height: 12),
-                                          TextField(
-                                            key: const Key('park-draft-title'),
-                                            controller:
-                                                _savedCartNameController,
-                                            focusNode: _savedCartNameFocus,
-                                            maxLength: 120,
-                                            maxLines: 1,
-                                            textInputAction:
-                                                TextInputAction.done,
-                                            onChanged: (_) {
-                                              if (_saveNameInvalid) {
-                                                setState(
-                                                  () =>
-                                                      _saveNameInvalid = false,
-                                                );
-                                              }
-                                            },
-                                            onSubmitted: (_) =>
-                                                unawaited(_parkDraft()),
-                                            decoration: InputDecoration(
-                                              labelText: l10n.savedCartName,
-                                              errorText: _saveNameInvalid
-                                                  ? l10n.savedCartNameInvalid
-                                                  : null,
-                                            ),
-                                          ),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            children: [
-                                              FilledButton.icon(
-                                                key: const Key(
-                                                  'confirm-save-cart',
-                                                ),
-                                                onPressed: _draftSaving
-                                                    ? null
-                                                    : _parkDraft,
-                                                icon: const Icon(
-                                                  Icons.check_rounded,
-                                                ),
-                                                label: Text(
-                                                  l10n.saveAndStartNewCart,
-                                                ),
-                                              ),
-                                              TextButton(
-                                                onPressed: _draftSaving
-                                                    ? null
-                                                    : () {
-                                                        setState(
-                                                          () => _showSaveCart =
-                                                              false,
-                                                        );
-                                                        _focusSearch();
-                                                      },
-                                                child: Text(l10n.cancel),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.posReady,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).hintColor,
                                   ),
-                                ),
-                              ),
-                            ],
-                            if (_showSavedCarts) ...[
-                              const SizedBox(height: 12),
+                            ),
+                            const SizedBox(height: 12),
+                            if (_showSavedCarts)
                               Expanded(
                                 child: SavedCartsPanel(
                                   key: const Key('saved-carts-panel'),
@@ -865,9 +722,8 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                     _focusSearch();
                                   },
                                 ),
-                              ),
-                            ] else ...[
-                              const SizedBox(height: 12),
+                              )
+                            else ...[
                               TextField(
                                 key: const Key('catalog-search'),
                                 controller: _searchController,
@@ -880,7 +736,13 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                   prefixIcon: const Icon(Icons.search_rounded),
                                   hintText: l10n.searchProducts,
                                   suffixIcon: _searchController.text.isEmpty
-                                      ? null
+                                      ? IconButton(
+                                          tooltip: l10n.searchHint,
+                                          onPressed: _focusSearch,
+                                          icon: const Icon(
+                                            Icons.info_outline_rounded,
+                                          ),
+                                        )
                                       : IconButton(
                                           tooltip: l10n.cancel,
                                           icon: const Icon(Icons.close_rounded),
@@ -891,12 +753,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                         ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                l10n.searchHint,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                               Row(
                                 children: [
                                   Text(
@@ -1090,6 +947,8 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             onOrderDiscountEdit: _editOrderDiscount,
                             onClear: _confirmClearCart,
                             showClose: false,
+                            onSave: _openSaveCart,
+                            busy: _draftSaving,
                             promotionRules: promotions,
                             taxRules: taxRules,
                             taxRulesReady:
@@ -1137,44 +996,85 @@ final class _WorkspaceHeader extends StatelessWidget {
     required this.cart,
     required this.showCartButton,
     required this.onShowCart,
+    required this.savedCartCount,
+    required this.savedCartsSelected,
+    required this.savedCartsBusy,
+    required this.onToggleSavedCarts,
   });
 
   final String storeName;
   final ValueNotifier<DraftCart> cart;
   final bool showCartButton;
   final VoidCallback onShowCart;
+  final int savedCartCount;
+  final bool savedCartsSelected;
+  final bool savedCartsBusy;
+  final VoidCallback onToggleSavedCarts;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Row(
-      children: [
-        const _BrandMark(),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            storeName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(width: 8),
-        if (showCartButton)
-          ValueListenableBuilder<DraftCart>(
-            valueListenable: cart,
-            builder: (context, value, child) => IconButton.outlined(
-              tooltip: l10n.showCart,
-              onPressed: onShowCart,
-              icon: Badge.count(
-                count: value.unitCount,
-                isLabelVisible: value.unitCount > 0,
-                child: const Icon(Icons.shopping_cart_outlined),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Scale the threshold with the text scaler so large fonts degrade to
+        // the badged icon before the store name or actions clip.
+        final compact =
+            constraints.maxWidth <
+            560 * MediaQuery.textScalerOf(context).scale(1);
+        return Row(
+          children: [
+            const _BrandMark(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                storeName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ),
-        const SizedBox(width: 8),
-      ],
+            const SizedBox(width: 8),
+            if (savedCartsBusy)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Tooltip(
+                  message: l10n.draftSaving,
+                  child: const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+            SavedCartsButton(
+              count: savedCartCount,
+              selected: savedCartsSelected,
+              busy: savedCartsBusy,
+              compact: compact,
+              onPressed: onToggleSavedCarts,
+            ),
+            if (showCartButton) ...[
+              const SizedBox(width: 8),
+              ValueListenableBuilder<DraftCart>(
+                valueListenable: cart,
+                builder: (context, value, child) => IconButton.outlined(
+                  key: const Key('open-cart-sheet'),
+                  tooltip: l10n.showCart,
+                  onPressed: onShowCart,
+                  icon: Badge.count(
+                    count: value.unitCount,
+                    isLabelVisible: value.unitCount > 0,
+                    child: const Icon(Icons.shopping_cart_outlined),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

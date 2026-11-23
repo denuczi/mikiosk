@@ -26,6 +26,9 @@ void main() {
     required Size viewport,
     required VoidCallback onDiscount,
     Locale locale = const Locale('es'),
+    VoidCallback? onSave,
+    VoidCallback? onClear,
+    bool busy = false,
   }) async {
     await tester.binding.setSurfaceSize(viewport);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -50,8 +53,10 @@ void main() {
                 },
                 onLineEdit: (line) {},
                 onOrderDiscountEdit: onDiscount,
-                onClear: () => cart.value = cart.value.clear(),
+                onClear: onClear ?? () => cart.value = cart.value.clear(),
                 showClose: false,
+                onSave: onSave,
+                busy: busy,
               ),
             ),
           ),
@@ -113,6 +118,74 @@ void main() {
     await tester.tap(find.byKey(const Key('order-discount-button')));
     await tester.pump();
     expect(opened, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cart header save and clear are accessible and distinct', (
+    tester,
+  ) async {
+    var saved = 0;
+    var cleared = 0;
+    final cart = ValueNotifier(DraftCart(currency: currency));
+    addTearDown(cart.dispose);
+    await mount(
+      tester,
+      cart: cart,
+      viewport: const Size(430, 800),
+      locale: const Locale('en'),
+      onDiscount: () {},
+      onSave: () => saved++,
+      onClear: () => cleared++,
+    );
+    final save = find.byKey(const Key('park-active-draft'));
+    expect(save, findsOneWidget);
+    expect(tester.widget<IconButton>(save).tooltip, 'Save cart for later');
+    // An empty cart cannot be parked and offers no destructive clear.
+    expect(tester.widget<IconButton>(save).onPressed, isNull);
+    expect(find.byKey(const Key('clear-cart')), findsNothing);
+    cart.value = cart.value.add(product('rice', 'Rice', 125));
+    await tester.pump();
+    expect(tester.widget<IconButton>(save).onPressed, isNotNull);
+    final clear = find.byKey(const Key('clear-cart'));
+    expect(clear, findsOneWidget);
+    expect(tester.widget<IconButton>(clear).tooltip, 'Clear cart');
+    expect(
+      tester.widget<IconButton>(clear).color,
+      Theme.of(tester.element(clear)).colorScheme.error,
+    );
+    await tester.tap(save);
+    await tester.pump();
+    expect(saved, 1);
+    await tester.tap(clear);
+    await tester.pump();
+    expect(cleared, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a busy cart disables save and clear', (tester) async {
+    final cart = ValueNotifier(
+      DraftCart(currency: currency).add(product('rice', 'Rice', 125)),
+    );
+    addTearDown(cart.dispose);
+    await mount(
+      tester,
+      cart: cart,
+      viewport: const Size(430, 800),
+      locale: const Locale('en'),
+      onDiscount: () {},
+      onSave: () {},
+      busy: true,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('park-active-draft')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('clear-cart'))).onPressed,
+      isNull,
+    );
     expect(tester.takeException(), isNull);
   });
 }

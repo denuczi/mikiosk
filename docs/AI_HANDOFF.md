@@ -88,6 +88,12 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
   Product inspection opens a scrollable detail dialog. Deletion requires a
   separate modal confirmation naming the cart; cancellation never deletes it.
   The subtotal is the stored gross line sum, not a recalculated tax/coupon total.
+  Saved-carts access is a compact, count-aware action in the page header (a
+  badged icon button on narrow or heavily scaled headers). Parking the active
+  cart is triggered from the cart header and confirmed in a transient name
+  dialog; clearing stays a separate, error-colored confirmed action. Search
+  shortcuts and autosave guidance are exposed through tooltips and that dialog
+  rather than permanent instructional paragraphs.
 
 - Selling and product administration are separate workspaces. Categories live
   under Products. The router has `/`; section navigation uses an `IndexedStack`,

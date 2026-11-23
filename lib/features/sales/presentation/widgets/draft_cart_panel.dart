@@ -21,6 +21,8 @@ final class DraftCartPanel extends StatelessWidget {
     required this.onOrderDiscountEdit,
     required this.onClear,
     required this.showClose,
+    this.onSave,
+    this.busy = false,
     this.promotionRules = const <PromotionRule>[],
     this.taxRules = const <TaxRule>[],
     this.taxRulesReady = true,
@@ -37,6 +39,12 @@ final class DraftCartPanel extends StatelessWidget {
   final VoidCallback onOrderDiscountEdit;
   final VoidCallback onClear;
   final bool showClose;
+
+  /// Parks the active cart; when null the save action is not offered.
+  final VoidCallback? onSave;
+
+  /// Disables cart actions while a draft write is in flight.
+  final bool busy;
   final List<PromotionRule> promotionRules;
   final List<TaxRule> taxRules;
   final bool taxRulesReady;
@@ -104,10 +112,20 @@ final class DraftCartPanel extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onSave != null)
+                    IconButton(
+                      key: const Key('park-active-draft'),
+                      tooltip: l10n.saveCartForLater,
+                      onPressed: draft.isEmpty || busy ? null : onSave,
+                      icon: const Icon(Icons.save_outlined),
+                    ),
                   if (!draft.isEmpty)
-                    TextButton(
-                      onPressed: onClear,
-                      child: Text(l10n.clearCart, maxLines: 1),
+                    IconButton(
+                      key: const Key('clear-cart'),
+                      tooltip: l10n.clearCart,
+                      color: theme.colorScheme.error,
+                      onPressed: busy ? null : onClear,
+                      icon: const Icon(Icons.delete_outline_rounded),
                     ),
                   if (showClose)
                     IconButton(
