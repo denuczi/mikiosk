@@ -576,20 +576,23 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   Future<void> _openCheckout() async {
     if (_checkoutOpen || !_draftReady || _cart.value.isEmpty) return;
     setState(() => _checkoutOpen = true);
+    var registered = false;
     try {
       await _writes;
       if (!mounted) return;
       final sales = ref.read(salesRepositoryProvider);
       final checkout = ref.read(checkoutRepositoryProvider);
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => CheckoutDialog(
-          storeId: widget.store.id,
-          sales: sales,
-          checkout: checkout,
-        ),
-      );
+      registered =
+          await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (context) => CheckoutDialog(
+              storeId: widget.store.id,
+              sales: sales,
+              checkout: checkout,
+            ),
+          ) ==
+          true;
     } on Object {
       if (mounted) _showDraftError();
     } finally {
@@ -598,6 +601,13 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         if (mounted) {
           setState(() => _checkoutOpen = false);
           _focusSearch();
+          if (registered) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context)!.checkoutRegistered),
+              ),
+            );
+          }
         }
       }
     }

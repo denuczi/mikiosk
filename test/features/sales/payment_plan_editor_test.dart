@@ -32,6 +32,7 @@ void main() {
     );
     final field = find.byKey(const ValueKey('payment-received-0-0'));
     final prepare = find.byKey(const Key('checkout-prepare'));
+    expect(find.byKey(const Key('payment-cash-balance')), findsNothing);
     await tester.enterText(field, '2.00');
     await tester.pump();
     await tester.ensureVisible(prepare);
@@ -40,6 +41,9 @@ void main() {
     expect(submitted, isNull);
     expect(find.textContaining('Cash still needed'), findsOneWidget);
     await tester.ensureVisible(field);
+    await tester.enterText(field, '3.75');
+    await tester.pump();
+    expect(find.text('Exact payment'), findsOneWidget);
     await tester.enterText(field, '10.00');
     await tester.pump();
     expect(find.text('Change: \$ 6.25'), findsOneWidget);
@@ -50,6 +54,58 @@ void main() {
       PaymentEngine.settle(total, submitted!).single.change.minorUnits,
       625,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('single payment covers total; allocation only in split mode', (
+    tester,
+  ) async {
+    final total = Money(127050, Currency('PYG', 0));
+    List<PaymentInput>? submitted;
+    await tester.binding.setSurfaceSize(const Size(800, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('es'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PaymentPlanEditor(
+              total: total,
+              busy: false,
+              onPrepare: (inputs) => submitted = inputs,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('payment-applied-0')), findsNothing);
+    final cashField = find.byKey(const ValueKey('payment-received-0-0'));
+    await tester.enterText(cashField, '130.000');
+    await tester.pump();
+    expect(find.text('Cambio: ₲ 2.950'), findsOneWidget);
+    final debit = find.byKey(const ValueKey('payment-method-debitCard'));
+    await tester.ensureVisible(debit);
+    await tester.tap(debit);
+    await tester.pumpAndSettle();
+    expect(cashField, findsNothing);
+    expect(find.byKey(const Key('payment-cash-balance')), findsNothing);
+    final prepare = find.byKey(const Key('checkout-prepare'));
+    await tester.ensureVisible(prepare);
+    await tester.tap(prepare);
+    await tester.pump();
+    expect(submitted!.single.applied, total);
+    expect(submitted!.single.kind, PaymentKind.debitCard);
+    final split = find.byKey(const Key('payment-split'));
+    await tester.ensureVisible(split);
+    await tester.tap(split);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('payment-applied-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('payment-applied-1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

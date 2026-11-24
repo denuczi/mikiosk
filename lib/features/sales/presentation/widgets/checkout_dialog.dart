@@ -12,8 +12,8 @@ import '../../domain/sales_repository.dart';
 import 'payment_kind_label.dart';
 import 'payment_plan_editor.dart';
 
-/// The UI never calls the one-shot finalizer. Persist a plan before asking for
-/// money, confirm one payment at a time, and recover the same plan after a crash.
+/// Persist the payment plan before collecting money. Confirm each received
+/// payment and finalize automatically after the last durable confirmation.
 final class CheckoutDialog extends StatefulWidget {
   const CheckoutDialog({
     required this.storeId,
@@ -33,7 +33,8 @@ final class CheckoutDialog extends StatefulWidget {
 final class _CheckoutDialogState extends State<CheckoutDialog> {
   SaleQuote? _quote;
   CheckoutAttempt? _attempt;
-  RecordedSale? _sale;
+  bool _completed = false;
+  bool _recovering = false;
   bool _busy = true;
   bool _failed = false;
   bool _replacing = false;
@@ -58,13 +59,15 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
         _attempt = pending;
         _quote = null;
         _replacing = false;
+        _recovering = true;
+        if (pending.isFullyConfirmed) await _finish(pending);
         return;
       }
       if (previous != null) {
         final sale = await widget.sales.find(widget.storeId, previous.id);
         if (!mounted) return;
         if (sale != null) {
-          _sale = sale;
+          _completed = true;
           return;
         }
         // Another session may have abandoned the attempt. Do not silently
@@ -89,6 +92,9 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (mounted && !_failed && _completed) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   void _prepare(List<PaymentInput> payments) {
@@ -96,7 +102,11 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     unawaited(
       _run(() async {
         final attempt = await widget.checkout.begin(_quote!, payments);
-        if (mounted) _attempt = attempt;
+        if (!mounted) return;
+        _attempt = attempt;
+        _recovering = false;
+        // A zero-total sale has no money to confirm.
+        if (attempt.isFullyConfirmed) await _finish(attempt);
       }),
     );
   }
@@ -111,22 +121,18 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
           attempt.id,
           attempt.confirmedCount,
         );
-        if (mounted) _attempt = updated;
+        if (!mounted) return;
+        _attempt = updated;
+        if (updated.isFullyConfirmed) await _finish(updated);
       }),
     );
   }
 
-  void _complete() {
-    final attempt = _attempt;
-    if (_busy || _failed || attempt == null || !attempt.isFullyConfirmed) {
-      return;
-    }
-    unawaited(
-      _run(() async {
-        final sale = await widget.checkout.complete(widget.storeId, attempt.id);
-        if (mounted) _sale = sale;
-      }),
-    );
+  Future<void> _finish(CheckoutAttempt attempt) async {
+    // Confirmation and finalization are intentionally separate durable writes.
+    // If finalization fails, recovery retries it without confirming money again.
+    await widget.checkout.complete(widget.storeId, attempt.id);
+    if (mounted) _completed = true;
   }
 
   Money _unconfirmedTotal(CheckoutAttempt attempt) {
@@ -177,6 +183,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
         if (mounted) {
           _attempt = replacement;
           _replacing = false;
+          _recovering = false;
         }
       }),
     );
@@ -217,28 +224,47 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     final money = MoneyDisplay.of(context);
     final theme = Theme.of(context);
     final attempt = _attempt;
-    final sale = _sale;
-    final quote = sale?.quote ?? attempt?.quote ?? _quote;
-    return PopScope<void>(
+    final quote = attempt?.quote ?? _quote;
+    return PopScope<bool>(
       canPop: !_busy,
       child: AlertDialog(
         scrollable: true,
-        title: Text(
-          sale != null ? l10n.checkoutRegistered : l10n.checkoutStart,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        backgroundColor: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Expanded(child: Text(l10n.checkoutStart)),
+            IconButton(
+              tooltip: l10n.close,
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              icon: const Icon(Icons.close),
+            ),
+          ],
         ),
         content: SizedBox(
-          width: 420,
+          width: 640,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (quote != null) ...[
-                Text(l10n.paymentTotal, style: theme.textTheme.bodyMedium),
                 Text(
-                  '${money.format(quote.header.total)} ${quote.header.currency.code}',
-                  style: theme.textTheme.headlineMedium,
+                  '${l10n.paymentTotal} · ${quote.header.currency.code}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 4),
+                Text(
+                  money.format(quote.header.total),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Divider(),
+                const SizedBox(height: 12),
               ],
               if (_busy) const LinearProgressIndicator(),
               if (_failed) ...[
@@ -252,11 +278,6 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                   onPressed: _busy ? null : _load,
                   child: Text(l10n.retry),
                 ),
-              ] else if (sale != null) ...[
-                SelectableText(sale.id),
-                for (final payment in sale.payments)
-                  _PaymentSummary(payment: payment),
-                Text(l10n.checkoutLocalNotice),
               ] else if (_replacing && attempt != null) ...[
                 Text(
                   '${l10n.paymentRemaining}: ${money.format(_unconfirmedTotal(attempt))}',
@@ -279,8 +300,19 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                   child: Text(l10n.cancel),
                 ),
               ] else if (attempt != null) ...[
-                Text(l10n.checkoutConfirmHint),
-                const SizedBox(height: 12),
+                if (_recovering && !attempt.isFullyConfirmed) ...[
+                  Text(l10n.checkoutReconcileHint),
+                  const SizedBox(height: 12),
+                ],
+                if (!attempt.isFullyConfirmed) ...[
+                  Text(
+                    attempt.payments[attempt.confirmedCount].kind ==
+                            PaymentKind.cash
+                        ? l10n.checkoutCashHint
+                        : l10n.checkoutConfirmHint,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 for (
                   var index = 0;
                   index < attempt.payments.length;
@@ -289,17 +321,23 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        index < attempt.confirmedCount
-                            ? Icons.check_circle_outline
-                            : Icons.radio_button_unchecked,
-                      ),
-                      const SizedBox(width: 8),
                       Expanded(
                         child: _PaymentSummary(
                           payment: attempt.payments[index],
                         ),
                       ),
+                      if (attempt.payments.length > 1) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            index < attempt.confirmedCount
+                                ? l10n.checkoutPaymentConfirmed
+                                : l10n.checkoutPaymentPending,
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.labelMedium,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   if (index == attempt.confirmedCount) ...[
@@ -307,26 +345,20 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                       key: const Key('checkout-confirm-payment'),
                       onPressed: _busy ? null : _confirm,
                       child: Text(
-                        attempt.payments[index].kind == PaymentKind.cash
-                            ? l10n.checkoutConfirmCash
+                        index == attempt.payments.length - 1
+                            ? l10n.checkoutConfirmAndRegister
                             : l10n.checkoutConfirmPayment,
                       ),
                     ),
                     const SizedBox(height: 12),
                   ],
                 ],
-                if (attempt.isFullyConfirmed)
-                  FilledButton(
-                    key: const Key('checkout-complete'),
-                    onPressed: _busy ? null : _complete,
-                    child: Text(l10n.checkoutFinalize),
-                  ),
                 if (attempt.confirmedCount > 0 && !attempt.isFullyConfirmed)
                   TextButton(
                     onPressed: _busy ? null : _startReplacement,
                     child: Text(l10n.checkoutReplace),
                   ),
-                if (attempt.confirmedCount == 0)
+                if (attempt.confirmedCount == 0 && !attempt.isFullyConfirmed)
                   TextButton(
                     onPressed: _busy ? null : _abandon,
                     child: Text(l10n.checkoutAbandon),
@@ -341,12 +373,6 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context),
-            child: Text(sale != null ? l10n.checkoutNewSale : l10n.close),
-          ),
-        ],
       ),
     );
   }

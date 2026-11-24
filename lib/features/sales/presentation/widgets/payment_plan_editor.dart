@@ -5,9 +5,10 @@ import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/sale_payments.dart';
 import 'payment_kind_label.dart';
+import 'payment_method_picker.dart';
 
-/// Input fields own only transient strings. PaymentEngine is the authority
-/// for settlement; no floating point, locale-dependent guesses or bank calls.
+/// Single payments always cover the total. Only split payments expose an
+/// allocation field. The domain engine remains the settlement authority.
 final class PaymentPlanEditor extends StatefulWidget {
   const PaymentPlanEditor({
     required this.total,
@@ -45,6 +46,8 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
   bool _initialized = false;
   bool _invalid = false;
 
+  bool get _split => _rows.length > 1;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -55,7 +58,7 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
         _PaymentDraft(
           _nextId++,
           widget.allowCash ? PaymentKind.cash : PaymentKind.debitCard,
-          _editable(widget.total),
+          '',
         ),
       );
     }
@@ -67,31 +70,41 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
   );
 
   Money _parse(String input) {
-    // No grouping separators or alternate decimal symbols: 1,000 must never
-    // ambiguously mean one or one thousand units at a cash register.
-    final separator = MoneyDisplay.of(context).decimalSeparator;
+    final display = MoneyDisplay.of(context);
+    final decimal = RegExp.escape(display.decimalSeparator);
+    final group = RegExp.escape(display.groupSeparator);
     final raw = input.trim();
+    // Accept only the selected locale's grouping and decimal separator.
+    // Never reinterpret an ambiguous separator using another locale.
+    final pattern = '^\\d+(?:$decimal\\d+)?\$';
+    final grouped = '^\\d{1,3}(?:$group\\d{3})+(?:$decimal\\d+)?\$';
     if (raw.length > 32 ||
-        !RegExp('^\\d+(?:${RegExp.escape(separator)}\\d+)?\$').hasMatch(raw)) {
+        (!RegExp(pattern).hasMatch(raw) && !RegExp(grouped).hasMatch(raw))) {
       throw const FormatException('Invalid payment amount');
     }
     return Money.fromDecimal(
-      raw.replaceAll(separator, '.'),
+      raw
+          .replaceAll(display.groupSeparator, '')
+          .replaceAll(display.decimalSeparator, '.'),
       widget.total.currency,
     );
   }
+
+  Money _applied(_PaymentDraft row) =>
+      _split ? _parse(row.applied) : widget.total;
 
   List<PaymentInput> _inputs() => [
     for (final row in _rows)
       PaymentInput(
         kind: row.kind,
-        applied: _parse(row.applied),
+        applied: _applied(row),
         received: row.kind == PaymentKind.cash ? _parse(row.received) : null,
         reference: row.kind == PaymentKind.cash ? null : row.reference,
       ),
   ];
 
   void _prepare() {
+    if (widget.busy) return;
     try {
       final inputs = _inputs();
       PaymentEngine.settle(widget.total, inputs);
@@ -105,7 +118,9 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
     try {
       var value = widget.total;
       for (final row in _rows) {
-        value = value - _parse(row.applied);
+        // Empty allocations are unassigned, not zero-value payments.
+        if (_split && row.applied.trim().isEmpty) continue;
+        value = value - _applied(row);
       }
       return value;
     } on Object {
@@ -115,8 +130,7 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
 
   Money? _change(_PaymentDraft row) {
     try {
-      final change = _parse(row.received) - _parse(row.applied);
-      return change;
+      return _parse(row.received) - _applied(row);
     } on Object {
       return null;
     }
@@ -124,7 +138,14 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
 
   void _add() {
     final remaining = _remaining();
-    setState(() {
+    _edit(() {
+      if (!_split) {
+        // Make both allocations explicit rather than leaving the first row
+        // with the entire total and accidentally creating an overpayment.
+        _rows.single.applied = '';
+        _rows.single.received = '';
+        _rows.single.receivedRevision++;
+      }
       _rows.add(
         _PaymentDraft(
           _nextId++,
@@ -134,7 +155,6 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
               : '',
         ),
       );
-      _invalid = false;
     });
   }
 
@@ -142,6 +162,20 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
     edit();
     _invalid = false;
   });
+
+  void _selectKind(_PaymentDraft row, PaymentKind kind) {
+    if (row.kind == kind) return;
+    _edit(() {
+      row.kind = kind;
+      row.received = '';
+      row.receivedRevision++;
+      row.reference = '';
+    });
+  }
+
+  bool _canUseCash(_PaymentDraft row) =>
+      widget.allowCash &&
+      !_rows.any((other) => other != row && other.kind == PaymentKind.cash);
 
   @override
   Widget build(BuildContext context) {
@@ -153,34 +187,35 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(l10n.checkoutPlanHint),
+        if (_rows.isNotEmpty) ...[
+          Text(l10n.paymentMethod, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 10),
+        ],
         for (final row in _rows) ...[
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<PaymentKind>(
-                  key: ValueKey('payment-kind-${row.id}'),
-                  initialValue: row.kind,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.paymentMethod),
-                  items: [
-                    for (final kind in PaymentKind.values)
-                      if (widget.allowCash || kind != PaymentKind.cash)
-                        DropdownMenuItem(
-                          value: kind,
-                          child: Text(paymentKindLabel(l10n, kind)),
-                        ),
-                  ],
-                  onChanged: widget.busy
-                      ? null
-                      : (kind) {
-                          if (kind != null) _edit(() => row.kind = kind);
-                        },
+          if (_split)
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<PaymentKind>(
+                    key: ValueKey('payment-kind-${row.id}'),
+                    initialValue: row.kind,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l10n.paymentMethod),
+                    items: [
+                      for (final kind in PaymentKind.values)
+                        if (kind != PaymentKind.cash || _canUseCash(row))
+                          DropdownMenuItem(
+                            value: kind,
+                            child: Text(paymentKindLabel(l10n, kind)),
+                          ),
+                    ],
+                    onChanged: widget.busy
+                        ? null
+                        : (kind) {
+                            if (kind != null) _selectKind(row, kind);
+                          },
+                  ),
                 ),
-              ),
-              if (_rows.length > 1)
                 IconButton(
                   tooltip: l10n.paymentRemove,
                   onPressed: widget.busy
@@ -188,24 +223,35 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
                       : () => _edit(() => _rows.remove(row)),
                   icon: const Icon(Icons.close),
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextFormField(
-            key: ValueKey('payment-applied-${row.id}'),
-            initialValue: row.applied,
-            enabled: !widget.busy,
-            maxLength: 32,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: l10n.paymentApplied,
-              suffixText: widget.total.currency.code,
-              counterText: '',
+              ],
+            )
+          else
+            PaymentMethodPicker(
+              selected: row.kind,
+              allowCash: _canUseCash(row),
+              enabled: !widget.busy,
+              onSelected: (kind) => _selectKind(row, kind),
             ),
-            onChanged: (value) => _edit(() => row.applied = value),
-          ),
+          const SizedBox(height: 16),
+          if (_split) ...[
+            TextFormField(
+              key: ValueKey('payment-applied-${row.id}'),
+              initialValue: row.applied,
+              enabled: !widget.busy,
+              maxLength: 32,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.paymentApplied,
+                prefixText: '${money.symbol(widget.total.currency)} ',
+                counterText: '',
+              ),
+              onChanged: (value) => _edit(() => row.applied = value),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (row.kind == PaymentKind.cash) ...[
-            const SizedBox(height: 8),
             TextFormField(
               key: ValueKey(
                 'payment-received-${row.id}-${row.receivedRevision}',
@@ -218,33 +264,31 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
               ),
               decoration: InputDecoration(
                 labelText: l10n.paymentReceived,
-                suffixText: widget.total.currency.code,
+                prefixText: '${money.symbol(widget.total.currency)} ',
                 counterText: '',
               ),
+              style: theme.textTheme.titleLarge,
               onChanged: (value) => _edit(() => row.received = value),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: widget.busy
+                onPressed: widget.busy || (_split && row.applied.trim().isEmpty)
                     ? null
                     : () => _edit(() {
-                        row.received = row.applied;
+                        row.received = _split
+                            ? row.applied
+                            : _editable(widget.total);
                         row.receivedRevision++;
                       }),
                 child: Text(l10n.paymentExact),
               ),
             ),
-            if (_change(row) case final change?)
-              Text(
-                '${change.minorUnits < 0 ? l10n.paymentShortfall : l10n.paymentChange}: '
-                '${money.format(change.minorUnits < 0 ? change.times(-1) : change)}',
-                style: theme.textTheme.titleMedium,
-              ),
-          ] else ...[
-            const SizedBox(height: 8),
+            if (row.received.trim().isNotEmpty)
+              _CashBalance(change: _change(row)),
+          ] else
             TextFormField(
-              key: ValueKey('payment-reference-${row.id}'),
+              key: ValueKey('payment-reference-${row.id}-${row.kind.name}'),
               initialValue: row.reference,
               enabled: !widget.busy,
               maxLength: 120,
@@ -252,23 +296,24 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
                 labelText: l10n.paymentReference,
                 helperText: l10n.paymentReferenceHint,
                 helperMaxLines: 3,
+                counterText: '',
               ),
               onChanged: (value) => _edit(() => row.reference = value),
             ),
-          ],
-          const SizedBox(height: 8),
-          const Divider(),
+          const SizedBox(height: 16),
+          if (_split) const Divider(),
         ],
         if (widget.total.minorUnits > 0 && _rows.length < widget.maxPayments)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
+              key: const Key('payment-split'),
               onPressed: widget.busy ? null : _add,
               icon: const Icon(Icons.add),
-              label: Text(l10n.paymentAdd),
+              label: Text(_split ? l10n.paymentAdd : l10n.paymentSplit),
             ),
           ),
-        if (remaining != null)
+        if (_split && remaining != null)
           Text(
             '${remaining.minorUnits < 0 ? l10n.paymentExcess : l10n.paymentRemaining}: '
             '${money.format(remaining)}',
@@ -281,13 +326,52 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
             style: TextStyle(color: theme.colorScheme.error),
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Text(l10n.checkoutPlanHint, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 12),
         FilledButton(
           key: const Key('checkout-prepare'),
           onPressed: widget.busy ? null : _prepare,
           child: Text(l10n.checkoutPrepare),
         ),
       ],
+    );
+  }
+}
+
+/// Shows a balance only after the operator has entered a tender amount.
+final class _CashBalance extends StatelessWidget {
+  const _CashBalance({required this.change});
+
+  final Money? change;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final money = MoneyDisplay.of(context);
+    final theme = Theme.of(context);
+    final value = change;
+    if (value == null) return const SizedBox.shrink();
+    final short = value.minorUnits < 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Text(
+        value.minorUnits == 0
+            ? l10n.paymentExactReceived
+            : '${short ? l10n.paymentShortfall : l10n.paymentChange}: '
+                  '${money.format(short ? value.times(-1) : value)}',
+        key: const Key('payment-cash-balance'),
+        style: theme.textTheme.headlineSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: short ? theme.colorScheme.error : theme.colorScheme.onSurface,
+        ),
+      ),
     );
   }
 }
