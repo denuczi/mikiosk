@@ -78,3 +78,9 @@ The project is distributed under the [MIT license](LICENSE).
 Stock is counted per product and deducted atomically on sale completion. Existing products require an opening stock count after the schema v9 migration.
 
 The inventory ledger records observed opening balances, stock adjustments, receipts and sale-linked deductions. The Inventory workspace provides current stock, product-specific history, filters and explicit adjustments with reasons (schema v15). Validate migration and checkout regression tests before using merchant data.
+
+The commercial profile in Settings supports editable store identity, optional
+contact and address information, tax identification, a compact SQLite-stored
+logo and a receipt footer (schema v16). These fields prepare future non-fiscal
+receipts and reports; they do not enable fiscal invoicing. The existing base
+currency remains unchanged until a separate audited currency-change workflow.

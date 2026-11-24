@@ -50,7 +50,7 @@ Owned Material UI uses `package:material_ui/material_ui.dart`; Cupertino uses
 - `lib/core/data/`: Drift schema, storage initialization, legacy migration, adapters.
 - `lib/core/presentation/`: money display and formatting preferences.
 - `lib/features/`: `catalog`, `sales`, `promotions`, `taxes`, `regional`,
-  `settings` (store setup), and `app_settings` (user preferences).
+  `settings` (store setup and commercial profile), and `app_settings` (user preferences).
 - `lib/l10n/app_{en,es,pt}.arb`: English, neutral Spanish, Portuguese.
 - `assets/country_packs/`: bundled regional configuration.
 - `test/`: domain, repository, migration, and widget tests.
@@ -68,7 +68,7 @@ parallel architecture or speculative interfaces.
 
 | Area | Current behavior | Limit |
 | --- | --- | --- |
-| Store setup | Persistent store identity, currency and Country Pack | 13 selectable monetary profiles; no in-place currency change |
+| Store setup and profile | Editable commercial identity, optional contact/address/tax details, bounded logo, receipt footer, currency and Country Pack | 51 selectable monetary profiles at setup; changing base currency is separate work |
 | Money | Exact minor units, currency precision, checked arithmetic and rounding | No implicit conversion between currencies |
 | Catalog | Products and categories, product selling unit (piece/kg/L), optional primary product image, SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; images are application-managed and validated by content |
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
@@ -96,8 +96,8 @@ payment automatically finalizes the sale, closes checkout and returns to the POS
 A fully confirmed attempt is finalized on recovery without asking for another
 payment. It records externally received payments rather than
 processing them. Durable checkout plans freeze the quote, lock the active draft,
-and preserve per-payment confirmation progress. Inventory-ledger, cash-shift,
-customer-account, receipt, and outbox tables do not yet exist. A draft estimate
+and preserve per-payment confirmation progress. Cash-shift, receipt, and
+outbox tables do not yet exist. A draft estimate
 is not a sale or fiscal receipt. Do not describe the application as ready for
 operation.
 
@@ -151,8 +151,8 @@ operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v10, with additive migrations from
-versions 1–9. It contains store profiles, categories, products (including their
+`app_database.dart` defines SQLite schema v16, with additive migrations from
+versions 1–15. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
 per store; parked drafts are independent. Restore and park operations use
@@ -430,3 +430,14 @@ behavior or constraints changed, and report verification plus unresolved limits.
 - Run localization generation, the pinned SDK formatter, analyzer and complete tests before acceptance; do not open important merchant data without a consistent backup. UI/desktop acceptance and large-history benchmarks remain pending.
 
 - Inventory UI refinement: desktop lists use aligned physical/reserved/available stock columns and previous/change/result movement columns, with compact labeled rows for narrow or scaled-text layouts. Filters use existing database-backed catalog scopes; the out-of-stock scope includes active products only. Migration/opening balances show no implied delta or previous balance; full reasons and linked sale references are available in movement details. No schema change. New widget QA covers both layouts, stock filters and historical quantity semantics; runtime acceptance is pending.
+
+
+### Editable store profile (schema v16)
+
+- Settings exposes a dedicated My store page with business name, optional legal name and tax ID, phone, email, website, address, city, region, postal code, country, logo and receipt footer. The current currency is shown read-only until the separate audited currency-change workflow exists.
+- `store_profiles.business_name` remains the single source of truth. Optional details reside in `store_profile_details`, linked by the existing store ID. The v15→v16 migration only creates the new table; it must not recreate v14/v15 inventory tables or triggers. Older fixtures must remove the v16 table before simulating older versions.
+- `StoreProfileRepository` saves validated details and the business name with optimistic row-version checks in one transaction. Currency, country-pack identity, store/device IDs, creation time, catalog, sales, customer accounts and drafts are not rewritten. Refresh store configuration after success; the mounted POS retains its active cart.
+- A logo is optional. The file picker reads at most 5 MiB plus one byte, accepts PNG/JPEG, rejects excessive source dimensions (8 MP), decodes a static image and re-encodes a PNG no larger than 512 px per axis and 2 MiB. The compact BLOB is stored in SQLite; no original file path is persisted. Saving/removing it is atomic with profile changes. Do not expose internal storage errors to users.
+- The profile editor reflows to one column at narrow widths or large text scale; the save action remains accessible. Unsaved edits require discard confirmation; stale edits are not overwritten. Failed saves retain the form. All strings use ES/EN/PT localization.
+- These details prepare future non-fiscal tickets and reports; neither fiscal invoicing nor historical document snapshots are implemented. When document issuance is introduced, freeze identity/logo and currency on the issued record, not at reprint time. Old sales must not be backfilled with invented identity snapshots.
+- Run the pinned SDK formatter, localization generation, analyzer, profile/legacy migration tests and full regression suite before acceptance. Back up important SQLite data before opening v16. No dependency or generated Drift table changes.
