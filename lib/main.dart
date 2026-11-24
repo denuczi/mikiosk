@@ -10,6 +10,12 @@ import 'features/app_settings/presentation/app_preferences_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Product thumbnails are decoded near their display size. Cap the shared
+  // image cache so a large catalog cannot retain every image on low-memory
+  // desktops.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 300
+    ..maximumSizeBytes = 64 << 20;
   final pack = await const BundledCountryPackLoader().loadGeneric();
   final preferencesStore = const FileAppPreferencesRepository();
   AppPreferences initialPreferences;

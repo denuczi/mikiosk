@@ -1,13 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/app_database.dart';
+import '../core/data/app_storage.dart';
 import '../core/data/system_clock.dart';
 import '../core/data/uuid_v7_generator.dart';
 import '../features/app_settings/presentation/app_preferences_controller.dart';
 import '../features/catalog/data/drift_catalog_repository.dart';
+import '../features/catalog/data/file_selector_product_image_picker.dart';
+import '../features/catalog/data/product_image_store.dart';
 import '../features/catalog/domain/catalog_commands.dart';
 import '../features/catalog/domain/catalog_models.dart';
 import '../features/catalog/domain/catalog_repository.dart';
+import '../features/catalog/domain/product_image_picker.dart';
 import '../features/regional/domain/country_pack.dart';
 import '../features/sales/data/drift_draft_repository.dart';
 import '../features/sales/domain/saved_draft.dart';
@@ -44,6 +48,38 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+/// Product images are copied into application-support storage. Cleanup is best
+/// effort and never blocks the catalog: a failed sweep must not hide products.
+final productImageStoreProvider = FutureProvider<ProductImageStore>((
+  ref,
+) async {
+  final baseDirectory = await resolveAppStorageDirectory();
+  final store = ProductImageStore(baseDirectory: baseDirectory);
+  await store.sweepTemporaryFiles();
+  try {
+    final database = ref.watch(appDatabaseProvider);
+    // Only portable references are needed for recovery; avoid loading every
+    // product field into memory on startup.
+    final rows = await database
+        .customSelect('SELECT image_path FROM catalog_products')
+        .get();
+    await store.sweepOrphans(
+      rows
+          .map((row) => row.readNullable<String>('image_path'))
+          .whereType<String>()
+          .toSet(),
+    );
+  } catch (_) {
+    // Keep product images available when recovery cannot inspect the database.
+    return store;
+  }
+  return store;
+});
+
+final productImagePickerProvider = Provider<ProductImagePicker>(
+  (ref) => const FileSelectorProductImagePicker(),
+);
 
 final storeConfigurationRepositoryProvider =
     Provider<StoreConfigurationRepository>(
