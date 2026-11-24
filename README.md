@@ -76,3 +76,5 @@ technical continuation reference; update it when behavior or constraints change.
 The project is distributed under the [MIT license](LICENSE).
 
 Stock is counted per product and deducted atomically on sale completion. Existing products require an opening stock count after the schema v9 migration.
+
+The inventory ledger records observed opening balances, stock adjustments, receipts and sale-linked deductions. The Inventory workspace provides current stock, product-specific history, filters and explicit adjustments with reasons (schema v15). Validate migration and checkout regression tests before using merchant data.
