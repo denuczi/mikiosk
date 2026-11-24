@@ -7797,6 +7797,584 @@ class SalePaymentRecordsCompanion extends UpdateCompanion<SalePaymentRecord> {
   }
 }
 
+class $CheckoutAttemptRecordsTable extends CheckoutAttemptRecords
+    with TableInfo<$CheckoutAttemptRecordsTable, CheckoutAttemptRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CheckoutAttemptRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 36,
+      maxTextLength: 36,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES store_profiles (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _draftIdMeta = const VerificationMeta(
+    'draftId',
+  );
+  @override
+  late final GeneratedColumn<String> draftId = GeneratedColumn<String>(
+    'draft_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (state IN (\'open\', \'completed\', \'abandoned\', \'superseded\'))',
+  );
+  static const VerificationMeta _replacesIdMeta = const VerificationMeta(
+    'replacesId',
+  );
+  @override
+  late final GeneratedColumn<String> replacesId = GeneratedColumn<String>(
+    'replaces_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confirmedCountMeta = const VerificationMeta(
+    'confirmedCount',
+  );
+  @override
+  late final GeneratedColumn<int> confirmedCount = GeneratedColumn<int>(
+    'confirmed_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    storeId,
+    draftId,
+    state,
+    replacesId,
+    payload,
+    confirmedCount,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'checkout_attempt_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CheckoutAttemptRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storeIdMeta);
+    }
+    if (data.containsKey('draft_id')) {
+      context.handle(
+        _draftIdMeta,
+        draftId.isAcceptableOrUnknown(data['draft_id']!, _draftIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_draftIdMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('replaces_id')) {
+      context.handle(
+        _replacesIdMeta,
+        replacesId.isAcceptableOrUnknown(data['replaces_id']!, _replacesIdMeta),
+      );
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('confirmed_count')) {
+      context.handle(
+        _confirmedCountMeta,
+        confirmedCount.isAcceptableOrUnknown(
+          data['confirmed_count']!,
+          _confirmedCountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_confirmedCountMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CheckoutAttemptRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CheckoutAttemptRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
+      draftId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}draft_id'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      replacesId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaces_id'],
+      ),
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      confirmedCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}confirmed_count'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CheckoutAttemptRecordsTable createAlias(String alias) {
+    return $CheckoutAttemptRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class CheckoutAttemptRecord extends DataClass
+    implements Insertable<CheckoutAttemptRecord> {
+  final String id;
+  final String storeId;
+  final String draftId;
+  final String state;
+  final String? replacesId;
+  final String payload;
+  final int confirmedCount;
+  final int createdAt;
+  final int updatedAt;
+  const CheckoutAttemptRecord({
+    required this.id,
+    required this.storeId,
+    required this.draftId,
+    required this.state,
+    this.replacesId,
+    required this.payload,
+    required this.confirmedCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['store_id'] = Variable<String>(storeId);
+    map['draft_id'] = Variable<String>(draftId);
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || replacesId != null) {
+      map['replaces_id'] = Variable<String>(replacesId);
+    }
+    map['payload'] = Variable<String>(payload);
+    map['confirmed_count'] = Variable<int>(confirmedCount);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  CheckoutAttemptRecordsCompanion toCompanion(bool nullToAbsent) {
+    return CheckoutAttemptRecordsCompanion(
+      id: Value(id),
+      storeId: Value(storeId),
+      draftId: Value(draftId),
+      state: Value(state),
+      replacesId: replacesId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replacesId),
+      payload: Value(payload),
+      confirmedCount: Value(confirmedCount),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CheckoutAttemptRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CheckoutAttemptRecord(
+      id: serializer.fromJson<String>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
+      draftId: serializer.fromJson<String>(json['draftId']),
+      state: serializer.fromJson<String>(json['state']),
+      replacesId: serializer.fromJson<String?>(json['replacesId']),
+      payload: serializer.fromJson<String>(json['payload']),
+      confirmedCount: serializer.fromJson<int>(json['confirmedCount']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'storeId': serializer.toJson<String>(storeId),
+      'draftId': serializer.toJson<String>(draftId),
+      'state': serializer.toJson<String>(state),
+      'replacesId': serializer.toJson<String?>(replacesId),
+      'payload': serializer.toJson<String>(payload),
+      'confirmedCount': serializer.toJson<int>(confirmedCount),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  CheckoutAttemptRecord copyWith({
+    String? id,
+    String? storeId,
+    String? draftId,
+    String? state,
+    Value<String?> replacesId = const Value.absent(),
+    String? payload,
+    int? confirmedCount,
+    int? createdAt,
+    int? updatedAt,
+  }) => CheckoutAttemptRecord(
+    id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
+    draftId: draftId ?? this.draftId,
+    state: state ?? this.state,
+    replacesId: replacesId.present ? replacesId.value : this.replacesId,
+    payload: payload ?? this.payload,
+    confirmedCount: confirmedCount ?? this.confirmedCount,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CheckoutAttemptRecord copyWithCompanion(
+    CheckoutAttemptRecordsCompanion data,
+  ) {
+    return CheckoutAttemptRecord(
+      id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
+      draftId: data.draftId.present ? data.draftId.value : this.draftId,
+      state: data.state.present ? data.state.value : this.state,
+      replacesId: data.replacesId.present
+          ? data.replacesId.value
+          : this.replacesId,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      confirmedCount: data.confirmedCount.present
+          ? data.confirmedCount.value
+          : this.confirmedCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CheckoutAttemptRecord(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('draftId: $draftId, ')
+          ..write('state: $state, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('payload: $payload, ')
+          ..write('confirmedCount: $confirmedCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    storeId,
+    draftId,
+    state,
+    replacesId,
+    payload,
+    confirmedCount,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CheckoutAttemptRecord &&
+          other.id == this.id &&
+          other.storeId == this.storeId &&
+          other.draftId == this.draftId &&
+          other.state == this.state &&
+          other.replacesId == this.replacesId &&
+          other.payload == this.payload &&
+          other.confirmedCount == this.confirmedCount &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CheckoutAttemptRecordsCompanion
+    extends UpdateCompanion<CheckoutAttemptRecord> {
+  final Value<String> id;
+  final Value<String> storeId;
+  final Value<String> draftId;
+  final Value<String> state;
+  final Value<String?> replacesId;
+  final Value<String> payload;
+  final Value<int> confirmedCount;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const CheckoutAttemptRecordsCompanion({
+    this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
+    this.draftId = const Value.absent(),
+    this.state = const Value.absent(),
+    this.replacesId = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.confirmedCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CheckoutAttemptRecordsCompanion.insert({
+    required String id,
+    required String storeId,
+    required String draftId,
+    required String state,
+    this.replacesId = const Value.absent(),
+    required String payload,
+    required int confirmedCount,
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       storeId = Value(storeId),
+       draftId = Value(draftId),
+       state = Value(state),
+       payload = Value(payload),
+       confirmedCount = Value(confirmedCount),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CheckoutAttemptRecord> custom({
+    Expression<String>? id,
+    Expression<String>? storeId,
+    Expression<String>? draftId,
+    Expression<String>? state,
+    Expression<String>? replacesId,
+    Expression<String>? payload,
+    Expression<int>? confirmedCount,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
+      if (draftId != null) 'draft_id': draftId,
+      if (state != null) 'state': state,
+      if (replacesId != null) 'replaces_id': replacesId,
+      if (payload != null) 'payload': payload,
+      if (confirmedCount != null) 'confirmed_count': confirmedCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CheckoutAttemptRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? storeId,
+    Value<String>? draftId,
+    Value<String>? state,
+    Value<String?>? replacesId,
+    Value<String>? payload,
+    Value<int>? confirmedCount,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CheckoutAttemptRecordsCompanion(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      draftId: draftId ?? this.draftId,
+      state: state ?? this.state,
+      replacesId: replacesId ?? this.replacesId,
+      payload: payload ?? this.payload,
+      confirmedCount: confirmedCount ?? this.confirmedCount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
+    }
+    if (draftId.present) {
+      map['draft_id'] = Variable<String>(draftId.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (replacesId.present) {
+      map['replaces_id'] = Variable<String>(replacesId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (confirmedCount.present) {
+      map['confirmed_count'] = Variable<int>(confirmedCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CheckoutAttemptRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('draftId: $draftId, ')
+          ..write('state: $state, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('payload: $payload, ')
+          ..write('confirmedCount: $confirmedCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7819,6 +8397,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SalePaymentRecordsTable salePaymentRecords =
       $SalePaymentRecordsTable(this);
+  late final $CheckoutAttemptRecordsTable checkoutAttemptRecords =
+      $CheckoutAttemptRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7834,6 +8414,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     saleRecords,
     saleLineRecords,
     salePaymentRecords,
+    checkoutAttemptRecords,
   ];
 }
 
@@ -7912,6 +8493,31 @@ final class $$StoreProfilesTableReferences
     ).filter((f) => f.storeId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_saleRecordsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $CheckoutAttemptRecordsTable,
+    List<CheckoutAttemptRecord>
+  >
+  _checkoutAttemptRecordsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.checkoutAttemptRecords,
+        aliasName: 'store_profiles__id__checkout_attempt_records__store_id',
+      );
+
+  $$CheckoutAttemptRecordsTableProcessedTableManager
+  get checkoutAttemptRecordsRefs {
+    final manager = $$CheckoutAttemptRecordsTableTableManager(
+      $_db,
+      $_db.checkoutAttemptRecords,
+    ).filter((f) => f.storeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _checkoutAttemptRecordsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8034,6 +8640,32 @@ class $$StoreProfilesTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> checkoutAttemptRecordsRefs(
+    Expression<bool> Function($$CheckoutAttemptRecordsTableFilterComposer f) f,
+  ) {
+    final $$CheckoutAttemptRecordsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.checkoutAttemptRecords,
+          getReferencedColumn: (t) => t.storeId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CheckoutAttemptRecordsTableFilterComposer(
+                $db: $db,
+                $table: $db.checkoutAttemptRecords,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -8213,6 +8845,32 @@ class $$StoreProfilesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> checkoutAttemptRecordsRefs<T extends Object>(
+    Expression<T> Function($$CheckoutAttemptRecordsTableAnnotationComposer a) f,
+  ) {
+    final $$CheckoutAttemptRecordsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.checkoutAttemptRecords,
+          getReferencedColumn: (t) => t.storeId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CheckoutAttemptRecordsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.checkoutAttemptRecords,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$StoreProfilesTableTableManager
@@ -8231,6 +8889,7 @@ class $$StoreProfilesTableTableManager
           PrefetchHooks Function({
             bool savedDraftRecordsRefs,
             bool saleRecordsRefs,
+            bool checkoutAttemptRecordsRefs,
           })
         > {
   $$StoreProfilesTableTableManager(_$AppDatabase db, $StoreProfilesTable table)
@@ -8313,12 +8972,17 @@ class $$StoreProfilesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({savedDraftRecordsRefs = false, saleRecordsRefs = false}) {
+              ({
+                savedDraftRecordsRefs = false,
+                saleRecordsRefs = false,
+                checkoutAttemptRecordsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (savedDraftRecordsRefs) db.savedDraftRecords,
                     if (saleRecordsRefs) db.saleRecords,
+                    if (checkoutAttemptRecordsRefs) db.checkoutAttemptRecords,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -8363,6 +9027,26 @@ class $$StoreProfilesTableTableManager
                           referencedColumn: 'store_id',
                           typedResults: items,
                         ),
+                      if (checkoutAttemptRecordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          StoreProfile,
+                          $StoreProfilesTable,
+                          CheckoutAttemptRecord,
+                          $CheckoutAttemptRecordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$StoreProfilesTableReferences
+                              ._checkoutAttemptRecordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$StoreProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).checkoutAttemptRecordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'store_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8383,7 +9067,11 @@ typedef $$StoreProfilesTableProcessedTableManager =
       $$StoreProfilesTableUpdateCompanionBuilder,
       (StoreProfile, $$StoreProfilesTableReferences),
       StoreProfile,
-      PrefetchHooks Function({bool savedDraftRecordsRefs, bool saleRecordsRefs})
+      PrefetchHooks Function({
+        bool savedDraftRecordsRefs,
+        bool saleRecordsRefs,
+        bool checkoutAttemptRecordsRefs,
+      })
     >;
 typedef $$CatalogCategoriesTableCreateCompanionBuilder =
     CatalogCategoriesCompanion Function({
@@ -12797,6 +13485,425 @@ typedef $$SalePaymentRecordsTableProcessedTableManager =
       SalePaymentRecord,
       PrefetchHooks Function({bool saleId})
     >;
+typedef $$CheckoutAttemptRecordsTableCreateCompanionBuilder =
+    CheckoutAttemptRecordsCompanion Function({
+      required String id,
+      required String storeId,
+      required String draftId,
+      required String state,
+      Value<String?> replacesId,
+      required String payload,
+      required int confirmedCount,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CheckoutAttemptRecordsTableUpdateCompanionBuilder =
+    CheckoutAttemptRecordsCompanion Function({
+      Value<String> id,
+      Value<String> storeId,
+      Value<String> draftId,
+      Value<String> state,
+      Value<String?> replacesId,
+      Value<String> payload,
+      Value<int> confirmedCount,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$CheckoutAttemptRecordsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $CheckoutAttemptRecordsTable,
+          CheckoutAttemptRecord
+        > {
+  $$CheckoutAttemptRecordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $StoreProfilesTable _storeIdTable(_$AppDatabase db) => db.storeProfiles
+      .createAlias('checkout_attempt_records__store_id__store_profiles__id');
+
+  $$StoreProfilesTableProcessedTableManager get storeId {
+    final $_column = $_itemColumn<String>('store_id')!;
+
+    final manager = $$StoreProfilesTableTableManager(
+      $_db,
+      $_db.storeProfiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_storeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CheckoutAttemptRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $CheckoutAttemptRecordsTable> {
+  $$CheckoutAttemptRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get draftId => $composableBuilder(
+    column: $table.draftId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get confirmedCount => $composableBuilder(
+    column: $table.confirmedCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$StoreProfilesTableFilterComposer get storeId {
+    final $$StoreProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CheckoutAttemptRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CheckoutAttemptRecordsTable> {
+  $$CheckoutAttemptRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get draftId => $composableBuilder(
+    column: $table.draftId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get confirmedCount => $composableBuilder(
+    column: $table.confirmedCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$StoreProfilesTableOrderingComposer get storeId {
+    final $$StoreProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CheckoutAttemptRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CheckoutAttemptRecordsTable> {
+  $$CheckoutAttemptRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get draftId =>
+      $composableBuilder(column: $table.draftId, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<int> get confirmedCount => $composableBuilder(
+    column: $table.confirmedCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$StoreProfilesTableAnnotationComposer get storeId {
+    final $$StoreProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CheckoutAttemptRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CheckoutAttemptRecordsTable,
+          CheckoutAttemptRecord,
+          $$CheckoutAttemptRecordsTableFilterComposer,
+          $$CheckoutAttemptRecordsTableOrderingComposer,
+          $$CheckoutAttemptRecordsTableAnnotationComposer,
+          $$CheckoutAttemptRecordsTableCreateCompanionBuilder,
+          $$CheckoutAttemptRecordsTableUpdateCompanionBuilder,
+          (CheckoutAttemptRecord, $$CheckoutAttemptRecordsTableReferences),
+          CheckoutAttemptRecord,
+          PrefetchHooks Function({bool storeId})
+        > {
+  $$CheckoutAttemptRecordsTableTableManager(
+    _$AppDatabase db,
+    $CheckoutAttemptRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CheckoutAttemptRecordsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CheckoutAttemptRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CheckoutAttemptRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
+                Value<String> draftId = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String?> replacesId = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<int> confirmedCount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CheckoutAttemptRecordsCompanion(
+                id: id,
+                storeId: storeId,
+                draftId: draftId,
+                state: state,
+                replacesId: replacesId,
+                payload: payload,
+                confirmedCount: confirmedCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String storeId,
+                required String draftId,
+                required String state,
+                Value<String?> replacesId = const Value.absent(),
+                required String payload,
+                required int confirmedCount,
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CheckoutAttemptRecordsCompanion.insert(
+                id: id,
+                storeId: storeId,
+                draftId: draftId,
+                state: state,
+                replacesId: replacesId,
+                payload: payload,
+                confirmedCount: confirmedCount,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $CheckoutAttemptRecordsTable,
+                    CheckoutAttemptRecord
+                  >(table),
+                  $$CheckoutAttemptRecordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({storeId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (storeId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.storeId,
+                        referencedTable: $$CheckoutAttemptRecordsTableReferences
+                            ._storeIdTable(db),
+                        referencedColumn:
+                            $$CheckoutAttemptRecordsTableReferences
+                                ._storeIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CheckoutAttemptRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CheckoutAttemptRecordsTable,
+      CheckoutAttemptRecord,
+      $$CheckoutAttemptRecordsTableFilterComposer,
+      $$CheckoutAttemptRecordsTableOrderingComposer,
+      $$CheckoutAttemptRecordsTableAnnotationComposer,
+      $$CheckoutAttemptRecordsTableCreateCompanionBuilder,
+      $$CheckoutAttemptRecordsTableUpdateCompanionBuilder,
+      (CheckoutAttemptRecord, $$CheckoutAttemptRecordsTableReferences),
+      CheckoutAttemptRecord,
+      PrefetchHooks Function({bool storeId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12821,4 +13928,9 @@ class $AppDatabaseManager {
       $$SaleLineRecordsTableTableManager(_db, _db.saleLineRecords);
   $$SalePaymentRecordsTableTableManager get salePaymentRecords =>
       $$SalePaymentRecordsTableTableManager(_db, _db.salePaymentRecords);
+  $$CheckoutAttemptRecordsTableTableManager get checkoutAttemptRecords =>
+      $$CheckoutAttemptRecordsTableTableManager(
+        _db,
+        _db.checkoutAttemptRecords,
+      );
 }

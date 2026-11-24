@@ -130,7 +130,7 @@ void main() {
               ?.hasFocus,
           isTrue,
         );
-        expect(find.text('Checkout not available yet'), findsOneWidget);
+        expect(find.byKey(const Key('checkout-open')), findsOneWidget);
         expect(find.text(r'$ 3.49'), findsWidgets);
         expect(tester.takeException(), isNull);
       },

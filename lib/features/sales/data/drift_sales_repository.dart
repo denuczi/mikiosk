@@ -8,15 +8,18 @@ import '../../promotions/domain/promotion_rule.dart';
 import '../../regional/domain/country_pack.dart';
 import '../../settings/domain/store_configuration_repository.dart';
 import '../../taxes/domain/tax_rule.dart';
+import '../domain/checkout_attempt.dart';
 import '../domain/sale_payments.dart';
 import '../domain/sale_quote.dart';
 import '../domain/sales_repository.dart';
+import 'checkout_attempt_codec.dart';
 import 'drift_draft_repository.dart';
 import 'sale_record_mapper.dart';
 
 /// All readers injected here must use the same AppDatabase instance, so the
 /// quote is rebuilt inside the transaction against the authoritative records.
-final class DriftSalesRepository implements SalesRepository {
+final class DriftSalesRepository
+    implements SalesRepository, CheckoutRepository {
   const DriftSalesRepository({
     required AppDatabase database,
     required this._pack,
@@ -103,46 +106,281 @@ final class DriftSalesRepository implements SalesRepository {
         }
         return recorded;
       }
+      if (await _pendingRow(header.storeId) != null) {
+        throw const CheckoutException(CheckoutFailure.pendingCheckout);
+      }
       final now = _clock.nowUtc().millisecondsSinceEpoch;
       final current = await _quote(header.storeId, now);
       if (!current.matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
-      final id = _ids.next();
-      await _db
-          .into(_db.saleRecords)
-          .insert(SaleRecordMapper.header(id, now, current.header));
-      await _db.batch((batch) {
-        batch.insertAll(_db.saleLineRecords, [
-          for (var index = 0; index < current.lines.length; index++)
-            SaleRecordMapper.line(id, index, current.lines[index]),
-        ]);
-        if (payments.isNotEmpty) {
-          batch.insertAll(_db.salePaymentRecords, [
-            for (var index = 0; index < payments.length; index++)
-              SaleRecordMapper.payment(id, index, payments[index]),
-          ]);
+      return _writeSale(_ids.next(), now, current, payments);
+    });
+  }
+
+  Future<CheckoutAttemptRecord?> _pendingRow(String storeId) =>
+      (_db.select(_db.checkoutAttemptRecords)..where(
+            (row) => row.storeId.equals(storeId) & row.state.equals('open'),
+          ))
+          .getSingleOrNull();
+
+  Future<CheckoutAttemptRecord> _attemptRow(String storeId, String id) async {
+    final row =
+        await (_db.select(_db.checkoutAttemptRecords)
+              ..where((row) => row.storeId.equals(storeId) & row.id.equals(id)))
+            .getSingleOrNull();
+    if (row == null) {
+      throw const CheckoutException(CheckoutFailure.checkoutNotFound);
+    }
+    return row;
+  }
+
+  @override
+  Future<CheckoutAttempt?> pending(String storeId) async {
+    final row = await _pendingRow(storeId);
+    return row == null ? null : CheckoutAttemptCodec(_db).decode(row);
+  }
+
+  @override
+  Future<CheckoutAttempt> begin(
+    SaleQuote expected,
+    List<PaymentInput> inputs,
+  ) async {
+    final payments = PaymentEngine.settle(expected.header.total, inputs);
+    return _db.transaction(() async {
+      final storeId = expected.header.storeId;
+      final existing = await pending(storeId);
+      if (existing != null) {
+        if (existing.quote.matches(expected) &&
+            sameSnapshots(existing.payments, payments)) {
+          return existing;
         }
-      });
-      final removed =
-          await (_db.delete(_db.savedDraftRecords)..where(
-                (row) =>
-                    row.id.equals(header.draftId) &
-                    row.storeId.equals(header.storeId) &
-                    row.state.equals('active') &
-                    row.rowVersion.equals(header.draftVersion),
-              ))
-              .go();
-      if (removed != 1) {
+        throw const CheckoutException(CheckoutFailure.pendingCheckout);
+      }
+      final now = _clock.nowUtc().millisecondsSinceEpoch;
+      final current = await _quote(storeId, now);
+      if (!current.matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
-      return RecordedSale(
-        id: id,
-        finalizedAtUtcMs: now,
+      final attempt = CheckoutAttempt(
+        id: _ids.next(),
+        createdAtUtcMs: now,
         quote: current,
         payments: payments,
+        confirmedCount: 0,
       );
+      await _insertAttempt(attempt);
+      return attempt;
     });
+  }
+
+  Future<void> _insertAttempt(CheckoutAttempt attempt) async {
+    await _db
+        .into(_db.checkoutAttemptRecords)
+        .insert(
+          CheckoutAttemptRecordsCompanion.insert(
+            id: attempt.id,
+            storeId: attempt.quote.header.storeId,
+            draftId: attempt.quote.header.draftId,
+            replacesId: Value(attempt.replacesId),
+            state: 'open',
+            payload: CheckoutAttemptCodec(_db).encode(attempt),
+            confirmedCount: attempt.confirmedCount,
+            createdAt: attempt.createdAtUtcMs,
+            updatedAt: attempt.createdAtUtcMs,
+          ),
+        );
+  }
+
+  @override
+  Future<CheckoutAttempt> replaceRemaining(
+    String storeId,
+    String attemptId,
+    int expectedConfirmedCount,
+    List<PaymentInput> remaining,
+  ) => _db.transaction(() async {
+    final row = await _attemptRow(storeId, attemptId);
+    final previous = CheckoutAttemptCodec(_db).decode(row);
+    if (expectedConfirmedCount != previous.confirmedCount ||
+        expectedConfirmedCount <= 0 ||
+        previous.isFullyConfirmed) {
+      throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
+    }
+    final combined = PaymentEngine.settle(previous.quote.header.total, [
+      for (final payment in previous.payments.take(expectedConfirmedCount))
+        PaymentInput(
+          kind: payment.kind,
+          applied: payment.applied,
+          received: payment.received,
+          reference: payment.reference,
+        ),
+      ...remaining,
+    ]);
+    if (row.state == 'superseded') {
+      final replacement = await pending(storeId);
+      if (replacement != null &&
+          replacement.replacesId == row.id &&
+          sameSnapshots(replacement.payments, combined)) {
+        return replacement;
+      }
+    }
+    if (row.state != 'open') {
+      throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
+    }
+    final replacement = CheckoutAttempt(
+      id: _ids.next(),
+      createdAtUtcMs: _clock.nowUtc().millisecondsSinceEpoch,
+      quote: previous.quote,
+      payments: combined,
+      confirmedCount: expectedConfirmedCount,
+      replacesId: previous.id,
+    );
+    // Release and reacquire the lock inside the same transaction. Retain the
+    // superseded plan for audit; no received payment can be modified.
+    await _updateAttempt(
+      row,
+      confirmedCount: row.confirmedCount,
+      state: 'superseded',
+    );
+    await _insertAttempt(replacement);
+    return replacement;
+  });
+
+  @override
+  Future<CheckoutAttempt> confirmPayment(
+    String storeId,
+    String attemptId,
+    int position,
+  ) => _db.transaction(() async {
+    final row = await _attemptRow(storeId, attemptId);
+    final attempt = CheckoutAttemptCodec(_db).decode(row);
+    if (row.state != 'open' ||
+        position < 0 ||
+        position >= attempt.payments.length ||
+        position > row.confirmedCount) {
+      throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
+    }
+    if (position < row.confirmedCount) return attempt;
+    await _updateAttempt(row, confirmedCount: position + 1, state: 'open');
+    return CheckoutAttemptCodec(_db)
+        .decode(await _attemptRow(storeId, attemptId));
+  });
+
+  @override
+  Future<void> abandonUnpaid(String storeId, String attemptId) =>
+      _db.transaction(() async {
+        final row = await _attemptRow(storeId, attemptId);
+        if (row.state == 'abandoned') return;
+        CheckoutAttemptCodec(_db).decode(row);
+        if (row.state != 'open' || row.confirmedCount != 0) {
+          throw const CheckoutException(
+            CheckoutFailure.invalidCheckoutProgress,
+          );
+        }
+        await _updateAttempt(row, confirmedCount: 0, state: 'abandoned');
+      });
+
+  @override
+  Future<RecordedSale> complete(
+    String storeId,
+    String attemptId,
+  ) => _db.transaction(() async {
+    final row = await _attemptRow(storeId, attemptId);
+    final attempt = CheckoutAttemptCodec(_db).decode(row);
+    if (row.state == 'completed') {
+      final sale = await find(storeId, attemptId);
+      if (sale == null ||
+          !sale.quote.matches(attempt.quote) ||
+          !sameSnapshots(sale.payments, attempt.payments)) {
+        throw const FormatException('Completed checkout does not reconcile');
+      }
+      return sale;
+    }
+    if (row.state != 'open' || !attempt.isFullyConfirmed) {
+      throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
+    }
+    // Never reprice after the merchant receives money. The open attempt
+    // locks the draft, and the exact original version is consumed below.
+    await _updateAttempt(
+      row,
+      confirmedCount: row.confirmedCount,
+      state: 'completed',
+    );
+    return _writeSale(
+      attempt.id,
+      _clock.nowUtc().millisecondsSinceEpoch,
+      attempt.quote,
+      attempt.payments,
+    );
+  });
+
+  Future<void> _updateAttempt(
+    CheckoutAttemptRecord row, {
+    required int confirmedCount,
+    required String state,
+  }) async {
+    final count =
+        await (_db.update(_db.checkoutAttemptRecords)..where(
+              (value) =>
+                  value.id.equals(row.id) &
+                  value.storeId.equals(row.storeId) &
+                  value.state.equals(row.state) &
+                  value.confirmedCount.equals(row.confirmedCount),
+            ))
+            .write(
+              CheckoutAttemptRecordsCompanion(
+                state: Value(state),
+                confirmedCount: Value(confirmedCount),
+                updatedAt: Value(_clock.nowUtc().millisecondsSinceEpoch),
+              ),
+            );
+    if (count != 1) {
+      throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
+    }
+  }
+
+  // Both the legacy one-shot contract and the recovery workflow share the
+  // same writer. Callers must already be inside the database transaction.
+  Future<RecordedSale> _writeSale(
+    String id,
+    int now,
+    SaleQuote current,
+    List<RecordedPayment> payments,
+  ) async {
+    final header = current.header;
+    await _db
+        .into(_db.saleRecords)
+        .insert(SaleRecordMapper.header(id, now, header));
+    await _db.batch((batch) {
+      batch.insertAll(_db.saleLineRecords, [
+        for (var index = 0; index < current.lines.length; index++)
+          SaleRecordMapper.line(id, index, current.lines[index]),
+      ]);
+      if (payments.isNotEmpty) {
+        batch.insertAll(_db.salePaymentRecords, [
+          for (var index = 0; index < payments.length; index++)
+            SaleRecordMapper.payment(id, index, payments[index]),
+        ]);
+      }
+    });
+    final removed =
+        await (_db.delete(_db.savedDraftRecords)..where(
+              (row) =>
+                  row.id.equals(header.draftId) &
+                  row.storeId.equals(header.storeId) &
+                  row.state.equals('active') &
+                  row.rowVersion.equals(header.draftVersion),
+            ))
+            .go();
+    if (removed != 1) {
+      throw const CheckoutException(CheckoutFailure.staleQuote);
+    }
+    return RecordedSale(
+      id: id,
+      finalizedAtUtcMs: now,
+      quote: current,
+      payments: payments,
+    );
   }
 
   @override

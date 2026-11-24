@@ -16,6 +16,9 @@ enum CheckoutFailure {
   unsupportedCashRounding,
   unavailableProduct,
   invalidPage,
+  pendingCheckout,
+  invalidCheckoutProgress,
+  checkoutNotFound,
 }
 
 final class CheckoutException implements Exception {

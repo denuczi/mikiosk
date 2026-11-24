@@ -15,6 +15,7 @@ final class SavedDraft {
     required this.updatedAtUtcMs,
     required this.rowVersion,
     this.couponCode,
+    this.checkoutLocked = false,
   });
 
   final String id;
@@ -26,6 +27,9 @@ final class SavedDraft {
   final int createdAtUtcMs;
   final int updatedAtUtcMs;
   final int rowVersion;
+
+  /// A persisted checkout must be reconciled before changing this draft.
+  final bool checkoutLocked;
 }
 
 /// An invalid or incompatible saved draft must never be reset silently.

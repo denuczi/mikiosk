@@ -113,7 +113,7 @@ void main() {
     expect(find.text('IVA 21%'), findsOneWidget);
     expect(find.textContaining('Agregado al precio'), findsNothing);
     expect(find.textContaining('Incluido en el precio'), findsNothing);
-    expect(find.text('Cobro aún no disponible'), findsOneWidget);
+    expect(find.byKey(const Key('checkout-open')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

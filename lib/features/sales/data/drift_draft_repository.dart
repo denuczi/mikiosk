@@ -17,17 +17,35 @@ final class DriftDraftRepository implements DraftRepository {
   final AppDatabase _db;
 
   @override
-  Future<SavedDraft?> loadActive(String storeId, Currency currency) async {
-    final rows =
-        await (_db.select(_db.savedDraftRecords)..where(
-              (row) => row.storeId.equals(storeId) & row.state.equals('active'),
-            ))
-            .get();
-    if (rows.length > 1) {
-      throw const DraftStorageException('Multiple active drafts');
-    }
-    return rows.isEmpty ? null : _decode(rows.single, currency);
-  }
+  Future<SavedDraft?> loadActive(String storeId, Currency currency) =>
+      _db.transaction(() async {
+        final rows =
+            await (_db.select(_db.savedDraftRecords)..where(
+                  (row) =>
+                      row.storeId.equals(storeId) & row.state.equals('active'),
+                ))
+                .get();
+        if (rows.length > 1) {
+          throw const DraftStorageException('Multiple active drafts');
+        }
+        final attempts = _db.checkoutAttemptRecords;
+        final pending =
+            await (_db.selectOnly(attempts)
+                  ..addColumns([attempts.draftId])
+                  ..where(
+                    attempts.storeId.equals(storeId) &
+                        attempts.state.equals('open'),
+                  ))
+                .getSingleOrNull();
+        if (pending != null &&
+            (rows.isEmpty ||
+                rows.single.id != pending.read(attempts.draftId))) {
+          throw const DraftStorageException('Checkout draft is missing');
+        }
+        return rows.isEmpty
+            ? null
+            : _decode(rows.single, currency, checkoutLocked: pending != null);
+      });
 
   @override
   Future<List<SavedDraft>> listParked(String storeId, Currency currency) async {
@@ -243,7 +261,11 @@ final class DriftDraftRepository implements DraftRepository {
     });
   }
 
-  SavedDraft _decode(SavedDraftRecord row, Currency currency) {
+  SavedDraft _decode(
+    SavedDraftRecord row,
+    Currency currency, {
+    bool checkoutLocked = false,
+  }) {
     try {
       if (row.state != 'active' && row.state != 'parked') {
         throw const FormatException('Unknown draft state');
@@ -296,6 +318,7 @@ final class DriftDraftRepository implements DraftRepository {
         createdAtUtcMs: row.createdAt,
         updatedAtUtcMs: row.updatedAt,
         rowVersion: row.rowVersion,
+        checkoutLocked: checkoutLocked,
       );
     } on Object catch (error) {
       throw DraftStorageException('Cannot read draft ${row.id}: $error');

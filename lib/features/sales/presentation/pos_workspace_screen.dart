@@ -17,6 +17,7 @@ import '../../settings/domain/store_configuration.dart';
 import '../domain/draft_cart.dart';
 import '../domain/price_calculation.dart';
 import '../domain/saved_draft.dart';
+import 'widgets/checkout_dialog.dart';
 import '../../promotions/domain/promotion_rule.dart';
 import '../../taxes/domain/tax_rule.dart';
 import 'coupon_dialog.dart';
@@ -29,8 +30,7 @@ import 'widgets/saved_carts_button.dart';
 import 'widgets/saved_carts_panel.dart';
 
 /// Fast-selling workspace. Catalog administration has its own screen.
-/// Checkout is deliberately disabled until monetary, stock and payment writes
-/// are committed as a single audited SQLite transaction.
+/// Checkout consumes a durable draft through the local recovery workflow.
 final class PosWorkspaceScreen extends ConsumerStatefulWidget {
   const PosWorkspaceScreen({
     required this.store,
@@ -64,6 +64,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   bool _draftLoading = true;
   bool _draftSaving = false;
   bool _showSavedCarts = false;
+  bool _checkoutOpen = false;
 
   void _movePage(int direction) {
     setState(() => _offset += _pageSize * direction);
@@ -106,6 +107,9 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<bool> _queueWrite(Future<void> Function() operation) {
+    if (_checkoutOpen || _activeDraft?.checkoutLocked == true) {
+      return Future.value(false);
+    }
     final result = _writes.then((_) async {
       if (!mounted || !_draftReady) return false;
       setState(() => _draftSaving = true);
@@ -569,6 +573,36 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
 
   void _removeCoupon() => _updateDraft((cart) => cart, keepCoupon: false);
 
+  Future<void> _openCheckout() async {
+    if (_checkoutOpen || !_draftReady || _cart.value.isEmpty) return;
+    setState(() => _checkoutOpen = true);
+    try {
+      await _writes;
+      if (!mounted) return;
+      final sales = ref.read(salesRepositoryProvider);
+      final checkout = ref.read(checkoutRepositoryProvider);
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => CheckoutDialog(
+          storeId: widget.store.id,
+          sales: sales,
+          checkout: checkout,
+        ),
+      );
+    } on Object {
+      if (mounted) _showDraftError();
+    } finally {
+      if (mounted) {
+        await _loadDrafts();
+        if (mounted) {
+          setState(() => _checkoutOpen = false);
+          _focusSearch();
+        }
+      }
+    }
+  }
+
   void _showCart() {
     showModalBottomSheet<void>(
       context: context,
@@ -602,6 +636,12 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                   onCouponApply: _applyCoupon,
                   onCouponClear: _removeCoupon,
                   onReprice: _repriceLine,
+                  onCheckout: _checkoutOpen
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          unawaited(_openCheckout());
+                        },
                 ),
               );
             },
@@ -634,6 +674,37 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                       ),
                     ],
                   ),
+          ),
+        ),
+      );
+    }
+    if (_activeDraft?.checkoutLocked == true) {
+      return Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.receipt_long_outlined, size: 40),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.checkoutRecovery,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(l10n.checkoutRecoveryHint, textAlign: TextAlign.center),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    key: const Key('checkout-recover'),
+                    onPressed: _checkoutOpen ? null : _openCheckout,
+                    child: Text(l10n.checkoutResume),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );
@@ -963,6 +1034,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             onCouponApply: _applyCoupon,
                             onCouponClear: _removeCoupon,
                             onReprice: _repriceLine,
+                            onCheckout: _checkoutOpen ? null : _openCheckout,
                           ),
                         ),
                       ),

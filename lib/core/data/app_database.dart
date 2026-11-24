@@ -220,6 +220,26 @@ class SalePaymentRecords extends Table {
   Set<Column<Object>> get primaryKey => {saleId, position};
 }
 
+/// An immutable checkout plan and its durable confirmation progress.
+/// The draft ID is retained after the draft is consumed; only open plans lock it.
+class CheckoutAttemptRecords extends Table {
+  TextColumn get id => text().withLength(min: 36, max: 36)();
+  TextColumn get storeId =>
+      text().references(StoreProfiles, #id, onDelete: KeyAction.restrict)();
+  TextColumn get draftId => text()();
+  TextColumn get state => text().customConstraint(
+    "NOT NULL CHECK (state IN ('open', 'completed', 'abandoned', 'superseded'))",
+  )();
+  TextColumn get replacesId => text().nullable()();
+  TextColumn get payload => text()();
+  IntColumn get confirmedCount => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     StoreProfiles,
@@ -232,6 +252,7 @@ class SalePaymentRecords extends Table {
     SaleRecords,
     SaleLineRecords,
     SalePaymentRecords,
+    CheckoutAttemptRecords,
   ],
 )
 final class AppDatabase extends _$AppDatabase {
@@ -247,7 +268,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -258,11 +279,12 @@ final class AppDatabase extends _$AppDatabase {
       await _createTaxIndexes();
       await _createDraftIndexes();
       await _createSaleIndexes();
+      await _createCheckoutGuards();
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 7 || from < 1 || from >= to) {
+      if (to != 8 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -294,16 +316,39 @@ final class AppDatabase extends _$AppDatabase {
       if (version < 6 && from >= 2) {
         await migrator.addColumn(catalogProducts, catalogProducts.imagePath);
       }
-      await migrator.createTable(saleRecords);
-      await migrator.createTable(saleLineRecords);
-      await migrator.createTable(salePaymentRecords);
-      await _createSaleIndexes();
+      if (version < 7) {
+        await migrator.createTable(saleRecords);
+        await migrator.createTable(saleLineRecords);
+        await migrator.createTable(salePaymentRecords);
+        await _createSaleIndexes();
+      }
+      await migrator.createTable(checkoutAttemptRecords);
+      await _createCheckoutGuards();
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA busy_timeout = 5000');
     },
   );
+
+  Future<void> _createCheckoutGuards() async {
+    await customStatement(
+      "CREATE UNIQUE INDEX idx_checkout_open_store "
+      "ON checkout_attempt_records (store_id) WHERE state = 'open'",
+    );
+    // Enforce the lock even across independent repository instances. The
+    // successful checkout transitions the attempt before consuming its draft,
+    // inside the same transaction; rollback restores both the lock and draft.
+    for (final operation in ['UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER checkout_lock_${operation.toLowerCase()}
+BEFORE $operation ON saved_draft_records
+WHEN EXISTS (SELECT 1 FROM checkout_attempt_records
+ WHERE draft_id = OLD.id AND store_id = OLD.store_id AND state = 'open')
+BEGIN SELECT RAISE(ABORT, 'Checkout reconciliation required'); END
+''');
+    }
+  }
 
   Future<void> _createSaleIndexes() async {
     await customStatement(

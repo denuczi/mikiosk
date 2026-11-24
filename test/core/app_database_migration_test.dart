@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v7 retains the store and creates catalog tables',
+    'migrating v1 to v8 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,7 +84,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 7);
+        expect(version.read<int>('user_version'), 8);
       } finally {
         await database.close();
       }
@@ -92,8 +92,13 @@ void main() {
   );
 
   test(
-    'migrating v5 to v7 adds image_path without rewriting products',
+    'migrating v5 to v8 adds image_path without rewriting products',
     () async {
+      const storeId = '59f819be-b15b-4717-b4b3-a09af110feba';
+      const draftId = '69f819be-b15b-4717-b4b3-a09af110feba';
+      const payload =
+          '{"schema":1,"currency":"USD","fractionDigits":2,'
+          '"orderDiscount":0,"lines":[]}';
       final database = AppDatabase(
         NativeDatabase.memory(
           setup: (sqlite) {
@@ -133,6 +138,39 @@ INSERT INTO catalog_products VALUES (
   'product-1', 'Existing coffee', NULL, 1250, 'USD', 2, 'each', 1, 'device',
   1000, 1000, NULL, 3
 )''');
+            // Schema v5 already included persistent drafts and their indexes.
+            // The v8 checkout guards depend on that historical table.
+            sqlite.execute('''
+CREATE TABLE saved_draft_records (
+  id TEXT PRIMARY KEY NOT NULL,
+  store_id TEXT NOT NULL REFERENCES store_profiles (id) ON DELETE RESTRICT,
+  title TEXT NOT NULL,
+  state TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  coupon_code TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  row_version INTEGER NOT NULL
+)''');
+            sqlite.execute(
+              "CREATE UNIQUE INDEX idx_drafts_active_store "
+              "ON saved_draft_records (store_id) WHERE state = 'active'",
+            );
+            sqlite.execute(
+              'CREATE INDEX idx_drafts_parked '
+              'ON saved_draft_records (store_id, state, updated_at DESC)',
+            );
+            sqlite.execute(
+              'INSERT INTO store_profiles VALUES '
+              "(?, 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', "
+              "'e6835951-c39a-4159-b593-c2e17ac6f8df', 1000, 1000, NULL, 1)",
+              [storeId],
+            );
+            sqlite.execute(
+              'INSERT INTO saved_draft_records VALUES '
+              "(?, ?, 'Existing draft', 'active', ?, NULL, 1000, 1000, 2)",
+              [draftId, storeId, payload],
+            );
             sqlite.execute('PRAGMA user_version = 5');
           },
         ),
@@ -149,7 +187,30 @@ INSERT INTO catalog_products VALUES (
       expect(existing.read<String>('unit_code'), 'each');
       expect(existing.readNullable<String>('image_path'), isNull);
       expect(existing.read<int>('row_version'), 3);
-      expect(database.schemaVersion, 7);
+      final draft = await database
+          .customSelect('SELECT * FROM saved_draft_records')
+          .getSingle();
+      expect(draft.read<String>('id'), draftId);
+      expect(draft.read<String>('store_id'), storeId);
+      expect(draft.read<String>('title'), 'Existing draft');
+      expect(draft.read<String>('state'), 'active');
+      expect(draft.read<String>('payload'), payload);
+      expect(draft.read<int>('row_version'), 2);
+      final triggers = await database
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' "
+            "AND tbl_name = 'saved_draft_records'",
+          )
+          .get();
+      expect(
+        triggers.map((row) => row.read<String>('name')),
+        containsAll(['checkout_lock_update', 'checkout_lock_delete']),
+      );
+      final version = await database
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.read<int>('user_version'), 8);
+      expect(database.schemaVersion, 8);
     },
   );
 }

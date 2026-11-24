@@ -28,7 +28,10 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Impuestos'), findsOneWidget);
-    expect(find.textContaining('No habilitan el cobro'), findsOneWidget);
+    expect(
+      find.textContaining('No generan comprobantes fiscales'),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('tax-add')));
     await tester.pump();
     expect(find.byKey(const Key('tax-name')), findsOneWidget);

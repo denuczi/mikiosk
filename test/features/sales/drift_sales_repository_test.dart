@@ -335,11 +335,194 @@ void main() {
     expect(await sales.history('another-store'), isEmpty);
   });
 
+  test('checkout plan survives restart and blocks draft edits', () async {
+    final draft = await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final plan = await sales.begin(quote, cash(quote));
+    expect((await sales.begin(quote, cash(quote))).id, plan.id);
+    expect(await sales.history(storeId), isEmpty);
+    expect(
+      (await drafts.loadActive(storeId, currency))!.checkoutLocked,
+      isTrue,
+    );
+    await expectLater(
+      drafts.park(draft, 'Blocked', 2000),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      sales.finalize(quote, cash(quote)),
+      throwsA(isA<CheckoutException>()),
+    );
+    await expectLater(
+      sales.complete(storeId, plan.id),
+      throwsA(isA<CheckoutException>()),
+    );
+    await db.close();
+    open();
+    final recovered = (await sales.pending(storeId))!;
+    expect(recovered.id, plan.id);
+    expect(recovered.quote.matches(quote), isTrue);
+    expect(recovered.payments, plan.payments);
+    expect(recovered.confirmedCount, 0);
+    expect(await sales.pending('another-store'), isNull);
+    await expectLater(
+      sales.confirmPayment('another-store', plan.id, 0),
+      throwsA(isA<CheckoutException>()),
+    );
+    final confirmed = await sales.confirmPayment(storeId, plan.id, 0);
+    expect(confirmed.isFullyConfirmed, isTrue);
+    expect((await sales.confirmPayment(storeId, plan.id, 0)).confirmedCount, 1);
+    await expectLater(
+      sales.abandonUnpaid(storeId, plan.id),
+      throwsA(isA<CheckoutException>()),
+    );
+    // A later catalog edit cannot change the amount already received.
+    await (db.update(
+      db.catalogProducts,
+    )..where((row) => row.id.equals(productId))).write(
+      const CatalogProductsCompanion(
+        name: Value('Changed'),
+        isActive: Value(false),
+      ),
+    );
+    await db.close();
+    open();
+    final sale = await sales.complete(storeId, plan.id);
+    expect(sale.quote.matches(quote), isTrue);
+    expect(sale.payments.single.change.minorUnits, 625);
+    expect((await sales.complete(storeId, plan.id)).id, sale.id);
+    expect(await drafts.loadActive(storeId, currency), isNull);
+    expect(await sales.pending(storeId), isNull);
+    expect(await sales.history(storeId), hasLength(1));
+  });
+
+  test('unpaid abandonment unlocks the original draft', () async {
+    final draft = await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final first = await sales.begin(quote, cash(quote));
+    await sales.abandonUnpaid(storeId, first.id);
+    await sales.abandonUnpaid(storeId, first.id);
+    expect(await sales.pending(storeId), isNull);
+    expect(
+      (await drafts.loadActive(storeId, currency))!.checkoutLocked,
+      isFalse,
+    );
+    expect(await sales.history(storeId), isEmpty);
+    final next = await sales.begin(quote, cash(quote));
+    expect(next.id, isNot(first.id));
+    await expectLater(
+      sales.complete(storeId, first.id),
+      throwsA(isA<CheckoutException>()),
+    );
+    await sales.abandonUnpaid(storeId, next.id);
+    final parked = await drafts.park(draft, 'Retained', 2000);
+    expect(parked.id, draft.id);
+  });
+
+  test('partial confirmation preserves received cash when remaining method changes', () async {
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final plan = await sales.begin(quote, [
+      PaymentInput(
+        kind: PaymentKind.cash,
+        applied: Money(100, currency),
+        received: Money(200, currency),
+      ),
+      PaymentInput(kind: PaymentKind.creditCard, applied: Money(275, currency)),
+    ]);
+    await expectLater(
+      sales.confirmPayment(storeId, plan.id, 1),
+      throwsA(isA<CheckoutException>()),
+    );
+    await sales.confirmPayment(storeId, plan.id, 0);
+    await expectLater(
+      sales.replaceRemaining(storeId, plan.id, 0, []),
+      throwsA(isA<CheckoutException>()),
+    );
+    final newPayments = [
+      PaymentInput(
+        kind: PaymentKind.bankTransfer,
+        applied: Money(275, currency),
+      ),
+    ];
+    final replacement = await sales.replaceRemaining(
+      storeId,
+      plan.id,
+      1,
+      newPayments,
+    );
+    expect(replacement.replacesId, plan.id);
+    expect(replacement.confirmedCount, 1);
+    expect(replacement.payments.first, plan.payments.first);
+    expect(
+      (await sales.replaceRemaining(storeId, plan.id, 1, newPayments)).id,
+      replacement.id,
+    );
+    expect((await db.select(db.checkoutAttemptRecords).get()), hasLength(2));
+    await db.close();
+    open();
+    expect((await sales.pending(storeId))!.id, replacement.id);
+    await sales.confirmPayment(storeId, replacement.id, 1);
+    final sale = await sales.complete(storeId, replacement.id);
+    expect(sale.payments.first, plan.payments.first);
+    expect(sale.payments.last.kind, PaymentKind.bankTransfer);
+    expect(await sales.history(storeId), hasLength(1));
+  });
+
+  test('failed completion retains confirmed progress and lock', () async {
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final plan = await sales.begin(quote, cash(quote));
+    await sales.confirmPayment(storeId, plan.id, 0);
+    await db.customStatement(
+      "CREATE TRIGGER reject_checkout_payment BEFORE INSERT ON sale_payment_records BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+    );
+    await expectLater(
+      sales.complete(storeId, plan.id),
+      throwsA(isA<Exception>()),
+    );
+    expect(await sales.history(storeId), isEmpty);
+    expect((await sales.pending(storeId))!.isFullyConfirmed, isTrue);
+    expect(
+      (await drafts.loadActive(storeId, currency))!.checkoutLocked,
+      isTrue,
+    );
+    await db.customStatement('DROP TRIGGER reject_checkout_payment');
+    expect((await sales.complete(storeId, plan.id)).id, plan.id);
+    expect(await sales.history(storeId), hasLength(1));
+  });
+
+  test('v7 upgrade retains finalized sales and adds recovery tables', () async {
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final sale = await sales.finalize(quote, cash(quote));
+    await db.close();
+    final old = sqlite3.open(file.path);
+    try {
+      old.execute('DROP TRIGGER checkout_lock_update');
+      old.execute('DROP TRIGGER checkout_lock_delete');
+      old.execute('DROP TABLE checkout_attempt_records');
+      old.execute('PRAGMA user_version = 7');
+    } finally {
+      old.close();
+      open();
+    }
+    expect((await sales.find(storeId, sale.id))!.quote.matches(quote), isTrue);
+    expect(await sales.pending(storeId), isNull);
+    await makeDraft();
+    final next = await sales.prepare(storeId);
+    expect((await sales.begin(next, cash(next))).confirmedCount, 0);
+    expect(db.schemaVersion, 8);
+  });
+
   test('v6 upgrade retains products and active drafts', () async {
     final draft = await makeDraft();
     await db.close();
     final old = sqlite3.open(file.path);
     try {
+      old.execute('DROP TRIGGER checkout_lock_update');
+      old.execute('DROP TRIGGER checkout_lock_delete');
+      old.execute('DROP TABLE checkout_attempt_records');
       old.execute('DROP TABLE sale_payment_records');
       old.execute('DROP TABLE sale_line_records');
       old.execute('DROP TABLE sale_records');
@@ -351,6 +534,6 @@ void main() {
     expect((await drafts.loadActive(storeId, currency))!.id, draft.id);
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 7);
+    expect(db.schemaVersion, 8);
   });
 }

@@ -17,7 +17,7 @@ import 'support/catalog_page_fixture.dart';
 
 void main() {
   testWidgets(
-    'catalog renders without product images and checkout remains disabled',
+    'catalog renders without product images and enables checkout for a draft',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1440, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -83,12 +83,12 @@ void main() {
       expect(find.text('Corner shop'), findsWidgets);
       expect(find.text('Rice without photo'), findsOneWidget);
       // An empty cart intentionally does not render the checkout summary.
-      expect(find.text('Checkout not available yet'), findsNothing);
+      expect(find.byKey(const Key('checkout-open')), findsNothing);
       await tester.tap(find.byKey(const Key('add-product-1')));
       await tester.pumpAndSettle();
       expect(find.text('Rice without photo'), findsNWidgets(2));
       expect(find.text(r'$ 3.49'), findsWidgets);
-      // Checkout appears in the populated draft, remains non-functional.
+      // Checkout is available only for a populated and valid draft.
       final cartScrollable = find
           .descendant(
             of: find.byType(DraftCartPanel),
@@ -102,12 +102,15 @@ void main() {
         maxScrolls: 15,
       );
       await tester.pump();
-      final checkoutText = find.text('Checkout not available yet');
+      final checkoutText = find.descendant(
+        of: find.byKey(const Key('checkout-open')),
+        matching: find.text('Checkout'),
+      );
       expect(checkoutText, findsOneWidget);
       final checkoutButton = find
           .ancestor(of: checkoutText, matching: find.byType(FilledButton))
           .first;
-      expect(tester.widget<FilledButton>(checkoutButton).onPressed, isNull);
+      expect(tester.widget<FilledButton>(checkoutButton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
       expect(find.byType(Image), findsNothing);
     },

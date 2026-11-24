@@ -15,6 +15,7 @@ import '../features/catalog/domain/product_image_picker.dart';
 import '../features/regional/domain/country_pack.dart';
 import '../features/sales/data/drift_draft_repository.dart';
 import '../features/sales/data/drift_sales_repository.dart';
+import '../features/sales/domain/checkout_attempt.dart';
 import '../features/sales/domain/saved_draft.dart';
 import '../features/sales/domain/sales_repository.dart';
 import '../features/promotions/data/drift_promotion_repository.dart';
@@ -164,8 +165,7 @@ final draftRepositoryProvider = Provider<DraftRepository>(
   (ref) => DriftDraftRepository(ref.watch(appDatabaseProvider)),
 );
 
-/// Checkout is not exposed in the UI until its recovery flow is implemented.
-final salesRepositoryProvider = Provider<SalesRepository>((ref) {
+final _driftSalesRepositoryProvider = Provider<DriftSalesRepository>((ref) {
   final database = ref.watch(appDatabaseProvider);
   return DriftSalesRepository(
     database: database,
@@ -177,6 +177,14 @@ final salesRepositoryProvider = Provider<SalesRepository>((ref) {
     ids: const UuidV7Generator(),
   );
 });
+
+final salesRepositoryProvider = Provider<SalesRepository>(
+  (ref) => ref.watch(_driftSalesRepositoryProvider),
+);
+
+final checkoutRepositoryProvider = Provider<CheckoutRepository>(
+  (ref) => ref.watch(_driftSalesRepositoryProvider),
+);
 
 /// Local promotional rules are not fetched by loading the product catalog.
 final promotionRepositoryProvider = Provider<PromotionRepository>(

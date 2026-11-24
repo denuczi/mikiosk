@@ -30,6 +30,7 @@ final class DraftCartPanel extends StatelessWidget {
     this.onCouponApply,
     this.onCouponClear,
     this.onReprice,
+    this.onCheckout,
     super.key,
   });
 
@@ -52,6 +53,7 @@ final class DraftCartPanel extends StatelessWidget {
   final VoidCallback? onCouponApply;
   final VoidCallback? onCouponClear;
   final ValueChanged<DraftCartLine>? onReprice;
+  final VoidCallback? onCheckout;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +192,7 @@ final class DraftCartPanel extends StatelessWidget {
                               onCouponApply: onCouponApply,
                               onCouponClear: onCouponClear,
                               onOrderDiscountEdit: onOrderDiscountEdit,
+                              onCheckout: busy ? null : onCheckout,
                             ),
                           ],
                         ),
@@ -401,6 +404,7 @@ final class _DraftSummary extends StatelessWidget {
     required this.couponCode,
     required this.onCouponApply,
     required this.onCouponClear,
+    required this.onCheckout,
   });
 
   final DraftCart draft;
@@ -411,6 +415,7 @@ final class _DraftSummary extends StatelessWidget {
   final String? couponCode;
   final VoidCallback? onCouponApply;
   final VoidCallback? onCouponClear;
+  final VoidCallback? onCheckout;
 
   @override
   Widget build(BuildContext context) {
@@ -625,17 +630,18 @@ final class _DraftSummary extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 FilledButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.lock_clock_outlined, size: 18),
+                  key: const Key('checkout-open'),
+                  onPressed: taxPreview == null ? null : onCheckout,
+                  icon: const Icon(Icons.payments_outlined, size: 18),
                   label: Text(
-                    l10n.checkoutUnavailable,
+                    l10n.checkoutStart,
                     maxLines: 2,
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  l10n.checkoutNotice,
+                  l10n.checkoutLocalNotice,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,

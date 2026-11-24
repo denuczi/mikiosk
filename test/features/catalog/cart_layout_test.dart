@@ -110,7 +110,7 @@ void main() {
       );
       await tester.pump();
       expect(tester.widget<Text>(totalFinder).data, r'$ 24,691,357,802.46');
-      expect(find.text('Checkout not available yet'), findsOneWidget);
+      expect(find.byKey(const Key('checkout-open')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
