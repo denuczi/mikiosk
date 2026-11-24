@@ -13,6 +13,7 @@ import '../features/catalog/domain/catalog_models.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/catalog/domain/product_image_picker.dart';
 import '../features/regional/domain/country_pack.dart';
+import '../features/regional/domain/country_pack_catalog.dart';
 import '../features/sales/data/drift_draft_repository.dart';
 import '../features/sales/data/drift_sales_repository.dart';
 import '../features/sales/domain/checkout_attempt.dart';
@@ -41,10 +42,22 @@ final appPreferencesControllerProvider = Provider<AppPreferencesController>((
   return controller;
 });
 
-/// Must be overridden during bootstrap; missing assets are a startup error.
-final countryPackProvider = Provider<CountryPack>(
-  (ref) => throw StateError('Country pack was not loaded at startup'),
+/// Bootstrap retains the legacy generic profile alongside monetary choices.
+final countryPackCatalogProvider = Provider<CountryPackCatalog>(
+  (ref) => throw StateError('Country packs were not loaded at startup'),
 );
+
+/// Resolve from the persisted store, not from the UI language or OS locale.
+final countryPackProvider = Provider<CountryPack>((ref) {
+  final catalog = ref.watch(countryPackCatalogProvider);
+  final store = ref.watch(storeConfigurationProvider).requireValue;
+  if (store == null) throw StateError('The store must be configured first');
+  return catalog.resolve(
+    store.countryPackId,
+    store.countryPackVersion,
+    store.currencyCode,
+  );
+});
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase.open();
@@ -93,12 +106,17 @@ final storeConfigurationProvider = FutureProvider<StoreConfiguration?>(
   (ref) => ref.watch(storeConfigurationRepositoryProvider).load(),
 );
 
-final initializeStoreProvider = Provider<InitializeStore>((ref) {
+final initializeStoreProvider = Provider.family<InitializeStore, CountryPack>((
+  ref,
+  pack,
+) {
   return InitializeStore(
     repository: ref.watch(storeConfigurationRepositoryProvider),
     clock: const SystemClock(),
     ids: const UuidV7Generator(),
-    countryPack: ref.watch(countryPackProvider),
+    countryPack: ref
+        .watch(countryPackCatalogProvider)
+        .resolve(pack.id, pack.version, pack.currency.code),
   );
 });
 

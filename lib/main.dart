@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/kiosk_app.dart';
 import 'app/providers.dart';
 import 'features/regional/data/bundled_country_pack_loader.dart';
+import 'features/regional/domain/country_pack_catalog.dart';
 import 'features/app_settings/data/file_app_preferences_repository.dart';
 import 'core/domain/app_preferences.dart';
 import 'features/app_settings/presentation/app_preferences_controller.dart';
@@ -36,7 +37,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
-        countryPackProvider.overrideWithValue(pack),
+        countryPackCatalogProvider.overrideWithValue(CountryPackCatalog(pack)),
         appPreferencesControllerProvider.overrideWithValue(
           preferencesController,
         ),

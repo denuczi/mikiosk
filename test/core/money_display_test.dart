@@ -67,4 +67,12 @@ void main() {
       expect(() => es.canonicalPrice('1,23', jpy), throwsFormatException);
     },
   );
+  test(
+    'regional currency symbols and precision are independent of language',
+    () {
+      expect(es.format(Money(123456, Currency('PEN', 2))), 'S/ 1.234,56');
+      expect(es.format(Money(123456, Currency('PYG', 0))), '₲ 123.456');
+      expect(es.format(Money(123456, Currency('EUR', 2))), '€ 1.234,56');
+    },
+  );
 }

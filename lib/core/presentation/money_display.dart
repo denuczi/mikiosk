@@ -69,6 +69,9 @@ final class MoneyDisplay {
     }
     if (currency.code == 'USD' || currency.code == 'ARS') return r'$';
     if (currency.code == 'BRL') return r'R$';
+    if (currency.code == 'PEN') return 'S/';
+    if (currency.code == 'PYG') return '₲';
+    if (currency.code == 'EUR') return '€';
     return NumberFormat.simpleCurrency(
       locale: locale,
       name: currency.code,

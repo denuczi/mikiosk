@@ -36,9 +36,23 @@ final class StoreEntryScreen extends ConsumerWidget {
               ),
             ),
           ),
-          data: (store) => store == null
-              ? const StoreHomeScreen()
-              : WorkspaceShell(store: store),
+          data: (store) {
+            if (store == null) return const StoreHomeScreen();
+            try {
+              ref.watch(countryPackProvider);
+            } catch (_) {
+              // Refuse to open a store under an unrelated currency profile.
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(l10n.storeCurrencyMismatch),
+                  ),
+                ),
+              );
+            }
+            return WorkspaceShell(store: store);
+          },
         );
   }
 }

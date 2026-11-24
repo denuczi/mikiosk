@@ -7,6 +7,7 @@ import 'package:mikiosk/core/presentation/money_display.dart';
 import 'package:mikiosk/core/domain/app_preferences.dart';
 import 'package:mikiosk/features/app_settings/presentation/app_preferences_controller.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/features/regional/domain/country_pack_catalog.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -33,6 +34,9 @@ void main() {
           overrides: [
             appPreferencesControllerProvider.overrideWithValue(controller),
             countryPackProvider.overrideWithValue(pack),
+            countryPackCatalogProvider.overrideWithValue(
+              CountryPackCatalog(pack),
+            ),
             storeConfigurationProvider.overrideWith((ref) async {
               storeReads++;
               return null;

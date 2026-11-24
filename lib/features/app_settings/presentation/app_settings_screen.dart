@@ -173,6 +173,15 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
+                  Text(
+                    '${l10n.moneyCurrency}: ${currency.code}',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    l10n.storeCurrencyNotice,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
                   _PreferenceSelector<AppNumberPreference>(
                     label: l10n.appSettingsNumberFormat,
                     current: preferences.numbers,

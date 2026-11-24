@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/design/pos_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../regional/domain/country_pack.dart';
+import 'currency_name.dart';
 
 /// First-run form for creating the single offline store profile.
 final class StoreHomeScreen extends StatelessWidget {
@@ -44,6 +46,7 @@ final class _CreateStoreForm extends ConsumerStatefulWidget {
 
 final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
   final _controller = TextEditingController();
+  CountryPack? _selectedPack;
   bool _saving = false;
   String? _error;
 
@@ -55,6 +58,8 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
 
   Future<void> _submit() async {
     final strings = AppLocalizations.of(context)!;
+    final pack = _selectedPack;
+    if (_saving || pack == null) return;
     if (_controller.text.trim().isEmpty ||
         _controller.text.trim().length > 120) {
       setState(() => _error = strings.setupValidation);
@@ -65,7 +70,7 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
       _error = null;
     });
     try {
-      await ref.read(initializeStoreProvider).call(_controller.text);
+      await ref.read(initializeStoreProvider(pack)).call(_controller.text);
       if (!mounted) return;
       ref.invalidate(storeConfigurationProvider);
     } catch (_) {
@@ -79,7 +84,7 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    final pack = ref.watch(countryPackProvider);
+    final packs = ref.watch(countryPackCatalogProvider).packs;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -132,12 +137,34 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
           ),
         ),
         const SizedBox(height: 8),
-        Text('${strings.countryPack}: ${pack.id} v${pack.version}'),
-        const SizedBox(height: 4),
-        Text('${strings.moneyCurrency}: ${pack.currency.code}'),
+        DropdownButtonFormField<CountryPack>(
+          key: const Key('store-currency'),
+          initialValue: _selectedPack,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: strings.moneyCurrency),
+          hint: Text(strings.selectStoreCurrency),
+          items: [
+            for (final pack in packs)
+              DropdownMenuItem(
+                value: pack,
+                child: Text(
+                  '${pack.currency.code} — ${currencyName(strings, pack.currency.code)}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: _saving
+              ? null
+              : (pack) => setState(() => _selectedPack = pack),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          strings.storeCurrencyNotice,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 24),
         FilledButton(
-          onPressed: _saving ? null : _submit,
+          onPressed: _saving || _selectedPack == null ? null : _submit,
           child: _saving
               ? const SizedBox(
                   height: 18,
