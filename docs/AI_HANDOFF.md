@@ -70,7 +70,7 @@ parallel architecture or speculative interfaces.
 | --- | --- | --- |
 | Store setup | Persistent store identity, currency and Country Pack | One bundled generic USD, non-fiscal pack |
 | Money | Exact minor units, currency precision, checked arithmetic and rounding | No implicit conversion between currencies |
-| Catalog | Products and categories, product selling unit (piece/kg/L), SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; richer fields and images remain pending |
+| Catalog | Products and categories, product selling unit (piece/kg/L), optional primary product image, SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; images are application-managed and validated by content |
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
 | Draft cart | Exact piece/kg/L quantities, line/order discounts, price snapshots, SQLite autosave, park/resume/discard, coupon recovery, explicit repricing | Not a finalized sale; no stock or payment effects |
 | Promotions | Persisted automatic discounts and coupons, scoped rules and validity dates | One promotion per draft; no redemption ledger or arbitrary stacking |
@@ -131,15 +131,33 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v5, with additive migrations from
-versions 1–4. It contains store profiles, categories, products (including their
-selling unit), barcodes, discount rules, tax rules and saved draft snapshots.
-A partial unique index allows only one active draft per store; parked drafts
-are independent. Restore and park operations use optimistic row versions;
-resuming replaces an empty active draft in one transaction. Saved drafts store
-versioned JSON data with exact quantity and money values, with strict decoding.
-Preserve foreign keys, indexes, transactional writes, soft deletion, and
-optimistic concurrency.
+`app_database.dart` defines SQLite schema v6, with additive migrations from
+versions 1–5. It contains store profiles, categories, products (including their
+selling unit and optional primary image), barcodes, discount rules, tax rules
+and saved draft snapshots. A partial unique index allows only one active draft
+per store; parked drafts are independent. Restore and park operations use
+optimistic row versions; resuming replaces an empty active draft in one
+transaction. Saved drafts store versioned JSON data with exact quantity and
+money values, with strict decoding. Preserve foreign keys, indexes,
+transactional writes, soft deletion, and optimistic concurrency.
+
+Product images are copied into application-support `product-images/` with
+generated identifiers; the database stores only portable relative references.
+Primary images are optional and can be added, replaced, removed or cancelled
+without changing saved state. Validation is centralized in `ProductImageStore`:
+JPEG/PNG/WebP by magic bytes, max 5 MiB, max 20 MP, structural checks and a
+bounded 64 px decoder validation. Cleanup of temporaries and orphans is
+best-effort.
+
+`#` barcode prefixes are presentation-only in management and POS views and are
+never stored, matched or validated. `barcodeLabel` is the single formatter.
+
+POS product cards use a dedicated 72 px image region above a compact metadata
+block. Images render with `BoxFit.contain` to preserve aspect ratio. Cards are
+208 px tall; image availability does not change price/action alignment.
+Category is shown only when assigned. Missing images use a restrained
+inventory placeholder. Images are decoded at display size and the shared image
+cache is capped for low-memory desktops.
 
 Database and preference repositories share initialization through
 `app_storage.dart`, using platform application-support storage. Do not store

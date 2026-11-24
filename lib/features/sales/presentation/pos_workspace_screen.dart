@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/design/pos_theme.dart';
 import '../../../app/providers.dart';
+import '../../../core/presentation/barcode_label.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/data/uuid_v7_generator.dart';
 import '../../../core/domain/quantity.dart';
 import '../../../app/widgets/catalog_pager.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
+import '../../../app/widgets/product_image_view.dart';
 import '../../../app/widgets/search_shortcuts.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_models.dart';
@@ -897,7 +899,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                                                 480
                                                             ? 430
                                                             : 320,
-                                                        mainAxisExtent: 173,
+                                                        mainAxisExtent: 208,
                                                         crossAxisSpacing: 14,
                                                         mainAxisSpacing: 14,
                                                       ),
@@ -1104,92 +1106,139 @@ final class _ProductCard extends StatelessWidget {
   });
 
   final CatalogItem item;
-  final String categoryName;
+  final String? categoryName;
   final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final barcode = barcodeLabel(item.barcode);
+    final money = MoneyDisplay.of(context);
+    final priceText = item.unit == QuantityUnit.each
+        ? money.format(item.price)
+        : '${money.format(item.price)} / ${item.unit.symbol}';
+    final hasCategory = categoryName != null && categoryName!.trim().isNotEmpty;
     return Material(
       color: theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: item.isActive ? onAdd : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(17, 10, 12, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      categoryName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // A dedicated, consistently sized image region keeps products with
+            // and without photography aligned while giving images real weight.
+            SizedBox(
+              height: 72,
+              child: ColoredBox(
+                color: theme.colorScheme.surfaceContainerLow,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => ProductImageView(
+                      key: Key('pos-product-image-${item.id}'),
+                      imagePath: item.imagePath,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      fit: BoxFit.contain,
+                      borderRadius: 8,
+                      placeholderIcon: Icons.inventory_2_outlined,
                     ),
                   ),
-                ],
-              ),
-              Text(
-                item.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                item.barcode ?? (item.isActive ? '' : l10n.inactive),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasCategory)
+                      Text(
+                        categoryName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    Text(
+                      item.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
+                    if (barcode != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        barcode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (!item.isActive) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.inactive,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            priceText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: l10n.addToCart,
+                          child: IconButton.filled(
+                            key: Key('add-${item.id}'),
+                            onPressed: item.isActive ? onAdd : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: PosPalette.accent,
+                              foregroundColor: PosPalette.ink,
+                              disabledBackgroundColor: Theme.of(context)
+                                  .dividerColor,
+                              minimumSize: const Size(40, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 22),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.unit == QuantityUnit.each
-                          ? MoneyDisplay.of(context).format(item.price)
-                          : '${MoneyDisplay.of(context).format(item.price)} / ${item.unit.symbol}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: l10n.addToCart,
-                    child: IconButton.filled(
-                      key: Key('add-${item.id}'),
-                      onPressed: item.isActive ? onAdd : null,
-                      style: IconButton.styleFrom(
-                        backgroundColor: PosPalette.accent,
-                        foregroundColor: PosPalette.ink,
-                        disabledBackgroundColor: Theme.of(context).dividerColor,
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 22),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

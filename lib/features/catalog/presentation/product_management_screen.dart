@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/presentation/barcode_label.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../app/widgets/catalog_pager.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
+import '../../../app/widgets/product_image_view.dart';
 import '../../../app/widgets/search_shortcuts.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
@@ -542,40 +544,58 @@ final class _ProductManagementRow extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 500;
-              final identity = Column(
+              final barcode = barcodeLabel(item.barcode);
+              final identity = Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  ProductImageView(
+                    key: Key('manage-product-image-${item.id}'),
+                    imagePath: item.imagePath,
+                    width: 42,
+                    height: 42,
+                    borderRadius: 9,
+                    semanticLabel: item.name,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          [category, ?barcode].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                        if (archived || !item.isActive) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            archived ? l10n.deletedItemStatus : l10n.inactive,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    [
-                      category,
-                      if (item.barcode != null) item.barcode!,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (archived || !item.isActive) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      archived ? l10n.deletedItemStatus : l10n.inactive,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
                 ],
               );
               final money = MoneyDisplay.of(context);
