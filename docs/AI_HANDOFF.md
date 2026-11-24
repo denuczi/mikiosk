@@ -151,8 +151,8 @@ operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v8, with additive migrations from
-versions 1–7. It contains store profiles, categories, products (including their
+`app_database.dart` defines SQLite schema v10, with additive migrations from
+versions 1–9. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
 per store; parked drafts are independent. Restore and park operations use
@@ -261,7 +261,7 @@ storage location. Package identity and MSIX data behavior are not configured.
   partial refunds and cash discrepancies have no automated workflow yet.
 - Keep the legacy one-shot `finalize` contract for existing callers/tests;
   the POS uses only `begin`, `confirmPayment` and `complete`. A pending attempt
-  blocks one-shot finalization. No inventory/cash effects or fiscal receipts
+  blocks one-shot finalization. No cash effects or fiscal receipts
   are issued. History UI, customized methods, region-specific cash rounding,
   receipts and reversal workflows remain separate verified increments.
 - New source and tests require Drift regeneration with the pinned SDK. Static
@@ -275,8 +275,8 @@ storage location. Package identity and MSIX data behavior are not configured.
 - Calculate money with exact integers and explicit rounding. Use checked
   `BigInt` intermediates where needed; never use `double` for business money.
   Fractional quantities require an exact quantity/unit model.
-- Future finalized sales must atomically persist immutable line/tax/payment
-  snapshots and their inventory/cash effects. Corrections use compensating
+- Finalized sales atomically persist immutable line/tax/payment snapshots
+  and stock deductions. Future cash effects must join the same transaction. Corrections use compensating
   events; catalog soft deletion is not a way to erase financial history.
 - Keep printing/network calls outside SQLite transactions. Required durable
   jobs must commit with their business event, avoiding a post-commit crash gap.
@@ -369,3 +369,18 @@ criteria. Do not infer completion from an old phase number.
 
 For each change, preserve existing contracts, update this document only where
 behavior or constraints changed, and report verification plus unresolved limits.
+
+### Inventory and bulk product archive (schema v9)
+
+- Stock and reserved stock are exact integer steps in each product's selling unit. Existing products migrate to zero (count real stock before selling). Resolve all v8 open checkouts before upgrading; a pending checkout blocks migration rather than inventing a balance.
+- Checkout begin reserves stock; replacement keeps it; unpaid abandonment releases it; sale completion consumes it atomically with immutable sale history. One-shot finalization uses the same stock writer. Catalog edits cannot reduce stock below reservations, archive reserved products or reinterpret nonzero stock in a different unit.
+- Product management retains 60-item SQLite pages. Bulk selection is page-local or all filtered results; the latter uses a catalog revision and exact count to reject stale selections. Archive operations retain product IDs, images, stock and history.
+- Manual stock counts can be edited in the product form; adjustment ledger, returns, purchases, cash management and low-stock alerts remain future work. Generated Drift/localization code and Flutter tests require local SDK validation.
+
+### Customer directory and local accounts (schema v10)
+
+- Customers are scoped to the configured store. The required name and optional identification, address, phone and email are validated before writing. Customer queries are bounded to 50 rows and released when leaving the section. Search treats SQL wildcard characters as literals.
+- Manual debt and repayment entries update the balance and append an immutable, ordered ledger entry in the same transaction. Repayments cannot exceed the balance; money uses the store currency and exact minor units. Concurrent stale writes fail rather than overwrite the balance. Manual account entries do not create sales, process payments or record cash movements. No customer deletion is exposed yet.
+- Customer association on sales and credit checkout are not implemented. Do not add credit as a tender/payment kind: the next increment must persist the customer and receivable separately from amounts received and atomically link the sale, stock consumption, receivable and recovery attempt. Require a selected customer for credit and support split settlement with a remaining receivable. No automatic cash movement from manual repayments until the cash module exists.
+- POS stays mounted to preserve its draft and queued persistence; it builds no catalog subtree while hidden. Product management and customer management are disposed on section exit. Page transitions clear both explicit selection and the all-results revision token. POS stock labels represent physical stock minus durable checkout reservations (not draft-cart quantities).
+- Pending: run Flutter generation, analysis, tests and manual desktop QA. These changes are not approval for real commercial use.

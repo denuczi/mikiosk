@@ -12,7 +12,7 @@ estimates, and application preferences.
 Local checkout records cash and externally received payments, with split
 settlement, exact change and recovery of interrupted checkout plans. Sales are
 persisted locally. The checkout increment requires SDK and manual acceptance;
-no payment processing, fiscal receipts, inventory movements, or cash shifts are
+no payment processing, fiscal receipts, or cash shifts are
 implemented yet.
 
 ## Development setup
@@ -74,3 +74,5 @@ behavior, storage migration, verification limits, and remaining work. It is the
 technical continuation reference; update it when behavior or constraints change.
 
 The project is distributed under the [MIT license](LICENSE).
+
+Stock is counted per product and deducted atomically on sale completion. Existing products require an opening stock count after the schema v9 migration.
