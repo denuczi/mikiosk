@@ -77,9 +77,11 @@ parallel architecture or speculative interfaces.
 | Taxes | Persisted rules and non-fiscal included/added tax estimates in the cart | No fiscal authorization, compound taxes, or finalized-sale tax snapshots |
 | Preferences | Live theme/language/number-format/currency-display options, reduced effects, JSON persistence, About/version | No arbitrary custom currency-symbol text or before/after position option |
 
-Checkout is disabled. There are no finalized-sale, payment, inventory-ledger,
-cash-shift, customer-account, or outbox tables. A draft estimate is not a sale or
-a fiscal receipt. Do not describe the application as ready for shop operation.
+Checkout remains disabled in the UI. The local sales foundation introduces a
+pure payment engine, relational finalized-sale snapshots, and a transactional
+repository. Inventory-ledger, cash-shift, customer-account, durable checkout
+intent, receipt, and outbox tables do not yet exist. A draft estimate is not a
+sale or fiscal receipt. Do not describe the application as ready for operation.
 
 ### Behavior to preserve
 
@@ -131,8 +133,8 @@ a fiscal receipt. Do not describe the application as ready for shop operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v6, with additive migrations from
-versions 1–5. It contains store profiles, categories, products (including their
+`app_database.dart` defines SQLite schema v7, with additive migrations from
+versions 1–6. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
 per store; parked drafts are independent. Restore and park operations use
@@ -193,6 +195,44 @@ On Windows, `path_provider` derives support storage from the executable's
 CompanyName/ProductName resources: `%APPDATA%\io.github.denuczi\Mikiosk` for the
 unpackaged runner. Keep these resource values stable; changing them changes the
 storage location. Package identity and MSIX data behavior are not configured.
+
+## Local sales foundation
+
+- `sale_payments.dart`: exact single-currency settlement, up to 32 payments,
+  one cash leg, tendered/applied/change amounts, optional external reference.
+  Stable payment categories: cash, debit/credit card, transfer, digital
+  wallet and other. A zero total needs no payment. No outstanding credit,
+  electronic overpayment, currency conversion or payment processing.
+- `sale_quote.dart`: immutable pricing snapshots using the existing promotion
+  and tax engines. The tax engine exposes per-product allocations for manual
+  order discounts, promotions and taxes, including zero/no-rule lines.
+  Recorded totals reconcile with their lines and payment allocations.
+- `DriftSalesRepository`: reads the active persisted draft, validates store and
+  pack, checks current product availability/unit/currency, and uses fresh
+  rule reads from the same database transaction. Explicit captured prices
+  remain unchanged. Finalization re-quotes before writing, rejects stale
+  confirmations, and atomically inserts the sale, lines and payments while
+  consuming the expected active draft version. No printing or network I/O.
+- `sale_records`, `sale_line_records`, `sale_payment_records`: relational
+  snapshots, with a unique consumed draft ID and a stable history index
+  `(store_id, finalized_at DESC, id DESC)`. No dependency on editable catalog
+  or tax rows. History is read-only through the repository and paginated
+  with a cursor; individual details and lookup by consumed draft are available.
+  Exact replay returns the original committed sale; changed replay is rejected.
+  Keep the persisted category/unit/tax-mode codes stable.
+- The existing generic non-fiscal pack (cash rounding increment 1) is supported.
+  Nontrivial cash-rounding packs fail closed pending a separately defined
+  settlement policy. Configurable payment-method definitions, country packs,
+  denomination suggestions, and accounting/fiscal integrations remain pending.
+- Before wiring checkout into the POS, implement a durable payment-intent and
+  recovery flow for externally received funds. Atomic SQLite commit alone
+  cannot recover a payment that was received before a failed or interrupted
+  local write. The UI must never ask for a second payment on an uncertain
+  outcome. Add a history UI, receipts and inventory/cash movements in separate
+  verified changes. This foundation does not register any sales from the UI.
+- New source and tests require Drift regeneration with the pinned SDK. Static
+  guards alone do not verify this change; run formatting, analyzer, focused
+  sales/migration tests, and the entire suite before accepting it.
 
 ## Engineering rules
 
@@ -272,10 +312,11 @@ criteria. Do not infer completion from an old phase number.
    CI verification, manually test weight/volume input, scanner focus, parked
    draft UI, restart restoration, and full v1–v4 schema migration before marking
    accepted. The initial market pack remains generic USD (non-fiscal).
-3. **Local checkout:** atomic/idempotent finalized sales, payment recording and
-   change, inventory ledger, cash effects, returns/reversals, non-fiscal receipts,
-   and transaction failure/recovery tests. In-app payment processing remains out
-   of scope.
+3. **Local checkout:** the first relational sales and payment foundation is
+   implemented, pending SDK verification. Next add durable payment-intent
+   recovery, configurable payment methods, the checkout and history UI,
+   inventory ledger, cash effects, reversals, and non-fiscal receipts. In-app
+   payment processing remains out of scope.
 4. **Data protection:** user-facing backup/export and restore with integrity,
    compatibility, interruption recovery, and round-trip tests before a real-shop
    pilot. An optional PIN and audit/diagnostic facilities remain future work.
