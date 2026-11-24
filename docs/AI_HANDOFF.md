@@ -68,7 +68,7 @@ parallel architecture or speculative interfaces.
 
 | Area | Current behavior | Limit |
 | --- | --- | --- |
-| Store setup | Persistent store identity, currency and Country Pack | One bundled generic USD, non-fiscal pack |
+| Store setup | Persistent store identity, currency and Country Pack | 13 selectable monetary profiles; no in-place currency change |
 | Money | Exact minor units, currency precision, checked arithmetic and rounding | No implicit conversion between currencies |
 | Catalog | Products and categories, product selling unit (piece/kg/L), optional primary product image, SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; images are application-managed and validated by content |
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
@@ -77,8 +77,24 @@ parallel architecture or speculative interfaces.
 | Taxes | Persisted rules and non-fiscal included/added tax estimates in the cart | No fiscal authorization or compound taxes |
 | Preferences | Live theme/language/number-format/currency-display options, reduced effects, JSON persistence, About/version | No arbitrary custom currency-symbol text or before/after position option |
 
-Local checkout is implemented for the generic non-fiscal pack, pending SDK
-and manual acceptance. It records externally received payments rather than
+Local checkout is implemented for the supported non-fiscal monetary profiles,
+pending SDK and manual acceptance. The saved store identifies its profile by
+ID, version and ISO currency code; a mismatch blocks startup rather than
+substituting USD. New stores choose a currency explicitly. The legacy generic
+USD profile stays unchanged. ARS, BOB, BRL, CAD, CLP, COP, EUR, GBP, MXN,
+PEN, PYG and UYU are additional monetary profiles. CLP/PYG have zero fractional
+digits. No country-specific cash rounding, fiscal rules or exchange rates are
+implied. Changing an existing store's currency requires a separate, audited
+migration design; never reinterpret historical amounts.
+
+The payment plan editor defaults to one method covering the total. Split
+payment is an explicit secondary action; only split rows expose allocations.
+Cash input accepts valid local grouping and decimal separators, and change is
+computed by the exact money model. The larger dialog keeps the durable plan,
+per-payment confirmation and reconciliation steps intact. The final received
+payment automatically finalizes the sale, closes checkout and returns to the POS.
+A fully confirmed attempt is finalized on recovery without asking for another
+payment. It records externally received payments rather than
 processing them. Durable checkout plans freeze the quote, lock the active draft,
 and preserve per-payment confirmation progress. Inventory-ledger, cash-shift,
 customer-account, receipt, and outbox tables do not yet exist. A draft estimate
