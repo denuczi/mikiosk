@@ -9,24 +9,48 @@ abstract final class PosPalette {
   static const divider = Color(0xFFE4E8E1);
   static const secondary = Color(0xFF68746B);
 
+  // Neutral surfaces: the green belongs to the accent, not the canvas.
+  static const darkAccent = Color(0xFFA4ED64);
+  static const darkCanvas = Color(0xFF0C0D0D);
+  static const darkPanel = Color(0xFF161717);
+  static const darkDialog = Color(0xFF1B1C1C);
+  static const darkField = Color(0xFF242525);
+  static const darkLine = Color(0xFF383A3A);
+  static const darkInk = Color(0xFF14200B);
+
+  static Color selectionColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkAccent : accent;
+
+  static Color selectionInk(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkInk : ink;
+
   static ThemeData dark() {
-    const canvas = Color(0xFF101713);
-    const panel = Color(0xFF1B2420);
-    const field = Color(0xFF25302A);
-    const text = Color(0xFFF0F4EC);
-    const muted = Color(0xFFB8C8BA);
-    const line = Color(0xFF39483E);
+    const canvas = darkCanvas;
+    const panel = darkPanel;
+    const field = darkField;
+    const text = Color(0xFFF2F3F2);
+    const muted = Color(0xFFB8BCBA);
+    const line = darkLine;
     final colors = ColorScheme.fromSeed(
-      seedColor: accent,
+      seedColor: const Color(0xFF777A79),
       brightness: Brightness.dark,
-      primary: accent,
-      onPrimary: ink,
+      primary: darkAccent,
+      onPrimary: darkInk,
+      primaryContainer: const Color(0xFF293A1C),
+      onPrimaryContainer: const Color(0xFFCAEEAF),
       surface: panel,
       onSurface: text,
-      surfaceContainerLow: canvas,
+      surfaceDim: canvas,
+      surfaceBright: const Color(0xFF303232),
+      surfaceContainerLowest: canvas,
+      surfaceContainerLow: const Color(0xFF111212),
+      surfaceContainer: darkDialog,
       surfaceContainerHigh: field,
+      surfaceContainerHighest: const Color(0xFF2C2E2E),
       onSurfaceVariant: muted,
+      outline: const Color(0xFF777C79),
       outlineVariant: line,
+      surfaceTint: Colors.transparent,
     );
     return ThemeData(
       useMaterial3: true,
@@ -35,6 +59,23 @@ abstract final class PosPalette {
       scaffoldBackgroundColor: canvas,
       fontFamily: 'Segoe UI',
       dividerColor: line,
+      dialogTheme: const DialogThemeData(
+        backgroundColor: darkDialog,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+          side: BorderSide(color: darkLine),
+        ),
+      ),
+      cardTheme: const CardThemeData(
+        color: panel,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: darkLine),
+        ),
+      ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: field,
@@ -52,13 +93,13 @@ abstract final class PosPalette {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: accent, width: 1.5),
+          borderSide: const BorderSide(color: darkAccent, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: ink,
+          backgroundColor: darkAccent,
+          foregroundColor: darkInk,
           minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -77,12 +118,12 @@ abstract final class PosPalette {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: field,
-        selectedColor: accent,
+        selectedColor: darkAccent,
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         labelStyle: const TextStyle(color: text, fontWeight: FontWeight.w600),
         secondaryLabelStyle: const TextStyle(
-          color: ink,
+          color: darkInk,
           fontWeight: FontWeight.w600,
         ),
       ),

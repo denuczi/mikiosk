@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'workspace_shell.dart';
+import 'widgets/workspace_background.dart';
 import '../features/settings/presentation/store_home_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'providers.dart';
@@ -37,7 +38,9 @@ final class StoreEntryScreen extends ConsumerWidget {
             ),
           ),
           data: (store) {
-            if (store == null) return const StoreHomeScreen();
+            if (store == null) {
+              return const WorkspaceBackground(child: StoreHomeScreen());
+            }
             try {
               ref.watch(countryPackProvider);
             } catch (_) {

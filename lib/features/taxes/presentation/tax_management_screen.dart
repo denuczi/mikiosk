@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
+import '../../../app/widgets/management_rule_list.dart';
+import '../../../app/widgets/commerce_editor_dialog.dart';
+import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_models.dart';
 import '../../sales/domain/price_calculation.dart';
@@ -65,6 +68,7 @@ final class TaxManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final rules = ref.watch(taxRulesProvider);
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
       child: Column(
@@ -73,13 +77,14 @@ final class TaxManagementScreen extends ConsumerWidget {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
+            spacing: 16,
             runSpacing: 12,
             children: [
               Text(
                 l10n.taxesTitle,
-                style: Theme.of(context).textTheme.headlineMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               FilledButton.icon(
                 key: const Key('tax-add'),
@@ -92,97 +97,87 @@ final class TaxManagementScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           Text(
             l10n.taxPreviewOnly,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Expanded(
             child: rules.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => Center(child: Text(l10n.taxSaveFailed)),
-              data: (items) => items.isEmpty
-                  ? Center(child: Text(l10n.taxEmpty))
-                  : ListView.separated(
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final rule = items[index];
-                        final label = switch (rule.scope) {
-                          TaxScope.order => l10n.taxOrder,
-                          TaxScope.category => l10n.taxCategory,
-                          TaxScope.product => l10n.taxProduct,
-                        };
-                        final mode = rule.mode == TaxMode.included
-                            ? l10n.taxIncluded
-                            : l10n.taxAdded;
-                        final rateText = DiscountRate(rule.rateBasisPoints)
-                            .toDecimalString()
-                            .replaceAll(
-                              '.',
-                              Localizations.localeOf(context).languageCode ==
-                                      'en'
-                                  ? '.'
-                                  : ',',
-                            );
-                        return Card(
-                          margin: EdgeInsets.zero,
-                          elevation: 0,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.receipt_long_outlined),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        rule.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$rateText% · $mode · $label',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Text(
-                                        rule.active
-                                            ? l10n.taxActive
-                                            : l10n.taxInactive,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  key: Key('tax-edit-${rule.id}'),
-                                  tooltip: l10n.edit,
-                                  onPressed: () => _edit(context, rule),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                                IconButton(
-                                  key: Key('tax-delete-${rule.id}'),
-                                  tooltip: l10n.taxArchive,
-                                  onPressed: () => _archive(context, ref, rule),
-                                  icon: const Icon(Icons.delete_outline),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 42,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.taxEmpty,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
                     ),
+                  );
+                }
+                return ManagementRuleList(
+                  labels: [
+                    l10n.taxName,
+                    l10n.taxRate,
+                    l10n.taxMode,
+                    l10n.taxScope,
+                    l10n.managementStatus,
+                  ],
+                  actionsLabel: l10n.inventoryActions,
+                  itemCount: items.length,
+                  itemBuilder: (index) {
+                    final rule = items[index];
+                    final scope = switch (rule.scope) {
+                      TaxScope.order => l10n.taxOrder,
+                      TaxScope.category => l10n.taxCategory,
+                      TaxScope.product => l10n.taxProduct,
+                    };
+                    final rate = DiscountRate(rule.rateBasisPoints)
+                        .toDecimalString()
+                        .replaceAll(
+                          '.',
+                          MoneyDisplay.of(context).decimalSeparator,
+                        );
+                    return ManagementRuleEntry(
+                      values: [
+                        rule.name,
+                        '$rate%',
+                        rule.mode == TaxMode.included
+                            ? l10n.taxIncluded
+                            : l10n.taxAdded,
+                        scope,
+                        rule.active ? l10n.taxActive : l10n.taxInactive,
+                      ],
+                      actions: [
+                        IconButton(
+                          key: Key('tax-edit-${rule.id}'),
+                          tooltip: l10n.edit,
+                          onPressed: () => _edit(context, rule),
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        IconButton(
+                          key: Key('tax-delete-${rule.id}'),
+                          tooltip: l10n.taxArchive,
+                          onPressed: () => _archive(context, ref, rule),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],
@@ -321,143 +316,111 @@ final class _TaxEditorDialogState extends ConsumerState<TaxEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 640),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.existing == null ? l10n.taxNew : l10n.taxEdit,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.taxPreviewOnly,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                key: const Key('tax-name'),
-                controller: _name,
-                decoration: InputDecoration(labelText: l10n.taxName),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('tax-rate'),
-                controller: _rate,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: l10n.taxRate,
-                  helperText: l10n.taxRateHint,
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<TaxScope>(
-                initialValue: _scope,
-                decoration: InputDecoration(labelText: l10n.taxScope),
-                items: [
-                  DropdownMenuItem(
-                    value: TaxScope.order,
-                    child: Text(l10n.taxOrder),
-                  ),
-                  DropdownMenuItem(
-                    value: TaxScope.category,
-                    child: Text(l10n.taxCategory),
-                  ),
-                  DropdownMenuItem(
-                    value: TaxScope.product,
-                    child: Text(l10n.taxProduct),
-                  ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() {
-                            _scope = value;
-                            _targetId = null;
-                            _targetName = null;
-                          });
-                        }
-                      },
-              ),
-              if (_scope != TaxScope.order) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  key: const Key('tax-target'),
-                  onPressed: _saving ? null : _selectTarget,
-                  icon: const Icon(Icons.search),
-                  label: Text(
-                    _targetId == null
-                        ? l10n.taxChooseTarget
-                        : (_targetName ?? l10n.taxTargetSelected),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<TaxMode>(
-                initialValue: _mode,
-                decoration: InputDecoration(labelText: l10n.taxMode),
-                items: [
-                  DropdownMenuItem(
-                    value: TaxMode.added,
-                    child: Text(l10n.taxAdded),
-                  ),
-                  DropdownMenuItem(
-                    value: TaxMode.included,
-                    child: Text(l10n.taxIncluded),
-                  ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) {
-                        if (value != null) {
-                          setState(() => _mode = value);
-                        }
-                      },
-              ),
-              SwitchListTile(
-                title: Text(l10n.taxActive),
-                value: _active,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _active = value),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(l10n.cancel),
-                  ),
-                  FilledButton(
-                    key: const Key('tax-save'),
-                    onPressed: _saving ? null : _save,
-                    child: Text(l10n.taxSave),
-                  ),
-                ],
-              ),
-            ],
+    return CommerceEditorDialog(
+      title: widget.existing == null ? l10n.taxNew : l10n.taxEdit,
+      busy: _saving,
+      error: _error,
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('tax-save'),
+          onPressed: _saving ? null : _save,
+          child: Text(l10n.taxSave),
+        ),
+      ],
+      children: [
+        Text(l10n.taxPreviewOnly, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 18),
+        TextField(
+          enabled: !_saving,
+          key: const Key('tax-name'),
+          controller: _name,
+          decoration: InputDecoration(labelText: l10n.taxName),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          enabled: !_saving,
+          key: const Key('tax-rate'),
+          controller: _rate,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: l10n.taxRate,
+            helperText: l10n.taxRateHint,
+            helperMaxLines: 3,
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<TaxScope>(
+          isExpanded: true,
+          initialValue: _scope,
+          decoration: InputDecoration(labelText: l10n.taxScope),
+          items: [
+            DropdownMenuItem(value: TaxScope.order, child: Text(l10n.taxOrder)),
+            DropdownMenuItem(
+              value: TaxScope.category,
+              child: Text(l10n.taxCategory),
+            ),
+            DropdownMenuItem(
+              value: TaxScope.product,
+              child: Text(l10n.taxProduct),
+            ),
+          ],
+          onChanged: _saving
+              ? null
+              : (value) {
+                  if (value != null) {
+                    setState(() {
+                      _scope = value;
+                      _targetId = null;
+                      _targetName = null;
+                    });
+                  }
+                },
+        ),
+        if (_scope != TaxScope.order) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('tax-target'),
+            onPressed: _saving ? null : _selectTarget,
+            icon: const Icon(Icons.search),
+            label: Text(
+              _targetId == null
+                  ? l10n.taxChooseTarget
+                  : (_targetName ?? l10n.taxTargetSelected),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        DropdownButtonFormField<TaxMode>(
+          isExpanded: true,
+          initialValue: _mode,
+          decoration: InputDecoration(labelText: l10n.taxMode),
+          items: [
+            DropdownMenuItem(value: TaxMode.added, child: Text(l10n.taxAdded)),
+            DropdownMenuItem(
+              value: TaxMode.included,
+              child: Text(l10n.taxIncluded),
+            ),
+          ],
+          onChanged: _saving
+              ? null
+              : (value) {
+                  if (value != null) {
+                    setState(() => _mode = value);
+                  }
+                },
+        ),
+        SwitchListTile(
+          title: Text(l10n.taxActive),
+          value: _active,
+          onChanged: _saving
+              ? null
+              : (value) => setState(() => _active = value),
+        ),
+      ],
     );
   }
 }

@@ -108,8 +108,8 @@ final class PosProductCard extends StatelessWidget {
                         : l10n.outOfStock,
                     onPressed: item.canSell ? onAdd : null,
                     style: IconButton.styleFrom(
-                      backgroundColor: PosPalette.accent,
-                      foregroundColor: PosPalette.ink,
+                      backgroundColor: PosPalette.selectionColor(context),
+                      foregroundColor: PosPalette.selectionInk(context),
                       disabledBackgroundColor: theme.dividerColor,
                       minimumSize: const Size(44, 44),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -12,7 +12,9 @@ import '../../../core/domain/app_preferences.dart';
 
 /// Per-device application preferences. This screen never edits store data.
 final class AppSettingsScreen extends ConsumerStatefulWidget {
-  const AppSettingsScreen({super.key});
+  const AppSettingsScreen({this.onOpenStoreProfile, super.key});
+
+  final VoidCallback? onOpenStoreProfile;
 
   @override
   ConsumerState<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -65,8 +67,6 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
     return ValueListenableBuilder<AppPreferences>(
       valueListenable: controller,
       builder: (context, preferences, child) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final glow = isDark && !preferences.reduceEffects;
         final money = MoneyDisplay.of(context);
         final example = money.format(Money(123456789, currency));
         final appearance = _SettingsSection(
@@ -279,101 +279,92 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
             ),
           ],
         );
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
-            gradient: glow
-                ? const RadialGradient(
-                    center: Alignment(0.8, -0.9),
-                    radius: 1.35,
-                    colors: [Color(0xFF20372B), Color(0xFF101713)],
-                  )
-                : null,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide =
-                  constraints.maxWidth >= 1000 &&
-                  MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-              return SingleChildScrollView(
-                key: const Key('application-settings-scroll'),
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 32 : 20,
-                  vertical: 28,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1120),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          l10n.appSettingsTitle,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide =
+                constraints.maxWidth >= 1000 &&
+                MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+            return SingleChildScrollView(
+              key: const Key('application-settings-scroll'),
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 32 : 20,
+                vertical: 28,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.appSettingsTitle,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.appSettingsDescription,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 24),
-                        if (controller.readFailure) ...[
-                          _SettingsSection(
-                            title: l10n.appSettingsReset,
-                            icon: Icons.warning_amber_rounded,
-                            children: [
-                              Text(l10n.appSettingsCorruptWarning),
-                              const SizedBox(height: 10),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: OutlinedButton(
-                                  onPressed: _saving ? null : _reset,
-                                  child: Text(l10n.appSettingsReset),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                        ],
-                        if (wide)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    appearance,
-                                    const SizedBox(height: 18),
-                                    language,
-                                    const SizedBox(height: 18),
-                                    about,
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 18),
-                              Expanded(child: regional),
-                            ],
-                          )
-                        else ...[
-                          appearance,
-                          const SizedBox(height: 18),
-                          language,
-                          const SizedBox(height: 18),
-                          regional,
-                          const SizedBox(height: 18),
-                          about,
-                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.appSettingsDescription,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 24),
+                      if (widget.onOpenStoreProfile != null) ...[
+                        _StoreProfileEntry(onOpen: widget.onOpenStoreProfile!),
+                        const SizedBox(height: 18),
                       ],
-                    ),
+                      if (controller.readFailure) ...[
+                        _SettingsSection(
+                          title: l10n.appSettingsReset,
+                          icon: Icons.warning_amber_rounded,
+                          children: [
+                            Text(l10n.appSettingsCorruptWarning),
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton(
+                                onPressed: _saving ? null : _reset,
+                                child: Text(l10n.appSettingsReset),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                      if (wide)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  appearance,
+                                  const SizedBox(height: 18),
+                                  language,
+                                  const SizedBox(height: 18),
+                                  about,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 18),
+                            Expanded(child: regional),
+                          ],
+                        )
+                      else ...[
+                        appearance,
+                        const SizedBox(height: 18),
+                        language,
+                        const SizedBox(height: 18),
+                        regional,
+                        const SizedBox(height: 18),
+                        about,
+                      ],
+                    ],
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -439,6 +430,67 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+/// A single destination rather than a nested form among device preferences.
+final class _StoreProfileEntry extends StatelessWidget {
+  const _StoreProfileEntry({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: theme.dividerColor),
+    );
+    return Material(
+      color: theme.colorScheme.surface,
+      shape: shape,
+      child: InkWell(
+        key: const Key('open-store-profile'),
+        customBorder: shape,
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              Icon(
+                Icons.storefront_outlined,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.storeProfileTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.storeProfileEntryDescription,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Tooltip(
+                message: l10n.storeProfileOpen,
+                child: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

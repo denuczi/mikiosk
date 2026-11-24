@@ -96,12 +96,12 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: PosPalette.accent,
+                color: PosPalette.selectionColor(context),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.shopping_basket_outlined,
-                color: PosPalette.ink,
+                color: PosPalette.selectionInk(context),
               ),
             ),
             const SizedBox(width: 12),

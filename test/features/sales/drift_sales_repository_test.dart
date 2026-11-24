@@ -338,12 +338,12 @@ void main() {
     expect(recovered.quote.lines.single.unitCost, isNull);
     expect(SaleProfitability.of(recovered.quote).grossProfit, isNull);
     expect(await balance(), (stock: 9250, reserved: 0));
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
     expect(
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      15,
+      16,
     );
   });
 
@@ -1110,7 +1110,7 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -1163,6 +1163,6 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
   });
 }

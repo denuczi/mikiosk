@@ -28,8 +28,8 @@ void main() {
     rowVersion: 1,
   );
 
-  test('schema version 15 preserves store profile support', () async {
-    expect(db.schemaVersion, 15);
+  test('schema version 16 preserves store profile support', () async {
+    expect(db.schemaVersion, 16);
     expect(await repository.load(), isNull);
     final columns = await db
         .customSelect('PRAGMA table_info(store_profiles)')

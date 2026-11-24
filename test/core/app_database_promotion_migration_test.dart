@@ -4,7 +4,7 @@ import 'package:mikiosk/core/data/app_database.dart';
 
 import '../support/legacy_catalog_migration_fixture.dart';
 
-/// Previous installations need only additive schema changes to v15.
+/// Previous installations need only additive schema changes to v16.
 void main() {
   for (final version in [1, 2]) {
     test(
@@ -44,7 +44,7 @@ VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1,
           ),
         );
         addTearDown(db.close);
-        expect(db.schemaVersion, 15);
+        expect(db.schemaVersion, 16);
         final store = await db
             .customSelect('SELECT business_name FROM store_profiles')
             .getSingle();
@@ -58,7 +58,7 @@ VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1,
         final userVersion = await db
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(userVersion.read<int>('user_version'), 15);
+        expect(userVersion.read<int>('user_version'), 16);
         if (version >= 2) {
           final legacyPrices = await db
               .customSelect(

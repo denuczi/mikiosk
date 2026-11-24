@@ -4,7 +4,7 @@ import 'package:mikiosk/core/data/app_database.dart';
 
 void main() {
   test(
-    'v4 to v15 adds unit, draft and image columns without rewriting products',
+    'v4 to v16 adds unit, draft and image columns without rewriting products',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -61,7 +61,7 @@ INSERT INTO catalog_products VALUES (
           )
           .get();
       expect(tables, hasLength(1));
-      expect(database.schemaVersion, 15);
+      expect(database.schemaVersion, 16);
     },
   );
 }

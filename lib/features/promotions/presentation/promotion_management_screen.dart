@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/design/pos_theme.dart';
 import '../../../app/providers.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
+import '../../../app/widgets/management_rule_list.dart';
+import '../../../app/widgets/commerce_editor_dialog.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -115,11 +116,17 @@ final class PromotionManagementScreen extends ConsumerWidget {
               error: (error, stack) => Center(child: Text(l10n.promoFailed)),
               data: (items) => items.isEmpty
                   ? Center(child: Text(l10n.promoEmpty))
-                  : ListView.separated(
+                  : ManagementRuleList(
+                      labels: [
+                        l10n.promotionName,
+                        l10n.promoValue,
+                        l10n.promoScope,
+                        l10n.couponCodeOptional,
+                        l10n.managementStatus,
+                      ],
+                      actionsLabel: l10n.inventoryActions,
                       itemCount: items.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
+                      itemBuilder: (index) {
                         final rule = items[index];
                         final display = MoneyDisplay.of(context);
                         final rate = rule.kind == PromotionKind.percentage
@@ -130,67 +137,30 @@ final class PromotionManagementScreen extends ConsumerWidget {
                           PromotionScope.category => l10n.promoCategory,
                           PromotionScope.product => l10n.promoProduct,
                         };
-                        return Card(
-                          margin: EdgeInsets.zero,
-                          color: Theme.of(context).colorScheme.surface,
-                          elevation: 0,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 9,
+                        return ManagementRuleEntry(
+                          values: [
+                            rule.name,
+                            rate,
+                            scope,
+                            rule.code ?? l10n.promoAutomatic,
+                            rule.active
+                                ? l10n.promoRuleActive
+                                : l10n.promoRuleInactive,
+                          ],
+                          actions: [
+                            IconButton(
+                              key: Key('promotion-edit-${rule.id}'),
+                              tooltip: l10n.edit,
+                              onPressed: () => _edit(context, rule),
+                              icon: const Icon(Icons.edit_outlined),
                             ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.local_offer_outlined,
-                                  color: PosPalette.ink,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        rule.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$rate · $scope · ${rule.code ?? l10n.promoAutomatic}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Text(
-                                        rule.active
-                                            ? l10n.promoRuleActive
-                                            : l10n.promoRuleInactive,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  key: Key('promotion-edit-${rule.id}'),
-                                  tooltip: l10n.edit,
-                                  onPressed: () => _edit(context, rule),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                                IconButton(
-                                  key: Key('promotion-delete-${rule.id}'),
-                                  tooltip: l10n.promoDelete,
-                                  onPressed: () => _delete(context, ref, rule),
-                                  icon: const Icon(Icons.delete_outline),
-                                ),
-                              ],
+                            IconButton(
+                              key: Key('promotion-delete-${rule.id}'),
+                              tooltip: l10n.promoDelete,
+                              onPressed: () => _delete(context, ref, rule),
+                              icon: const Icon(Icons.delete_outline),
                             ),
-                          ),
+                          ],
                         );
                       },
                     ),
@@ -405,56 +375,61 @@ final class _PromotionEditorDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 535, maxHeight: 750),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.existing == null
-                    ? l10n.newPromotion
-                    : l10n.editPromotion,
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                key: const Key('promo-name'),
-                controller: _name,
-                decoration: InputDecoration(labelText: l10n.promotionName),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('promo-code'),
-                controller: _code,
-                decoration: InputDecoration(
-                  labelText: l10n.couponCodeOptional,
-                  helperText: l10n.promoCodeHint,
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<PromotionScope>(
-                initialValue: _scope,
-                decoration: InputDecoration(labelText: l10n.promoScope),
-                items: [
-                  DropdownMenuItem(
-                    value: PromotionScope.order,
-                    child: Text(l10n.promoOrder),
-                  ),
-                  DropdownMenuItem(
-                    value: PromotionScope.category,
-                    child: Text(l10n.promoCategory),
-                  ),
-                  DropdownMenuItem(
-                    value: PromotionScope.product,
-                    child: Text(l10n.promoProduct),
-                  ),
-                ],
-                onChanged: (value) {
+    return CommerceEditorDialog(
+      title: widget.existing == null ? l10n.newPromotion : l10n.editPromotion,
+      busy: _saving,
+      error: _error,
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('promo-save'),
+          onPressed: _saving ? null : _save,
+          child: Text(l10n.promoSave),
+        ),
+      ],
+      children: [
+        TextField(
+          enabled: !_saving,
+          key: const Key('promo-name'),
+          controller: _name,
+          decoration: InputDecoration(labelText: l10n.promotionName),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          enabled: !_saving,
+          key: const Key('promo-code'),
+          controller: _code,
+          decoration: InputDecoration(
+            labelText: l10n.couponCodeOptional,
+            helperText: l10n.promoCodeHint,
+            helperMaxLines: 3,
+          ),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<PromotionScope>(
+          isExpanded: true,
+          initialValue: _scope,
+          decoration: InputDecoration(labelText: l10n.promoScope),
+          items: [
+            DropdownMenuItem(
+              value: PromotionScope.order,
+              child: Text(l10n.promoOrder),
+            ),
+            DropdownMenuItem(
+              value: PromotionScope.category,
+              child: Text(l10n.promoCategory),
+            ),
+            DropdownMenuItem(
+              value: PromotionScope.product,
+              child: Text(l10n.promoProduct),
+            ),
+          ],
+          onChanged: _saving
+              ? null
+              : (value) {
                   if (value != null) {
                     setState(() {
                       _scope = value;
@@ -463,37 +438,40 @@ final class _PromotionEditorDialogState
                     });
                   }
                 },
-              ),
-              if (_scope != PromotionScope.order) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  key: const Key('promo-target'),
-                  onPressed: _pickTarget,
-                  icon: const Icon(Icons.search),
-                  label: Text(
-                    _targetId == null
-                        ? l10n.promoChooseTarget
-                        : (_targetName == null
-                              ? l10n.promoTargetConfigured
-                              : l10n.promoSelectedTarget(_targetName!)),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<PromotionKind>(
-                initialValue: _kind,
-                decoration: InputDecoration(labelText: l10n.promoKind),
-                items: [
-                  DropdownMenuItem(
-                    value: PromotionKind.percentage,
-                    child: Text(l10n.promoPercentage),
-                  ),
-                  DropdownMenuItem(
-                    value: PromotionKind.fixed,
-                    child: Text(l10n.promoFixed),
-                  ),
-                ],
-                onChanged: (value) {
+        ),
+        if (_scope != PromotionScope.order) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('promo-target'),
+            onPressed: _saving ? null : _pickTarget,
+            icon: const Icon(Icons.search),
+            label: Text(
+              _targetId == null
+                  ? l10n.promoChooseTarget
+                  : (_targetName == null
+                        ? l10n.promoTargetConfigured
+                        : l10n.promoSelectedTarget(_targetName!)),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        DropdownButtonFormField<PromotionKind>(
+          isExpanded: true,
+          initialValue: _kind,
+          decoration: InputDecoration(labelText: l10n.promoKind),
+          items: [
+            DropdownMenuItem(
+              value: PromotionKind.percentage,
+              child: Text(l10n.promoPercentage),
+            ),
+            DropdownMenuItem(
+              value: PromotionKind.fixed,
+              child: Text(l10n.promoFixed),
+            ),
+          ],
+          onChanged: _saving
+              ? null
+              : (value) {
                   if (value != null) {
                     setState(() {
                       _kind = value;
@@ -501,75 +479,48 @@ final class _PromotionEditorDialogState
                     });
                   }
                 },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('promo-value'),
-                controller: _value,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: l10n.promoValue,
-                  suffixText: _kind == PromotionKind.percentage ? '%' : null,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _minimum,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(labelText: l10n.promoMinimum),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                l10n.promoValidity,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _start,
-                decoration: InputDecoration(labelText: l10n.promoStartUtc),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _end,
-                decoration: InputDecoration(labelText: l10n.promoEndUtc),
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _active,
-                title: Text(l10n.promoActive),
-                onChanged: (value) => setState(() => _active = value),
-              ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              const SizedBox(height: 14),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    child: Text(l10n.cancel),
-                  ),
-                  FilledButton(
-                    key: const Key('promo-save'),
-                    onPressed: _saving ? null : _save,
-                    child: Text(l10n.promoSave),
-                  ),
-                ],
-              ),
-            ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          enabled: !_saving,
+          key: const Key('promo-value'),
+          controller: _value,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: l10n.promoValue,
+            suffixText: _kind == PromotionKind.percentage ? '%' : null,
           ),
         ),
-      ),
+        const SizedBox(height: 12),
+        TextField(
+          enabled: !_saving,
+          controller: _minimum,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: l10n.promoMinimum),
+        ),
+        const SizedBox(height: 14),
+        Text(l10n.promoValidity, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        TextField(
+          enabled: !_saving,
+          controller: _start,
+          decoration: InputDecoration(labelText: l10n.promoStartUtc),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          enabled: !_saving,
+          controller: _end,
+          decoration: InputDecoration(labelText: l10n.promoEndUtc),
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _active,
+          title: Text(l10n.promoActive),
+          onChanged: _saving
+              ? null
+              : (value) => setState(() => _active = value),
+        ),
+      ],
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'app_storage.dart';
 import 'inventory_ledger_schema.dart';
 import 'inventory_adjustment_schema.dart';
+import 'store_profile_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -369,7 +370,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -388,11 +389,12 @@ final class AppDatabase extends _$AppDatabase {
       await _createPriceGuards();
       await createInventoryLedger(this, migrating: false);
       await createInventoryAdjustmentDetails(this);
+      await createStoreProfileDetails(this);
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 15 || from < 1 || from >= to) {
+      if (to != 16 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -520,7 +522,10 @@ INSERT INTO product_price_records
       if (from < 14) {
         await createInventoryLedger(this, migrating: true);
       }
-      await createInventoryAdjustmentDetails(this);
+      if (from < 15) {
+        await createInventoryAdjustmentDetails(this);
+      }
+      await createStoreProfileDetails(this);
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

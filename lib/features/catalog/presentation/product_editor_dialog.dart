@@ -286,7 +286,7 @@ final class _ProductEditorDialogState
         ? categories.firstWhere((category) => category.id == _categoryId)
         : null;
     final viewport = MediaQuery.sizeOf(context);
-    final dialogWidth = math.min(760.0, math.max(280.0, viewport.width - 32));
+    final dialogWidth = math.min(940.0, math.max(280.0, viewport.width - 32));
     final title = widget.existing == null ? l10n.addProduct : l10n.editProduct;
     final primaryLabel = widget.existing == null
         ? l10n.addProduct
@@ -347,7 +347,8 @@ final class _ProductEditorDialogState
                             final textScale = MediaQuery.textScalerOf(context)
                                 .scale(1);
                             final twoColumns =
-                                constraints.maxWidth >= 620 && textScale <= 1.4;
+                                constraints.maxWidth >=
+                                770 * textScale.clamp(1, 2);
                             final fields = _EditorFields(
                               name: _name,
                               price: _price,
@@ -365,7 +366,7 @@ final class _ProductEditorDialogState
                                 context,
                               ).symbol(ref.watch(countryPackProvider).currency),
                               availableWidth: twoColumns
-                                  ? constraints.maxWidth - 244
+                                  ? constraints.maxWidth - 264
                                   : constraints.maxWidth,
                               onUnitChanged: (value) {
                                 if (value != null) {
@@ -401,9 +402,9 @@ final class _ProductEditorDialogState
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  image,
-                                  const SizedBox(height: 20),
                                   fields,
+                                  const SizedBox(height: 20),
+                                  image,
                                 ],
                               );
                             }
@@ -412,7 +413,7 @@ final class _ProductEditorDialogState
                               children: [
                                 Expanded(child: fields),
                                 const SizedBox(width: 24),
-                                SizedBox(width: 220, child: image),
+                                SizedBox(width: 240, child: image),
                               ],
                             );
                           },
@@ -423,15 +424,17 @@ final class _ProductEditorDialogState
                     const Divider(height: 1),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           TextButton(
                             key: const Key('product-cancel'),
                             onPressed: _saving ? null : _cancel,
                             child: Text(l10n.cancel),
                           ),
-                          const SizedBox(width: 8),
                           FilledButton(
                             key: const Key('product-save'),
                             onPressed: _saving || _imageBusy ? null : _save,
@@ -506,7 +509,9 @@ final class _EditorFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final wide = availableWidth >= 400;
+    final wide =
+        availableWidth >=
+        490 * MediaQuery.textScalerOf(context).scale(1).clamp(1, 3);
     final nameField = TextField(
       key: const Key('product-name'),
       controller: name,
@@ -517,7 +522,7 @@ final class _EditorFields extends StatelessWidget {
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.next,
       onSubmitted: (_) => priceFocus.requestFocus(),
-      decoration: InputDecoration(labelText: l10n.productName),
+      decoration: const InputDecoration(),
     );
     final priceField = TextField(
       key: const Key('product-price'),
@@ -526,10 +531,7 @@ final class _EditorFields extends StatelessWidget {
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]'))],
-      decoration: InputDecoration(
-        labelText: l10n.sellingPrice,
-        suffixText: currencySymbol,
-      ),
+      decoration: InputDecoration(suffixText: currencySymbol),
     );
     final costField = TextField(
       key: const Key('product-cost'),
@@ -537,16 +539,13 @@ final class _EditorFields extends StatelessWidget {
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]'))],
-      decoration: InputDecoration(
-        labelText: l10n.productCostOptional,
-        suffixText: currencySymbol,
-      ),
+      decoration: InputDecoration(suffixText: currencySymbol),
     );
     final unitField = DropdownButtonFormField<QuantityUnit>(
       key: const Key('product-unit-picker'),
       initialValue: unit,
       isExpanded: true,
-      decoration: InputDecoration(labelText: l10n.sellingUnit),
+      decoration: const InputDecoration(),
       items: [
         for (final value in QuantityUnit.values)
           DropdownMenuItem(
@@ -566,98 +565,112 @@ final class _EditorFields extends StatelessWidget {
       enabled: enabled,
       maxLength: 64,
       buildCounter: _barcodeCounter,
-      decoration: InputDecoration(
-        labelText: l10n.barcodeOptional,
-        hintText: l10n.barcodeExample,
-      ),
+      decoration: InputDecoration(hintText: l10n.barcodeExample),
+    );
+    final priceControl = _FieldLabel(
+      label: l10n.sellingPrice,
+      child: priceField,
+    );
+    final costControl = _FieldLabel(
+      label: l10n.productCostOptional,
+      child: costField,
+    );
+    final unitControl = _FieldLabel(label: l10n.sellingUnit, child: unitField);
+    final barcodeControl = _FieldLabel(
+      label: l10n.barcodeOptional,
+      child: barcodeField,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        nameField,
-        const SizedBox(height: 12),
+        _FieldLabel(label: l10n.productName, child: nameField),
+        const SizedBox(height: 18),
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: priceField),
-              const SizedBox(width: 12),
-              Expanded(child: costField),
+              Expanded(child: priceControl),
+              const SizedBox(width: 16),
+              Expanded(child: costControl),
             ],
           )
         else ...[
-          priceField,
-          const SizedBox(height: 12),
-          costField,
+          priceControl,
+          const SizedBox(height: 16),
+          costControl,
         ],
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
           l10n.productCostHelp,
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 2, child: unitField),
-              const SizedBox(width: 12),
-              Expanded(flex: 3, child: barcodeField),
+              Expanded(child: unitControl),
+              const SizedBox(width: 16),
+              Expanded(child: barcodeControl),
             ],
           )
         else ...[
-          unitField,
-          const SizedBox(height: 12),
-          barcodeField,
+          unitControl,
+          const SizedBox(height: 16),
+          barcodeControl,
         ],
-        const SizedBox(height: 12),
-        TextField(
-          key: const Key('product-stock'),
-          controller: stock,
-          enabled: enabled,
-          readOnly: !stockEditable,
-          keyboardType: TextInputType.numberWithOptions(
-            decimal: unit != QuantityUnit.each,
-          ),
-          decoration: InputDecoration(
-            labelText: l10n.productStock,
-            helperText: stockEditable ? null : l10n.inventoryEditStockHint,
-            helperMaxLines: 2,
-            suffixText: switch (unit) {
-              QuantityUnit.each => l10n.unitEach,
-              QuantityUnit.kilogram => 'kg',
-              QuantityUnit.liter => 'L',
-            },
-          ),
-        ),
-        const SizedBox(height: 12),
-        Semantics(
-          button: true,
+        const SizedBox(height: 18),
+        _FieldLabel(
           label: l10n.categoryOptional,
-          child: InkWell(
-            key: const Key('product-category-picker'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: enabled ? onChooseCategory : null,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: l10n.categoryOptional,
-                suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
-              ),
-              child: Text(
-                categoryLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              key: const Key('product-category-picker'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: enabled ? onChooseCategory : null,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  suffixIcon: Icon(Icons.arrow_drop_down_rounded),
+                ),
+                child: Text(
+                  categoryLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        // Existing stock belongs exclusively to Inventory. The save contract
+        // already passes null for edits, so this is a presentation-only change.
+        if (stockEditable) ...[
+          const SizedBox(height: 18),
+          _FieldLabel(
+            label: l10n.productInitialStock,
+            child: TextField(
+              key: const Key('product-stock'),
+              controller: stock,
+              enabled: enabled,
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: unit != QuantityUnit.each,
+              ),
+              decoration: InputDecoration(
+                suffixText: switch (unit) {
+                  QuantityUnit.each => l10n.unitEach,
+                  QuantityUnit.kilogram => 'kg',
+                  QuantityUnit.liter => 'L',
+                },
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
         const Divider(height: 1),
+        const SizedBox(height: 8),
         SwitchListTile.adaptive(
           key: const Key('product-availability'),
           contentPadding: EdgeInsets.zero,
-          dense: true,
           title: Text(l10n.activeProduct),
           value: active,
           onChanged: enabled ? onActiveChanged : null,
@@ -665,6 +678,26 @@ final class _EditorFields extends StatelessWidget {
       ],
     );
   }
+}
+
+/// External, wrapping labels are never clipped by the input's floating label.
+final class _FieldLabel extends StatelessWidget {
+  const _FieldLabel({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExcludeSemantics(
+        child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+      ),
+      const SizedBox(height: 6),
+      Semantics(label: label, child: child),
+    ],
+  );
 }
 
 final class _ImagePanel extends StatelessWidget {
@@ -785,25 +818,9 @@ final class _ImagePanel extends StatelessWidget {
         children: [
           Text(l10n.productImage, style: theme.textTheme.labelLarge),
           const SizedBox(height: 10),
-          if (compact)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                preview,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: actions,
-                  ),
-                ),
-              ],
-            )
-          else ...[
-            preview,
-            const SizedBox(height: 12),
-            ...actions,
-          ],
+          if (compact) Center(child: preview) else preview,
+          const SizedBox(height: 12),
+          ...actions,
         ],
       ),
     );

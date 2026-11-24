@@ -71,6 +71,7 @@ void removeV13Prices(Database db) {
 
 /// Restore a v13 fixture without the inventory ledger (tests only).
 void removeV14Inventory(Database db) {
+  db.execute('DROP TABLE store_profile_details');
   db.execute('DROP TABLE inventory_adjustment_details');
   db.execute('DROP TRIGGER inventory_opening');
   db.execute('DROP TRIGGER inventory_adjustment');

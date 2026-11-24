@@ -926,11 +926,11 @@ final class _FilterChip extends StatelessWidget {
       label,
       style: TextStyle(
         color: selected
-            ? PosPalette.ink
+            ? PosPalette.selectionInk(context)
             : Theme.of(context).colorScheme.onSurface,
       ),
     ),
-    selectedColor: PosPalette.accent,
+    selectedColor: PosPalette.selectionColor(context),
     selected: selected,
     onSelected: (_) => onTap(),
     showCheckmark: false,

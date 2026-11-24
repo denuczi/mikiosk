@@ -34,6 +34,9 @@ import '../features/taxes/domain/tax_commands.dart';
 import '../features/taxes/domain/tax_repository.dart';
 import '../features/taxes/domain/tax_rule.dart';
 import '../features/settings/data/drift_store_configuration_repository.dart';
+import '../features/settings/data/drift_store_profile_repository.dart';
+import '../features/settings/data/store_logo_picker.dart';
+import '../features/settings/domain/store_profile.dart';
 import '../features/settings/domain/initialize_store.dart';
 import '../features/settings/domain/store_configuration.dart';
 import '../features/settings/domain/store_configuration_repository.dart';
@@ -107,6 +110,17 @@ final storeConfigurationRepositoryProvider =
       (ref) =>
           DriftStoreConfigurationRepository(ref.watch(appDatabaseProvider)),
     );
+
+final storeProfileRepositoryProvider = Provider<StoreProfileRepository>(
+  (ref) => DriftStoreProfileRepository(
+    ref.watch(appDatabaseProvider),
+    const SystemClock(),
+  ),
+);
+
+final storeLogoPickerProvider = Provider<StoreLogoPicker>(
+  (ref) => pickStoreLogo,
+);
 
 final storeConfigurationProvider = FutureProvider<StoreConfiguration?>(
   (ref) => ref.watch(storeConfigurationRepositoryProvider).load(),

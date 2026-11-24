@@ -203,6 +203,7 @@ void main() {
     }
     final legacy = sqlite3.open(file.path);
     try {
+      legacy.execute('DROP TABLE store_profile_details');
       legacy.execute('DROP TABLE inventory_adjustment_details');
       legacy.execute('PRAGMA user_version = 14');
     } finally {
@@ -218,7 +219,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      15,
+      16,
     );
     await DriftInventoryStockRepository(db).apply(
       change(

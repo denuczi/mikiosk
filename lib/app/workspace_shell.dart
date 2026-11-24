@@ -12,9 +12,11 @@ import 'providers.dart';
 import '../features/promotions/presentation/promotion_management_screen.dart';
 import '../features/taxes/presentation/tax_management_screen.dart';
 import '../features/settings/domain/store_configuration.dart';
+import '../features/settings/presentation/store_profile_screen.dart';
 import '../features/app_settings/presentation/app_settings_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'design/pos_theme.dart';
+import 'widgets/workspace_background.dart';
 
 /// Keeps the draft POS mounted while administrators maintain the catalog.
 /// Switching sections must not dispose the draft cart or trigger checkout.
@@ -45,6 +47,24 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
     if (_selected == section) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _selected = section);
+  }
+
+  void _openStoreProfile() {
+    final repository = ref.read(storeProfileRepositoryProvider);
+    final pickLogo = ref.read(storeLogoPickerProvider);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkspaceBackground(
+          child: StoreProfileScreen(
+            repository: repository,
+            pickLogo: pickLogo,
+            onSaved: () {
+              if (mounted) ref.invalidate(storeConfigurationProvider);
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openCustomerSale(BuildContext context, String saleId) async {
@@ -98,85 +118,89 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final showRail = constraints.maxWidth >= 1060;
-        final expandedRail = constraints.maxWidth >= 1400;
-        return Scaffold(
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (showRail)
-                  _WorkspaceRail(
-                    expanded: expandedRail,
-                    selected: _selected,
-                    onSelect: _select,
-                  ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      if (!showRail)
-                        _CompactNavigation(
-                          selected: _selected,
-                          onSelect: _select,
-                        ),
-                      Expanded(
-                        child: IndexedStack(
-                          index: _selected.index,
-                          children: [
-                            ExcludeFocus(
-                              excluding: _selected != _WorkspaceSection.sale,
-                              child: PosWorkspaceScreen(
-                                store: widget.store,
-                                active: _selected == _WorkspaceSection.sale,
-                                onManageProducts: () =>
-                                    _select(_WorkspaceSection.products),
+    return WorkspaceBackground(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showRail = constraints.maxWidth >= 1060;
+          final expandedRail = constraints.maxWidth >= 1400;
+          return Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (showRail)
+                    _WorkspaceRail(
+                      expanded: expandedRail,
+                      selected: _selected,
+                      onSelect: _select,
+                    ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        if (!showRail)
+                          _CompactNavigation(
+                            selected: _selected,
+                            onSelect: _select,
+                          ),
+                        Expanded(
+                          child: IndexedStack(
+                            index: _selected.index,
+                            children: [
+                              ExcludeFocus(
+                                excluding: _selected != _WorkspaceSection.sale,
+                                child: PosWorkspaceScreen(
+                                  store: widget.store,
+                                  active: _selected == _WorkspaceSection.sale,
+                                  onManageProducts: () =>
+                                      _select(_WorkspaceSection.products),
+                                ),
                               ),
-                            ),
-                            if (_selected == _WorkspaceSection.products)
-                              const ProductManagementScreen(active: true)
-                            else
-                              const SizedBox.shrink(),
-                            if (_selected == _WorkspaceSection.inventory)
-                              InventoryScreen(deviceId: widget.store.deviceId)
-                            else
-                              const SizedBox.shrink(),
-                            if (_selected == _WorkspaceSection.customers)
-                              CustomersScreen(
-                                onOpenSale: _openCustomerSale,
-                                onOpenPurchases: _openCustomerPurchases,
-                              )
-                            else
-                              const SizedBox.shrink(),
-                            if (_selected == _WorkspaceSection.history)
-                              SalesHistoryScreen(storeId: widget.store.id)
-                            else
-                              const SizedBox.shrink(),
-                            // Delay promotion-provider subscription until this section is opened.
-                            // Existing cart widget tests must not open SQLite unexpectedly.
-                            if (_selected == _WorkspaceSection.promotions)
-                              const PromotionManagementScreen()
-                            else
-                              const SizedBox.shrink(),
-                            if (_selected == _WorkspaceSection.taxes)
-                              const TaxManagementScreen()
-                            else
-                              const SizedBox.shrink(),
-                            if (_selected == _WorkspaceSection.appSettings)
-                              const AppSettingsScreen()
-                            else
-                              const SizedBox.shrink(),
-                          ],
+                              if (_selected == _WorkspaceSection.products)
+                                const ProductManagementScreen(active: true)
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.inventory)
+                                InventoryScreen(deviceId: widget.store.deviceId)
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.customers)
+                                CustomersScreen(
+                                  onOpenSale: _openCustomerSale,
+                                  onOpenPurchases: _openCustomerPurchases,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.history)
+                                SalesHistoryScreen(storeId: widget.store.id)
+                              else
+                                const SizedBox.shrink(),
+                              // Delay promotion-provider subscription until this section is opened.
+                              // Existing cart widget tests must not open SQLite unexpectedly.
+                              if (_selected == _WorkspaceSection.promotions)
+                                const PromotionManagementScreen()
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.taxes)
+                                const TaxManagementScreen()
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.appSettings)
+                                AppSettingsScreen(
+                                  onOpenStoreProfile: _openStoreProfile,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -328,7 +352,7 @@ final class _RailDestination extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: label,
     child: Material(
-      color: selected ? PosPalette.accent : Colors.transparent,
+      color: selected ? PosPalette.selectionColor(context) : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -346,7 +370,7 @@ final class _RailDestination extends StatelessWidget {
                   icon,
                   size: 21,
                   color: selected
-                      ? PosPalette.ink
+                      ? PosPalette.selectionInk(context)
                       : Theme.of(context).colorScheme.onSurface,
                 ),
                 if (expanded) ...[
@@ -361,7 +385,7 @@ final class _RailDestination extends StatelessWidget {
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: selected
-                            ? PosPalette.ink
+                            ? PosPalette.selectionInk(context)
                             : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
@@ -487,7 +511,7 @@ final class _CompactDestination extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: selected
-        ? PosPalette.accent
+        ? PosPalette.selectionColor(context)
         : Theme.of(context).scaffoldBackgroundColor,
     borderRadius: BorderRadius.circular(10),
     child: InkWell(
@@ -502,7 +526,7 @@ final class _CompactDestination extends StatelessWidget {
               icon,
               size: 18,
               color: selected
-                  ? PosPalette.ink
+                  ? PosPalette.selectionInk(context)
                   : Theme.of(context).colorScheme.onSurface,
             ),
             const SizedBox(width: 7),
@@ -514,7 +538,7 @@ final class _CompactDestination extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected
-                      ? PosPalette.ink
+                      ? PosPalette.selectionInk(context)
                       : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -534,13 +558,13 @@ final class _BrandIcon extends StatelessWidget {
     width: 34,
     height: 34,
     decoration: BoxDecoration(
-      color: PosPalette.accent,
+      color: PosPalette.selectionColor(context),
       borderRadius: BorderRadius.circular(11),
     ),
-    child: const Icon(
+    child: Icon(
       Icons.shopping_basket_outlined,
       size: 21,
-      color: PosPalette.ink,
+      color: PosPalette.selectionInk(context),
     ),
   );
 }

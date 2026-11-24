@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/design/pos_theme.dart';
 import '../../../app/providers.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/data/uuid_v7_generator.dart';
@@ -1246,7 +1245,11 @@ final class _CatalogNotice extends StatelessWidget {
               color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(24),
             ),
-            child: Icon(icon, size: 38, color: PosPalette.ink),
+            child: Icon(
+              icon,
+              size: 38,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 22),
           Text(

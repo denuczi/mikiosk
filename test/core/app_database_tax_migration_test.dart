@@ -6,7 +6,7 @@ import '../support/legacy_catalog_migration_fixture.dart';
 
 void main() {
   test(
-    'schema v3 upgrades to v15 with no loss of the existing store',
+    'schema v3 upgrades to v16 with no loss of the existing store',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -37,7 +37,7 @@ INSERT INTO store_profiles VALUES
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 15);
+      expect(version.read<int>('user_version'), 16);
       final taxTable = await database
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='tax_rule_records'",
