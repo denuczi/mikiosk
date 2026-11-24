@@ -152,12 +152,25 @@ best-effort.
 `#` barcode prefixes are presentation-only in management and POS views and are
 never stored, matched or validated. `barcodeLabel` is the single formatter.
 
-POS product cards use a dedicated 72 px image region above a compact metadata
-block. Images render with `BoxFit.contain` to preserve aspect ratio. Cards are
-208 px tall; image availability does not change price/action alignment.
-Category is shown only when assigned. Missing images use a restrained
-inventory placeholder. Images are decoded at display size and the shared image
-cache is capped for low-memory desktops.
+POS product cards put optional photography beside the metadata, with a
+stable full-width price/action row. Products without images have no reserved
+image region or placeholder. Unassigned categories are omitted in the POS.
+Cards grow with text scaling; image decoding is bounded by both display
+axes and the shared cache remains capped. The sidebar owns the brand mark;
+the workspace header shows the store name only. The cart uses separate theme
+surfaces for merchandise and adjustments/summary with an explicit separator;
+the provisional total uses a restrained tint of the cart surface. The cart
+remains visually independent of the catalog canvas within the existing single
+scrollable. Product names expose their full text in a hover tooltip; contained
+photographs are clipped at their own bounds rather than the letterbox bounds.
+
+Image imports reject animated formats, bound the pixel-count check without
+multiplication overflow, and accept only canonical managed references.
+Replaced saved images are reclaimed by the reference-aware orphan sweep
+rather than deleted by the editor; archived references remain protected.
+Temporary files also respect the sweep age guard. These changes require no
+schema migration or new dependency. Runtime and visual validation must be
+performed with the pinned Flutter SDK.
 
 Database and preference repositories share initialization through
 `app_storage.dart`, using platform application-support storage. Do not store
