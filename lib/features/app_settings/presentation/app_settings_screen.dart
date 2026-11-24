@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/presentation/money_display.dart';
+import '../../../core/presentation/currency_name.dart';
 import '../../../core/domain/money.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/domain/app_preferences.dart';
@@ -67,6 +69,216 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         final glow = isDark && !preferences.reduceEffects;
         final money = MoneyDisplay.of(context);
         final example = money.format(Money(123456789, currency));
+        final appearance = _SettingsSection(
+          title: l10n.appSettingsAppearance,
+          icon: Icons.palette_outlined,
+          children: [
+            _PreferenceSelector<AppThemePreference>(
+              label: l10n.appSettingsTheme,
+              current: preferences.theme,
+              options: [
+                (AppThemePreference.system, l10n.appSettingsSystem),
+                (AppThemePreference.light, l10n.appSettingsLight),
+                (AppThemePreference.dark, l10n.appSettingsDark),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => _change((p) => p.copyWith(theme: value)),
+            ),
+            const Divider(height: 24),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.appSettingsReduceEffects),
+              subtitle: Text(l10n.appSettingsReduceEffectsHint),
+              value: preferences.reduceEffects,
+              onChanged: _saving
+                  ? null
+                  : (value) => _change((p) => p.copyWith(reduceEffects: value)),
+            ),
+          ],
+        );
+        final language = _SettingsSection(
+          title: l10n.appSettingsLanguage,
+          icon: Icons.language_outlined,
+          children: [
+            _PreferenceSelector<AppLanguagePreference>(
+              label: l10n.appSettingsLanguage,
+              current: preferences.language,
+              options: [
+                (AppLanguagePreference.system, l10n.appSettingsSystem),
+                (AppLanguagePreference.es, 'Español'),
+                (AppLanguagePreference.en, 'English'),
+                (AppLanguagePreference.pt, 'Português'),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => _change((p) => p.copyWith(language: value)),
+            ),
+          ],
+        );
+        final regional = _SettingsSection(
+          title: l10n.appSettingsMoney,
+          icon: Icons.payments_outlined,
+          children: [
+            Text(l10n.moneyCurrency, style: theme.textTheme.labelLarge),
+            const SizedBox(height: 5),
+            Text(
+              '${currencyName(l10n, currency.code)} · ${currency.code}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(l10n.storeCurrencyNotice, style: theme.textTheme.bodySmall),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _showCurrencies,
+                icon: const Icon(Icons.language_outlined, size: 18),
+                label: Text(l10n.appSettingsSupportedCurrencies),
+              ),
+            ),
+            const Divider(height: 24),
+            Text(l10n.appSettingsMoneyHint, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 14),
+            _PreferenceSelector<AppNumberPreference>(
+              label: l10n.appSettingsNumberFormat,
+              current: preferences.numbers,
+              options: [
+                (
+                  AppNumberPreference.followLanguage,
+                  l10n.appSettingsFollowLanguage,
+                ),
+                (AppNumberPreference.decimalComma, '1.234,56'),
+                (AppNumberPreference.decimalPoint, '1,234.56'),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => _change((p) => p.copyWith(numbers: value)),
+            ),
+            const SizedBox(height: 12),
+            _PreferenceSelector<AppCurrencySymbolPreference>(
+              label: l10n.appSettingsSymbol,
+              current: preferences.currencySymbol,
+              options: [
+                (
+                  AppCurrencySymbolPreference.compact,
+                  l10n.appSettingsCompactSymbol,
+                ),
+                (
+                  AppCurrencySymbolPreference.distinctive,
+                  l10n.appSettingsDistinctiveSymbol,
+                ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) =>
+                        _change((p) => p.copyWith(currencySymbol: value)),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.dividerColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    l10n.appSettingsPreview,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    example,
+                    key: const Key('app-money-example'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+        final about = _SettingsSection(
+          title: l10n.appSettingsAbout,
+          icon: Icons.info_outline,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.shopping_basket_outlined,
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mikiosk',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      FutureBuilder<PackageInfo>(
+                        future: _packageInfo,
+                        builder: (context, snapshot) => Text(
+                          '${l10n.appSettingsVersion}: ${snapshot.data?.version ?? '—'}',
+                          key: const Key('app-version'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(l10n.appSettingsAboutDescription),
+            const Divider(height: 24),
+            Text(l10n.appSettingsDeveloper, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.appSettingsContact,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      const SelectableText(
+                        'info@sanguina.com.ar',
+                        key: Key('app-contact-email'),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.appSettingsCopyEmail,
+                  onPressed: _copyEmail,
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+              ],
+            ),
+          ],
+        );
         return DecoratedBox(
           decoration: BoxDecoration(
             color: theme.scaffoldBackgroundColor,
@@ -78,178 +290,153 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                   )
                 : null,
           ),
-          child: ListView(
-            key: const Key('application-settings-scroll'),
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
-            children: [
-              Text(
-                l10n.appSettingsTitle,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide =
+                  constraints.maxWidth >= 1000 &&
+                  MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+              return SingleChildScrollView(
+                key: const Key('application-settings-scroll'),
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 32 : 20,
+                  vertical: 28,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.appSettingsDescription,
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 22),
-              if (controller.readFailure) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(l10n.appSettingsCorruptWarning),
-                        const SizedBox(height: 10),
-                        OutlinedButton(
-                          onPressed: _saving ? null : _reset,
-                          child: Text(l10n.appSettingsReset),
+                        Text(
+                          l10n.appSettingsTitle,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.appSettingsDescription,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 24),
+                        if (controller.readFailure) ...[
+                          _SettingsSection(
+                            title: l10n.appSettingsReset,
+                            icon: Icons.warning_amber_rounded,
+                            children: [
+                              Text(l10n.appSettingsCorruptWarning),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: OutlinedButton(
+                                  onPressed: _saving ? null : _reset,
+                                  child: Text(l10n.appSettingsReset),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                        ],
+                        if (wide)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    appearance,
+                                    const SizedBox(height: 18),
+                                    language,
+                                    const SizedBox(height: 18),
+                                    about,
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(child: regional),
+                            ],
+                          )
+                        else ...[
+                          appearance,
+                          const SizedBox(height: 18),
+                          language,
+                          const SizedBox(height: 18),
+                          regional,
+                          const SizedBox(height: 18),
+                          about,
+                        ],
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-              ],
-              _SettingsSection(
-                title: l10n.appSettingsAppearance,
-                icon: Icons.palette_outlined,
-                children: [
-                  _PreferenceSelector<AppThemePreference>(
-                    label: l10n.appSettingsTheme,
-                    current: preferences.theme,
-                    options: [
-                      (AppThemePreference.system, l10n.appSettingsSystem),
-                      (AppThemePreference.light, l10n.appSettingsLight),
-                      (AppThemePreference.dark, l10n.appSettingsDark),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => _change((p) => p.copyWith(theme: value)),
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.appSettingsReduceEffects),
-                    subtitle: Text(l10n.appSettingsReduceEffectsHint),
-                    value: preferences.reduceEffects,
-                    onChanged: _saving
-                        ? null
-                        : (value) =>
-                              _change((p) => p.copyWith(reduceEffects: value)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _SettingsSection(
-                title: l10n.appSettingsLanguage,
-                icon: Icons.language_outlined,
-                children: [
-                  _PreferenceSelector<AppLanguagePreference>(
-                    label: l10n.appSettingsLanguage,
-                    current: preferences.language,
-                    options: [
-                      (AppLanguagePreference.system, l10n.appSettingsSystem),
-                      (AppLanguagePreference.es, 'Español'),
-                      (AppLanguagePreference.en, 'English'),
-                      (AppLanguagePreference.pt, 'Português'),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) =>
-                              _change((p) => p.copyWith(language: value)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _SettingsSection(
-                title: l10n.appSettingsMoney,
-                icon: Icons.payments_outlined,
-                children: [
-                  Text(
-                    l10n.appSettingsMoneyHint,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '${l10n.moneyCurrency}: ${currency.code}',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  Text(
-                    l10n.storeCurrencyNotice,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  _PreferenceSelector<AppNumberPreference>(
-                    label: l10n.appSettingsNumberFormat,
-                    current: preferences.numbers,
-                    options: [
-                      (
-                        AppNumberPreference.followLanguage,
-                        l10n.appSettingsFollowLanguage,
-                      ),
-                      (AppNumberPreference.decimalComma, '1.234,56'),
-                      (AppNumberPreference.decimalPoint, '1,234.56'),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => _change((p) => p.copyWith(numbers: value)),
-                  ),
-                  const SizedBox(height: 10),
-                  _PreferenceSelector<AppCurrencySymbolPreference>(
-                    label: l10n.appSettingsSymbol,
-                    current: preferences.currencySymbol,
-                    options: [
-                      (
-                        AppCurrencySymbolPreference.compact,
-                        l10n.appSettingsCompactSymbol,
-                      ),
-                      (
-                        AppCurrencySymbolPreference.distinctive,
-                        l10n.appSettingsDistinctiveSymbol,
-                      ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) =>
-                              _change((p) => p.copyWith(currencySymbol: value)),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    l10n.appSettingsMoneyExample(example),
-                    key: const Key('app-money-example'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _SettingsSection(
-                title: l10n.appSettingsAbout,
-                icon: Icons.info_outline,
-                children: [
-                  const Text(
-                    'Mikiosk',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text('Ignacio Sanguina · 2026'),
-                  const SizedBox(height: 8),
-                  FutureBuilder<PackageInfo>(
-                    future: _packageInfo,
-                    builder: (context, snapshot) => Text(
-                      '${l10n.appSettingsVersion}: ${snapshot.hasData ? snapshot.data!.version : '—'}',
-                      key: const Key('app-version'),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              );
+            },
           ),
+        );
+      },
+    );
+  }
+
+  Future<void> _copyEmail() async {
+    final l10n = AppLocalizations.of(context)!;
+    String message;
+    try {
+      await Clipboard.setData(
+        const ClipboardData(text: 'info@sanguina.com.ar'),
+      );
+      message = l10n.appSettingsEmailCopied;
+    } catch (_) {
+      message = l10n.appSettingsEmailCopyFailed;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  void _showCurrencies() {
+    final packs = ref.read(countryPackCatalogProvider).packs.toList()
+      ..sort((a, b) => a.currency.code.compareTo(b.currency.code));
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context)!;
+        return AlertDialog(
+          title: Text(l10n.appSettingsSupportedCurrencies),
+          content: SizedBox(
+            width: 480,
+            height: 380,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.appSettingsSupportedCurrenciesHint),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: packs.length,
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final currency = packs[index].currency;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(currencyName(l10n, currency.code)),
+                        trailing: Text(currency.code),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.close),
+            ),
+          ],
         );
       },
     );
@@ -262,35 +449,35 @@ final class _SettingsSection extends StatelessWidget {
     required this.icon,
     required this.children,
   });
-
   final String title;
   final IconData icon;
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 780),
-    child: Card(
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      color: Theme.of(context).colorScheme.surface,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(icon, size: 21),
+                Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
                 const SizedBox(width: 10),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -299,8 +486,8 @@ final class _SettingsSection extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 final class _PreferenceSelector<T extends Enum> extends StatelessWidget {
@@ -310,32 +497,56 @@ final class _PreferenceSelector<T extends Enum> extends StatelessWidget {
     required this.options,
     required this.onChanged,
   });
-
   final String label;
   final T current;
   final List<(T, String)> options;
   final ValueChanged<T>? onChanged;
 
   @override
-  Widget build(BuildContext context) => InputDecorator(
-    decoration: InputDecoration(
-      labelText: label,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-    ),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<T>(
-        isExpanded: true,
-        value: current,
-        items: [
-          for (final item in options)
-            DropdownMenuItem<T>(value: item.$1, child: Text(item.$2)),
-        ],
-        onChanged: onChanged == null
-            ? null
-            : (value) {
-                if (value != null) onChanged!(value);
-              },
+  Widget build(BuildContext context) {
+    final control = InputDecorator(
+      decoration: const InputDecoration(
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       ),
-    ),
-  );
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          isExpanded: true,
+          value: current,
+          items: [
+            for (final item in options)
+              DropdownMenuItem<T>(
+                value: item.$1,
+                child: Text(item.$2, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: onChanged == null
+              ? null
+              : (value) {
+                  if (value != null) {
+                    onChanged!(value);
+                  }
+                },
+        ),
+      ),
+    );
+    final caption = Text(label, style: Theme.of(context).textTheme.bodyMedium);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 420 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.3) {
+          return Row(
+            children: [
+              Expanded(child: caption),
+              const SizedBox(width: 14),
+              Expanded(flex: 2, child: control),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [caption, const SizedBox(height: 8), control],
+        );
+      },
+    );
+  }
 }

@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/app/kiosk_app.dart';
+import 'package:mikiosk/app/design/pos_theme.dart';
+import 'package:mikiosk/features/app_settings/presentation/app_settings_screen.dart';
+import 'package:mikiosk/l10n/generated/app_localizations.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:mikiosk/app/providers.dart';
 import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/core/presentation/money_display.dart';
@@ -63,6 +67,61 @@ void main() {
       expect(storeReads, 1);
     },
   );
+
+  testWidgets('settings reflow at desktop and narrow widths in both themes', (
+    tester,
+  ) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Mikiosk',
+      packageName: 'mikiosk',
+      version: '0.1.0',
+      buildNumber: '1',
+      buildSignature: '',
+      installerStore: null,
+    );
+    final controller = AppPreferencesController(
+      initial: const AppPreferences(),
+    );
+    addTearDown(controller.dispose);
+    final pack = CountryPack(
+      id: 'generic',
+      version: 1,
+      locale: 'en',
+      currency: Currency('USD', 2),
+      cashRoundingMinorUnits: 1,
+      fiscalMode: 'non_fiscal',
+    );
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final size in [const Size(1280, 800), const Size(600, 520)]) {
+      tester.view.physicalSize = size;
+      for (final theme in [PosPalette.light(), PosPalette.dark()]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appPreferencesControllerProvider.overrideWithValue(controller),
+              countryPackProvider.overrideWithValue(pack),
+              countryPackCatalogProvider.overrideWithValue(
+                CountryPackCatalog(pack),
+              ),
+            ],
+            child: MaterialApp(
+              theme: theme,
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: AppSettingsScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('app-money-example')), findsOneWidget);
+        expect(find.byKey(const Key('app-contact-email')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    }
+  });
 
   testWidgets('money presentation changes without changing minor units', (
     tester,

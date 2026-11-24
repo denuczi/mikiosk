@@ -27,13 +27,25 @@ void main() {
   test(
     'regional profiles preserve precision without implicit fiscal rules',
     () {
-      expect(catalog.packs.length, 13);
-      expect(catalog.packs.map((p) => p.currency.code).toSet().length, 13);
-      for (final code in ['ARS', 'PEN', 'EUR', 'PYG', 'CLP']) {
+      expect(catalog.packs.length, 51);
+      expect(catalog.packs.map((p) => p.currency.code).toSet().length, 51);
+      for (final code in [
+        'ARS',
+        'PEN',
+        'EUR',
+        'PYG',
+        'CLP',
+        'JPY',
+        'ISK',
+        'KWD',
+        'CRC',
+      ]) {
         final pack = catalog.resolve('currency-${code.toLowerCase()}', 1, code);
         expect(
           pack.currency.fractionDigits,
-          ['PYG', 'CLP'].contains(code) ? 0 : 2,
+          ['PYG', 'CLP', 'JPY', 'ISK'].contains(code)
+              ? 0
+              : (code == 'KWD' ? 3 : 2),
         );
         expect(pack.fiscalMode, 'non_fiscal');
         expect(pack.cashRoundingMinorUnits, 1);

@@ -84,7 +84,8 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    final packs = ref.watch(countryPackCatalogProvider).packs;
+    final packs = ref.watch(countryPackCatalogProvider).packs.toList()
+      ..sort((a, b) => a.currency.code.compareTo(b.currency.code));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

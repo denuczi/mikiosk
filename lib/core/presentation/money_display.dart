@@ -65,6 +65,8 @@ final class MoneyDisplay {
           return r'AR$';
         case 'BRL':
           return r'R$';
+        default:
+          return currency.code;
       }
     }
     if (currency.code == 'USD' || currency.code == 'ARS') return r'$';
