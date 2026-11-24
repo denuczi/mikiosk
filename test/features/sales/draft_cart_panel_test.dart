@@ -29,6 +29,7 @@ void main() {
     VoidCallback? onSave,
     VoidCallback? onClear,
     bool busy = false,
+    bool showClose = false,
   }) async {
     await tester.binding.setSurfaceSize(viewport);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -54,7 +55,7 @@ void main() {
                 onLineEdit: (line) {},
                 onOrderDiscountEdit: onDiscount,
                 onClear: onClear ?? () => cart.value = cart.value.clear(),
-                showClose: false,
+                showClose: showClose,
                 onSave: onSave,
                 busy: busy,
               ),
@@ -91,6 +92,66 @@ void main() {
       },
     );
   }
+
+  testWidgets('financial sections use distinct theme surfaces', (tester) async {
+    final cart = ValueNotifier(
+      DraftCart(currency: currency).add(product('rice', 'Rice', 125)),
+    );
+    addTearDown(cart.dispose);
+    await mount(
+      tester,
+      cart: cart,
+      viewport: const Size(430, 900),
+      onDiscount: () {},
+    );
+    final panel = find.byKey(const Key('cart-panel-surface'));
+    final summary = find.byKey(const Key('cart-summary-surface'));
+    final total = find.byKey(const Key('cart-total-surface'));
+    final colors = Theme.of(tester.element(summary)).colorScheme;
+    // Full-width child backgrounds must not obscure the dock separator.
+    expect(
+      tester.widget<Container>(panel).foregroundDecoration,
+      BoxDecoration(
+        border: Border(left: BorderSide(color: colors.outlineVariant)),
+      ),
+    );
+    expect(tester.getSize(panel).height, 900);
+    expect(tester.getTopLeft(panel).dx, tester.getTopLeft(summary).dx);
+    expect(tester.getTopLeft(panel).dx, tester.getTopLeft(total).dx);
+    expect(
+      (tester.widget<DecoratedBox>(summary).decoration as BoxDecoration).color,
+      colors.surface,
+    );
+    expect(
+      (tester.widget<DecoratedBox>(total).decoration as BoxDecoration).color,
+      Color.alphaBlend(
+        colors.onSurface.withValues(alpha: 0.065),
+        colors.surface,
+      ),
+    );
+    expect(
+      (tester.widget<DecoratedBox>(summary).decoration as BoxDecoration).border,
+      Border(top: BorderSide(color: colors.outlineVariant)),
+    );
+    expect(tester.getSize(summary).width, tester.getSize(total).width);
+    expect(tester.getBottomLeft(summary).dy, tester.getTopLeft(total).dy);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cart sheet has no desktop dock separator', (tester) async {
+    final cart = ValueNotifier(DraftCart(currency: currency));
+    addTearDown(cart.dispose);
+    await mount(
+      tester,
+      cart: cart,
+      viewport: const Size(390, 420),
+      onDiscount: () {},
+      showClose: true,
+    );
+    final panel = find.byKey(const Key('cart-panel-surface'));
+    expect(tester.widget<Container>(panel).foregroundDecoration, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('order discount stays explicit and invokes the existing action', (
     tester,

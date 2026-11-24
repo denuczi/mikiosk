@@ -57,83 +57,93 @@ final class DraftCartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(left: BorderSide(color: Theme.of(context).dividerColor)),
-      ),
+    return Container(
+      key: const Key('cart-panel-surface'),
+      color: theme.colorScheme.surface,
+      // Paint the dock separator above the full-width financial surfaces so
+      // scrolling content cannot cover it. A modal sheet has no dock edge.
+      foregroundDecoration: showClose
+          ? null
+          : BoxDecoration(
+              border: Border(
+                left: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+            ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        padding: const EdgeInsets.only(top: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ValueListenableBuilder<DraftCart>(
               valueListenable: cart,
-              builder: (context, draft, child) => Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            l10n.cart,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
+              builder: (context, draft, child) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l10n.cart,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                        ),
-                        if (!draft.isEmpty) ...[
-                          const SizedBox(width: 8),
-                          Semantics(
-                            label: '${l10n.cart}: ${draft.unitCount}',
-                            child: Container(
-                              key: const Key('cart-item-count'),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '${draft.unitCount}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                          if (!draft.isEmpty) ...[
+                            const SizedBox(width: 8),
+                            Semantics(
+                              label: '${l10n.cart}: ${draft.unitCount}',
+                              child: Container(
+                                key: const Key('cart-item-count'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '${draft.unitCount}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (onSave != null)
-                    IconButton(
-                      key: const Key('park-active-draft'),
-                      tooltip: l10n.saveCartForLater,
-                      onPressed: draft.isEmpty || busy ? null : onSave,
-                      icon: const Icon(Icons.save_outlined),
-                    ),
-                  if (!draft.isEmpty)
-                    IconButton(
-                      key: const Key('clear-cart'),
-                      tooltip: l10n.clearCart,
-                      color: theme.colorScheme.error,
-                      onPressed: busy ? null : onClear,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                    ),
-                  if (showClose)
-                    IconButton(
-                      tooltip: l10n.close,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                ],
+                    if (onSave != null)
+                      IconButton(
+                        key: const Key('park-active-draft'),
+                        tooltip: l10n.saveCartForLater,
+                        onPressed: draft.isEmpty || busy ? null : onSave,
+                        icon: const Icon(Icons.save_outlined),
+                      ),
+                    if (!draft.isEmpty)
+                      IconButton(
+                        key: const Key('clear-cart'),
+                        tooltip: l10n.clearCart,
+                        color: theme.colorScheme.error,
+                        onPressed: busy ? null : onClear,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    if (showClose)
+                      IconButton(
+                        tooltip: l10n.close,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -142,25 +152,32 @@ final class DraftCartPanel extends StatelessWidget {
                 valueListenable: cart,
                 builder: (context, draft, child) {
                   if (draft.isEmpty) {
-                    return _EmptyDraft(l10n: l10n);
+                    return Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: _EmptyDraft(l10n: l10n),
+                    );
                   }
                   final lines = draft.lines.values.toList(growable: false);
                   return CustomScrollView(
                     key: const PageStorageKey<String>('draft-cart-scroll'),
                     slivers: [
-                      SliverList.builder(
-                        itemCount: lines.length,
-                        itemBuilder: (context, index) => _CartLineTile(
-                          key: ValueKey(lines[index].productId),
-                          line: lines[index],
-                          onQuantityChanged: onQuantityChanged,
-                          onLineEdit: onLineEdit,
-                          onReprice: onReprice,
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        sliver: SliverList.builder(
+                          itemCount: lines.length,
+                          itemBuilder: (context, index) => _CartLineTile(
+                            key: ValueKey(lines[index].productId),
+                            line: lines[index],
+                            onQuantityChanged: onQuantityChanged,
+                            onLineEdit: onLineEdit,
+                            onReprice: onReprice,
+                          ),
                         ),
                       ),
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             const SizedBox(height: 16),
@@ -420,180 +437,212 @@ final class _DraftSummary extends StatelessWidget {
         // An invalid currency or arithmetic input must not crash the cart.
       }
     }
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Divider(height: 1, color: Theme.of(context).dividerColor),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          key: const Key('order-discount-button'),
-          onPressed: onOrderDiscountEdit,
-          icon: const Icon(Icons.percent_rounded, size: 18),
-          label: Text(l10n.orderDiscount, maxLines: 1),
-        ),
-        if (onCouponApply != null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('coupon-apply-button'),
-            onPressed: onCouponApply,
-            icon: const Icon(Icons.local_offer_outlined, size: 18),
-            label: Text(l10n.promoApplyCoupon),
+        DecoratedBox(
+          key: const Key('cart-summary-surface'),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
           ),
-          if (couponCode != null) ...[
-            const SizedBox(height: 5),
-            Row(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Text(
-                    couponCode!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                OutlinedButton.icon(
+                  key: const Key('order-discount-button'),
+                  onPressed: onOrderDiscountEdit,
+                  icon: const Icon(Icons.percent_rounded, size: 18),
+                  label: Text(l10n.orderDiscount, textAlign: TextAlign.center),
+                ),
+                if (onCouponApply != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('coupon-apply-button'),
+                    onPressed: onCouponApply,
+                    icon: const Icon(Icons.local_offer_outlined, size: 18),
+                    label: Text(l10n.promoApplyCoupon),
+                  ),
+                  if (couponCode != null) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            couponCode!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onCouponClear,
+                          child: Text(l10n.promoRemoveCoupon),
+                        ),
+                      ],
+                    ),
+                    if (promotion.rule == null)
+                      Text(
+                        l10n.promoNotAvailable,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                  ],
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  l10n.cartSummary,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                TextButton(
-                  onPressed: onCouponClear,
-                  child: Text(l10n.promoRemoveCoupon),
+                const SizedBox(height: 8),
+                _SummaryRow(
+                  label: l10n.subtotal,
+                  amount: money.format(amounts.subtotal),
+                  amountKey: const Key('cart-gross-subtotal-amount'),
+                ),
+                const SizedBox(height: 7),
+                _SummaryRow(
+                  label: l10n.totalDiscount,
+                  amount: money.format(
+                    amounts.totalDiscount.minorUnits == 0
+                        ? amounts.totalDiscount
+                        : amounts.totalDiscount.times(-1),
+                  ),
+                ),
+                if (draft.orderDiscount.basisPoints > 0) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '${l10n.orderDiscount}: ${draft.orderDiscount.toDecimalString().replaceAll('.', money.decimalSeparator)}%',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (promotion.rule != null) ...[
+                  const SizedBox(height: 7),
+                  _SummaryRow(
+                    label: l10n.promoDiscount,
+                    amount: money.format(promotion.discount.times(-1)),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    l10n.promoChosen(promotion.rule!.name),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 7),
+                if (taxPreview != null && taxPreview.hasRules) ...[
+                  Text(
+                    l10n.cartTaxes,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                ],
+                if (taxPreview == null)
+                  _SummaryRow(
+                    label: l10n.cartTaxes,
+                    amount: l10n.cartTaxUnavailable,
+                    mutedAmount: true,
+                  )
+                else if (!taxPreview.hasRules)
+                  _SummaryRow(
+                    label: l10n.cartTaxes,
+                    amount: taxRules.isEmpty
+                        ? l10n.cartTaxesNotConfigured
+                        : l10n.cartTaxesNotApplicable,
+                    mutedAmount: true,
+                  )
+                else
+                  for (final line in taxPreview.lines) ...[
+                    _SummaryRow(
+                      label:
+                          '${line.rule.name} ${TaxRateLabel.format(line.rule.rateBasisPoints, money.decimalSeparator)}%',
+                      amount: money.format(line.amount),
+                      amountKey: Key('cart-tax-line-${line.rule.id}'),
+                    ),
+                    const SizedBox(height: 5),
+                  ],
+              ],
+            ),
+          ),
+        ),
+        DecoratedBox(
+          key: const Key('cart-total-surface'),
+          decoration: BoxDecoration(
+            // Tint the cart surface rather than borrowing the catalog canvas.
+            color: Color.alphaBlend(
+              colors.onSurface.withValues(alpha: 0.065),
+              colors.surface,
+            ),
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.estimatedTotal,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      taxPreview == null ? '—' : money.format(taxPreview.total),
+                      key: const Key('cart-estimated-total-amount'),
+                      maxLines: 1,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.cartNonFiscalNote,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: null,
+                  icon: const Icon(Icons.lock_clock_outlined, size: 18),
+                  label: Text(
+                    l10n.checkoutUnavailable,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.checkoutNotice,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
-            if (promotion.rule == null)
-              Text(
-                l10n.promoNotAvailable,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-          ],
-        ],
-        const SizedBox(height: 14),
-        Text(
-          l10n.cartSummary,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        _SummaryRow(
-          label: l10n.subtotal,
-          amount: money.format(amounts.subtotal),
-          amountKey: const Key('cart-gross-subtotal-amount'),
-        ),
-        const SizedBox(height: 7),
-        _SummaryRow(
-          label: l10n.totalDiscount,
-          amount: money.format(
-            amounts.totalDiscount.minorUnits == 0
-                ? amounts.totalDiscount
-                : amounts.totalDiscount.times(-1),
-          ),
-        ),
-        if (draft.orderDiscount.basisPoints > 0) ...[
-          const SizedBox(height: 3),
-          Text(
-            '${l10n.orderDiscount}: ${draft.orderDiscount.toDecimalString().replaceAll('.', money.decimalSeparator)}%',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (promotion.rule != null) ...[
-          const SizedBox(height: 7),
-          _SummaryRow(
-            label: l10n.promoDiscount,
-            amount: money.format(promotion.discount.times(-1)),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            l10n.promoChosen(promotion.rule!.name),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: 7),
-        if (taxPreview != null && taxPreview.hasRules) ...[
-          Text(
-            l10n.cartTaxes,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 5),
-        ],
-        if (taxPreview == null)
-          _SummaryRow(
-            label: l10n.cartTaxes,
-            amount: l10n.cartTaxUnavailable,
-            mutedAmount: true,
-          )
-        else if (!taxPreview.hasRules)
-          _SummaryRow(
-            label: l10n.cartTaxes,
-            amount: taxRules.isEmpty
-                ? l10n.cartTaxesNotConfigured
-                : l10n.cartTaxesNotApplicable,
-            mutedAmount: true,
-          )
-        else
-          for (final line in taxPreview.lines) ...[
-            _SummaryRow(
-              label:
-                  '${line.rule.name} ${TaxRateLabel.format(line.rule.rateBasisPoints, money.decimalSeparator)}%',
-              amount: money.format(line.amount),
-              amountKey: Key('cart-tax-line-${line.rule.id}'),
-            ),
-            const SizedBox(height: 5),
-          ],
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Divider(height: 1, color: Theme.of(context).dividerColor),
-        ),
-        Text(
-          l10n.estimatedTotal,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              taxPreview == null ? '—' : money.format(taxPreview.total),
-              key: const Key('cart-estimated-total-amount'),
-              maxLines: 1,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 9),
-        Text(
-          l10n.cartNonFiscalNote,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: null,
-          icon: const Icon(Icons.lock_clock_outlined, size: 18),
-          label: Text(
-            l10n.checkoutUnavailable,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          l10n.checkoutNotice,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ],

@@ -270,7 +270,15 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('catalog-search')), findsOneWidget);
         expect(find.byKey(const Key('show-parked-drafts')), findsOneWidget);
-        await tester.tap(find.byKey(const Key('add-coffee')));
+        final addCoffee = find.byKey(const Key('add-coffee'));
+        expect(addCoffee, findsOneWidget);
+        // Large text can extend a card below a short catalog viewport.
+        // Scroll as a user would, then verify the action can receive a tap.
+        await tester.ensureVisible(addCoffee);
+        await tester.pumpAndSettle();
+        expect(addCoffee.hitTestable(), findsOneWidget);
+        expect(tester.widget<IconButton>(addCoffee).onPressed, isNotNull);
+        await tester.tap(addCoffee);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         if (find.byKey(const Key('open-cart-sheet')).evaluate().isNotEmpty) {
