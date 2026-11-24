@@ -31,6 +31,7 @@ final class _ProductEditorDialogState
     extends ConsumerState<ProductEditorDialog> {
   late final TextEditingController _name;
   late final TextEditingController _price;
+  late final TextEditingController _cost;
   late final TextEditingController _barcode;
   late final TextEditingController _stock;
   final FocusNode _priceFocus = FocusNode();
@@ -59,6 +60,7 @@ final class _ProductEditorDialogState
     final item = widget.existing;
     _name = TextEditingController(text: item?.name ?? '');
     _price = TextEditingController(text: item?.price.toDecimalString() ?? '');
+    _cost = TextEditingController(text: item?.cost?.toDecimalString() ?? '');
     _barcode = TextEditingController(text: item?.barcode ?? '');
     _categoryId = item?.categoryId;
     _active = item?.isActive ?? true;
@@ -79,6 +81,9 @@ final class _ProductEditorDialogState
       );
       if (widget.existing case final existing?) {
         _price.text = MoneyDisplay.of(context).formatNumber(existing.price);
+        if (existing.cost case final cost?) {
+          _cost.text = MoneyDisplay.of(context).formatNumber(cost);
+        }
       }
     }
   }
@@ -97,6 +102,7 @@ final class _ProductEditorDialogState
     }
     _name.dispose();
     _price.dispose();
+    _cost.dispose();
     _barcode.dispose();
     _stock.dispose();
     _priceFocus.dispose();
@@ -117,6 +123,7 @@ final class _ProductEditorDialogState
       switch (code) {
         CatalogErrorCode.invalidName => l10n.invalidProductName,
         CatalogErrorCode.invalidPrice => l10n.invalidProductPrice,
+        CatalogErrorCode.invalidCost => l10n.invalidProductCost,
         CatalogErrorCode.invalidBarcode => l10n.invalidProductBarcode,
         CatalogErrorCode.duplicateBarcode => l10n.duplicateBarcode,
         CatalogErrorCode.staleRecord => l10n.productChangedElsewhere,
@@ -218,9 +225,18 @@ final class _ProductEditorDialogState
       // Snapshot form values and context-dependent settings before any async gap.
       final moneyDisplay = MoneyDisplay.of(context);
       final currency = ref.read(countryPackProvider).currency;
+      final String cost;
+      try {
+        cost = _cost.text.trim().isEmpty
+            ? ''
+            : moneyDisplay.canonicalPrice(_cost.text, currency);
+      } on FormatException {
+        throw const CatalogException(CatalogErrorCode.invalidCost);
+      }
       final input = ProductInput(
         name: _name.text,
         price: moneyDisplay.canonicalPrice(_price.text, currency),
+        cost: cost,
         categoryId: _categoryId,
         barcode: _barcode.text,
         isActive: _active,
@@ -335,6 +351,7 @@ final class _ProductEditorDialogState
                             final fields = _EditorFields(
                               name: _name,
                               price: _price,
+                              cost: _cost,
                               barcode: _barcode,
                               stock: _stock,
                               priceFocus: _priceFocus,
@@ -356,6 +373,10 @@ final class _ProductEditorDialogState
                                     if (RegExp(r'^0+(?:[.,]0+)?$')
                                         .hasMatch(_stock.text.trim())) {
                                       _stock.text = '0';
+                                    }
+                                    // A cost per kg must never become a cost per piece.
+                                    if (_unit != value) {
+                                      _cost.clear();
                                     }
                                     _unit = value;
                                   });
@@ -448,6 +469,7 @@ final class _EditorFields extends StatelessWidget {
   const _EditorFields({
     required this.name,
     required this.price,
+    required this.cost,
     required this.barcode,
     required this.stock,
     required this.priceFocus,
@@ -464,6 +486,7 @@ final class _EditorFields extends StatelessWidget {
 
   final TextEditingController name;
   final TextEditingController price;
+  final TextEditingController cost;
   final TextEditingController barcode;
   final TextEditingController stock;
   final FocusNode priceFocus;
@@ -505,6 +528,17 @@ final class _EditorFields extends StatelessWidget {
         suffixText: currencySymbol,
       ),
     );
+    final costField = TextField(
+      key: const Key('product-cost'),
+      controller: cost,
+      enabled: enabled,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]'))],
+      decoration: InputDecoration(
+        labelText: l10n.productCostOptional,
+        suffixText: currencySymbol,
+      ),
+    );
     final unitField = DropdownButtonFormField<QuantityUnit>(
       key: const Key('product-unit-picker'),
       initialValue: unit,
@@ -537,20 +571,28 @@ final class _EditorFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        nameField,
+        const SizedBox(height: 12),
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 3, child: nameField),
+              Expanded(child: priceField),
               const SizedBox(width: 12),
-              Expanded(flex: 2, child: priceField),
+              Expanded(child: costField),
             ],
           )
         else ...[
-          nameField,
-          const SizedBox(height: 12),
           priceField,
+          const SizedBox(height: 12),
+          costField,
         ],
+        const SizedBox(height: 6),
+        Text(
+          l10n.productCostHelp,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 14),
         if (wide)
           Row(

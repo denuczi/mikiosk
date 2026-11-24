@@ -41,7 +41,7 @@ void main() {
   test(
     'v6 schema retains catalog tables and unique active barcode index',
     () async {
-      expect(database.schemaVersion, 11);
+      expect(database.schemaVersion, 13);
       final rows = await database
           .customSelect("SELECT name FROM sqlite_master WHERE type='table'")
           .get();
@@ -71,6 +71,126 @@ void main() {
       expect(items.single.price.minorUnits, 375);
       expect(items.single.barcode, isNull);
       expect(items.single.imagePath, isNull);
+    },
+  );
+
+  test('cost history is exact, immutable and paginated', () async {
+    const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    CatalogItem productWithCost(
+      int? minor,
+      int version, {
+      String name = 'Rice',
+    }) => CatalogItem(
+      id: id,
+      name: name,
+      price: Money(1000, currency),
+      cost: minor == null ? null : Money(minor, currency),
+      categoryId: null,
+      barcode: null,
+      isActive: true,
+      rowVersion: version,
+    );
+    await repository.insertItem(
+      productWithCost(0, 1),
+      deviceId: device,
+      timestampUtcMs: time,
+    );
+    await repository.updateItem(
+      productWithCost(425, 1),
+      deviceId: device,
+      timestampUtcMs: time + 1,
+    );
+    await repository.updateItem(
+      productWithCost(425, 2, name: 'Renamed'),
+      deviceId: device,
+      timestampUtcMs: time + 2,
+    );
+    await expectLater(
+      repository.updateItem(
+        productWithCost(-1, 3),
+        deviceId: device,
+        timestampUtcMs: time + 3,
+      ),
+      throwsA(isA<CatalogException>()),
+    );
+    expect((await repository.findSellableById(id))!.cost?.minorUnits, 425);
+    await repository.updateItem(
+      productWithCost(null, 3),
+      deviceId: device,
+      timestampUtcMs: time + 4,
+    );
+    final current = (await repository.findSellableById(id))!;
+    expect(current.cost, isNull);
+    final first = await repository.costHistory(id, limit: 2);
+    expect(first.map((entry) => entry.cost?.minorUnits), [null, 425]);
+    final second = await repository.costHistory(
+      id,
+      beforeId: first.last.id,
+      limit: 2,
+    );
+    expect(second.single.cost?.minorUnits, 0);
+    await expectLater(
+      database.customStatement('DELETE FROM product_cost_records'),
+      throwsA(isA<Exception>()),
+    );
+    await repository.archiveItem(
+      current,
+      deviceId: device,
+      timestampUtcMs: time + 5,
+    );
+    expect(await repository.costHistory(id), hasLength(3));
+  });
+
+  test(
+    'selling price history records price edits independently of costs',
+    () async {
+      const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      CatalogItem product(int price, int version, {int cost = 100}) =>
+          CatalogItem(
+            id: id,
+            name: 'Milk',
+            price: Money(price, currency),
+            cost: Money(cost, currency),
+            categoryId: null,
+            barcode: null,
+            isActive: true,
+            rowVersion: version,
+          );
+      await repository.insertItem(
+        product(375, 1),
+        deviceId: device,
+        timestampUtcMs: time,
+      );
+      await repository.updateItem(
+        product(500, 1),
+        deviceId: device,
+        timestampUtcMs: time + 1,
+      );
+      await repository.updateItem(
+        product(500, 2, cost: 150),
+        deviceId: device,
+        timestampUtcMs: time + 2,
+      );
+      final prices = await repository.priceHistory(id, limit: 1);
+      expect(prices.single.price.minorUnits, 500);
+      expect(prices.single.isBaseline, isFalse);
+      final older = await repository.priceHistory(
+        id,
+        beforeId: prices.single.id,
+        limit: 1,
+      );
+      expect(older.single.price.minorUnits, 375);
+      expect(older.single.isBaseline, isTrue);
+      expect(await repository.priceHistory(id), hasLength(2));
+      expect(
+        (await repository.costHistory(id))
+            .map((entry) => entry.cost?.minorUnits),
+        [150, 100],
+      );
+      await expectLater(
+        database.customStatement('DELETE FROM product_price_records'),
+        throwsA(isA<Exception>()),
+      );
     },
   );
 

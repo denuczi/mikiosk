@@ -3,6 +3,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// Remove the v11 additions from a current fixture before simulating an older
 /// version. Production migrations never drop these columns or triggers.
 void removeV11CustomerCredit(Database db) {
+  removeV12Costs(db);
   for (final trigger in [
     'customer_revision_insert',
     'customer_revision_update',
@@ -26,4 +27,43 @@ void removeV11CustomerCredit(Database db) {
   }
   db.execute('ALTER TABLE customer_records DROP COLUMN archived_at');
   db.execute('ALTER TABLE customer_account_entries DROP COLUMN sale_id');
+}
+
+/// Recreate the v11 cost-free layout for migration tests only.
+void removeV12Costs(Database db) {
+  removeV13Prices(db);
+  db.execute('DROP TRIGGER sale_line_cost_immutable');
+  for (final table in [
+    'catalog_products',
+    'sale_line_records',
+    'product_cost_records',
+  ]) {
+    for (final operation in ['insert', 'update']) {
+      db.execute('DROP TRIGGER ${table}_cost_bounds_$operation');
+    }
+  }
+  for (final trigger in [
+    'product_cost_history_insert',
+    'product_cost_history_update',
+    'product_cost_history_no_update',
+    'product_cost_history_no_delete',
+  ]) {
+    db.execute('DROP TRIGGER $trigger');
+  }
+  db.execute('DROP TABLE product_cost_records');
+  db.execute('ALTER TABLE catalog_products DROP COLUMN cost_minor');
+  db.execute('ALTER TABLE sale_line_records DROP COLUMN unit_cost_minor');
+}
+
+/// Recreate the v12 layout without the selling-price ledger.
+void removeV13Prices(Database db) {
+  for (final trigger in [
+    'product_price_history_insert',
+    'product_price_history_update',
+    'product_price_history_no_update',
+    'product_price_history_no_delete',
+  ]) {
+    db.execute('DROP TRIGGER $trigger');
+  }
+  db.execute('DROP TABLE product_price_records');
 }

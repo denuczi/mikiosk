@@ -9,6 +9,7 @@ import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_commands.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_repository.dart';
+import 'package:mikiosk/features/catalog/domain/product_cost_history.dart';
 import 'package:mikiosk/features/catalog/presentation/category_management_screen.dart';
 import 'package:mikiosk/features/catalog/presentation/product_management_screen.dart';
 import 'package:mikiosk/l10n/generated/app_localizations.dart';
@@ -79,6 +80,20 @@ final class _CatalogFixture implements CatalogRepository {
   @override
   Stream<CatalogPage> watchPage(CatalogPageQuery query) =>
       _observe(() => _page(query), _productChanges.stream);
+
+  @override
+  Future<List<ProductCostEntry>> costHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async => const [];
+
+  @override
+  Future<List<ProductPriceEntry>> priceHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async => const [];
 
   @override
   Future<CatalogItem?> findSellableById(String productId) async => null;

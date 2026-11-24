@@ -59,6 +59,7 @@ final class DriftSalesRepository
     // Archived/disabled products cannot be sold. A price change does not
     // invalidate the draft's captured price, but a selling-unit change does.
     final ids = draft.cart.lines.keys.toList(growable: false);
+    final unitCosts = <String, Money>{};
     for (var offset = 0; offset < ids.length; offset += 200) {
       final chunk = ids.skip(offset).take(200).toList(growable: false);
       final products =
@@ -85,6 +86,11 @@ final class DriftSalesRepository
       )) {
         throw const CheckoutException(CheckoutFailure.insufficientStock);
       }
+      for (final product in products) {
+        if (product.costMinor case final minor?) {
+          unitCosts[product.id] = Money(minor, _pack.currency);
+        }
+      }
     }
     return SaleQuoteEngine.quote(
       draft: draft,
@@ -93,6 +99,7 @@ final class DriftSalesRepository
       promotions: await _readPromotions(),
       taxes: await _readTaxes(),
       nowUtcMs: now,
+      unitCosts: unitCosts,
     );
   }
 

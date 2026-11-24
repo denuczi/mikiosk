@@ -8,6 +8,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../taxes/domain/tax_rule.dart';
 import '../../../taxes/domain/tax_rate_label.dart';
 import '../../domain/sale_quote.dart';
+import '../../domain/sale_profitability.dart';
 import '../../domain/sale_payments.dart';
 import '../../domain/sales_repository.dart';
 import 'payment_kind_label.dart';
@@ -178,6 +179,8 @@ final class _Line extends StatelessWidget {
             ],
           ),
           Text('$quantity $unit × ${money.format(line.unitPrice)}'),
+          if (line.unitCost case final cost?)
+            _Amount(label: l10n.productCost, value: cost),
           if (discount.minorUnits > 0)
             _Amount(label: l10n.totalDiscount, value: discount.times(-1)),
           if (line.taxMode != null && line.tax.minorUnits != 0)
@@ -268,7 +271,60 @@ final class _Settlement extends StatelessWidget {
             value: sale.customer!.credit,
             emphasis: true,
           ),
+        const SizedBox(height: 24),
+        _Profitability(sale: sale),
       ],
+    );
+  }
+}
+
+final class _Profitability extends StatelessWidget {
+  const _Profitability({required this.sale});
+
+  final RecordedSale sale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final result = SaleProfitability.of(sale.quote);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.saleProfitability,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _Amount(label: l10n.saleNetRevenue, value: result.netRevenue),
+            if (result.costOfGoods case final cost?) ...[
+              _Amount(label: l10n.saleCostOfGoods, value: cost),
+              const Divider(),
+              _Amount(
+                label: l10n.saleGrossProfit,
+                value: result.grossProfit!,
+                emphasis: true,
+              ),
+              Text(l10n.saleGrossProfitHelp, style: theme.textTheme.bodySmall),
+            ] else
+              Text(
+                result.exceedsRange
+                    ? l10n.saleCostRangeExceeded
+                    : l10n.saleCostIncomplete,
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

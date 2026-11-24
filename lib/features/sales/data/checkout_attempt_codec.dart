@@ -84,7 +84,10 @@ final class CheckoutAttemptCodec {
         lines: [
           for (var i = 0; i < lines.length; i++)
             SaleRecordMapper.readLine(
-              _db.saleLineRecords.map(_position(lines[i], row.id, i)),
+              _db.saleLineRecords.map({
+                'unit_cost_minor': null,
+                ..._position(lines[i], row.id, i),
+              }),
               header.currency,
             ),
         ],

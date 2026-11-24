@@ -5,6 +5,7 @@ import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_commands.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_repository.dart';
+import 'package:mikiosk/features/catalog/domain/product_cost_history.dart';
 
 final class _FixedClock implements Clock {
   @override
@@ -29,6 +30,20 @@ final class _RecordingCatalog implements CatalogRepository {
       total: items.length,
     ),
   );
+
+  @override
+  Future<List<ProductCostEntry>> costHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async => const [];
+
+  @override
+  Future<List<ProductPriceEntry>> priceHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async => const [];
 
   @override
   Future<CatalogItem?> findSellableById(String productId) async => null;
@@ -197,6 +212,50 @@ void main() {
     expect(repository.items.single.barcode, isNull);
     expect(repository.items.single.categoryId, isNull);
   });
+
+  test(
+    'optional cost distinguishes missing, zero, and invalid values',
+    () async {
+      await commands.create(const ProductInput(name: 'Rice', price: '10'));
+      expect(repository.items.single.cost, isNull);
+      await commands.update(
+        repository.items.single,
+        const ProductInput(name: 'Rice', price: '10', cost: '0'),
+      );
+      expect(repository.items.single.cost?.minorUnits, 0);
+      await commands.update(
+        repository.items.single,
+        const ProductInput(name: 'Rice', price: '12'),
+      );
+      expect(repository.items.single.cost?.minorUnits, 0);
+      await commands.update(
+        repository.items.single,
+        const ProductInput(name: 'Rice', price: '12', cost: '3,25'),
+      );
+      expect(repository.items.single.cost?.minorUnits, 325);
+      for (final invalid in ['-1', 'NaN', '1.234,56', '1.999']) {
+        await expectLater(
+          commands.update(
+            repository.items.single,
+            ProductInput(name: 'Rice', price: '12', cost: invalid),
+          ),
+          throwsA(
+            isA<CatalogException>().having(
+              (e) => e.code,
+              'code',
+              CatalogErrorCode.invalidCost,
+            ),
+          ),
+        );
+      }
+      expect(repository.items.single.cost?.minorUnits, 325);
+      await commands.update(
+        repository.items.single,
+        const ProductInput(name: 'Rice', price: '12', cost: ''),
+      );
+      expect(repository.items.single.cost, isNull);
+    },
+  );
 
   test('rejects negative or ambiguous prices without writing data', () async {
     for (final bad in ['-1', '1.234,50', 'NaN', '', '1.999']) {

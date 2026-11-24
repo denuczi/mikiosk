@@ -20,6 +20,7 @@ import 'catalog_archive_dialogs.dart';
 import 'category_management_screen.dart';
 import 'product_editor_dialog.dart';
 import 'widgets/product_selection_bar.dart';
+import 'widgets/product_cost_history_dialog.dart';
 
 /// Management-only catalog surface. A saved product becomes available to the
 /// point of sale through Drift streams; this screen never touches draft sales.
@@ -652,6 +653,16 @@ final class _ProductManagementScreenState
                                           }
                                         }),
                                   onEdit: () => _edit(item),
+                                  onCostHistory: () => showDialog<void>(
+                                    context: context,
+                                    builder: (context) =>
+                                        ProductCostHistoryDialog(
+                                          repository: ref.read(
+                                            catalogRepositoryProvider,
+                                          ),
+                                          product: item,
+                                        ),
+                                  ),
                                   onDelete: () => _archive(item),
                                   onRestore: () => _restore(item),
                                   archived:
@@ -688,6 +699,7 @@ final class _ProductManagementRow extends StatelessWidget {
     required this.item,
     required this.category,
     required this.onEdit,
+    required this.onCostHistory,
     required this.selected,
     required this.onSelect,
     required this.onDelete,
@@ -700,6 +712,7 @@ final class _ProductManagementRow extends StatelessWidget {
   final CatalogItem item;
   final String category;
   final VoidCallback onEdit;
+  final VoidCallback onCostHistory;
   final bool selected;
   final VoidCallback? onSelect;
   final VoidCallback onDelete;
@@ -725,7 +738,7 @@ final class _ProductManagementRow extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final compact = constraints.maxWidth < 500;
+              final compact = constraints.maxWidth < 560;
               final barcode = barcodeLabel(item.barcode);
               final identity = Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -810,40 +823,59 @@ final class _ProductManagementRow extends StatelessWidget {
                 ],
               );
               final money = MoneyDisplay.of(context);
-              final price = Text(
-                money.format(item.price),
-                maxLines: 2,
-                textAlign: TextAlign.end,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+              final price = Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money.format(item.price),
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (item.cost case final cost?)
+                    Text(
+                      '${l10n.productCost}: ${money.format(cost)}',
+                      maxLines: 2,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
               );
               final actions = Row(
                 mainAxisSize: MainAxisSize.min,
-                children: archived
-                    ? [
-                        IconButton(
-                          key: Key('restore-product-${item.id}'),
-                          tooltip: l10n.restoreProduct,
-                          icon: const Icon(Icons.restore_rounded),
-                          onPressed: busy ? null : onRestore,
-                        ),
-                      ]
-                    : [
-                        IconButton(
-                          key: Key('edit-product-${item.id}'),
-                          tooltip: l10n.editProduct,
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: busy ? null : onEdit,
-                        ),
-                        IconButton(
-                          key: Key('delete-product-${item.id}'),
-                          tooltip: l10n.deleteProduct,
-                          icon: const Icon(Icons.delete_outline_rounded),
-                          onPressed: busy ? null : onDelete,
-                        ),
-                      ],
+                children: [
+                  IconButton(
+                    key: Key('product-cost-history-${item.id}'),
+                    tooltip: l10n.productMonetaryHistory,
+                    icon: const Icon(Icons.history_rounded),
+                    onPressed: busy ? null : onCostHistory,
+                  ),
+                  if (archived) ...[
+                    IconButton(
+                      key: Key('restore-product-${item.id}'),
+                      tooltip: l10n.restoreProduct,
+                      icon: const Icon(Icons.restore_rounded),
+                      onPressed: busy ? null : onRestore,
+                    ),
+                  ] else ...[
+                    IconButton(
+                      key: Key('edit-product-${item.id}'),
+                      tooltip: l10n.editProduct,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: busy ? null : onEdit,
+                    ),
+                    IconButton(
+                      key: Key('delete-product-${item.id}'),
+                      tooltip: l10n.deleteProduct,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: busy ? null : onDelete,
+                    ),
+                  ],
+                ],
               );
               if (compact) {
                 return Column(

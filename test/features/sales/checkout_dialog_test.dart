@@ -44,6 +44,7 @@ SaleQuote _quote() {
         unit: QuantityUnit.each,
         quantity: 1,
         unitPrice: total,
+        unitCost: null,
         gross: total,
         lineDiscountBasisPoints: 0,
         lineDiscount: zero,

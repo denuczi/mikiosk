@@ -49,6 +49,7 @@ class CatalogProducts extends Table {
     onDelete: KeyAction.restrict,
   )();
   IntColumn get priceMinor => integer().named('price_minor')();
+  IntColumn get costMinor => integer().nullable()();
   IntColumn get stockSteps => integer().withDefault(const Constant(0))();
   IntColumn get reservedSteps => integer().withDefault(const Constant(0))();
   TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
@@ -68,6 +69,34 @@ class CatalogProducts extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Append-only cost changes. A null value means the acquisition cost is unknown.
+class ProductCostRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get productId =>
+      text().references(CatalogProducts, #id, onDelete: KeyAction.restrict)();
+  IntColumn get costMinor => integer().nullable()();
+  TextColumn get currencyCode => text()();
+  IntColumn get currencyFractionDigits => integer()();
+  TextColumn get unitCode => text()();
+  IntColumn get recordedAt => integer()();
+  TextColumn get deviceId => text()();
+}
+
+/// Sale-price changes, independent of acquisition costs. Baselines record
+/// the observed price, not an inferred historical change.
+class ProductPriceRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get productId =>
+      text().references(CatalogProducts, #id, onDelete: KeyAction.restrict)();
+  IntColumn get priceMinor => integer()();
+  TextColumn get currencyCode => text()();
+  IntColumn get currencyFractionDigits => integer()();
+  TextColumn get unitCode => text()();
+  IntColumn get recordedAt => integer()();
+  BoolColumn get isBaseline => boolean()();
+  TextColumn get deviceId => text()();
 }
 
 class CatalogBarcodes extends Table {
@@ -199,6 +228,7 @@ class SaleLineRecords extends Table {
   TextColumn get unitCode => text()();
   IntColumn get quantity => integer()();
   IntColumn get unitPriceMinor => integer()();
+  IntColumn get unitCostMinor => integer().nullable()();
   IntColumn get grossMinor => integer()();
   IntColumn get lineDiscountBasisPoints => integer()();
   IntColumn get lineDiscountMinor => integer()();
@@ -310,6 +340,8 @@ class CustomerAccountEntries extends Table {
     StoreProfiles,
     CatalogCategories,
     CatalogProducts,
+    ProductCostRecords,
+    ProductPriceRecords,
     CatalogBarcodes,
     DiscountRules,
     TaxRuleRecords,
@@ -335,7 +367,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -350,11 +382,13 @@ final class AppDatabase extends _$AppDatabase {
       await _createStockGuards();
       await _createCustomerGuards();
       await _createCustomerCreditGuards();
+      await _createCostGuards();
+      await _createPriceGuards();
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 11 || from < 1 || from >= to) {
+      if (to != 13 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -422,12 +456,12 @@ final class AppDatabase extends _$AppDatabase {
         await _createCustomerGuards();
       }
       // Newly created tables already contain the current nullable columns.
-      if (from >= 7) {
+      if (from >= 7 && from < 11) {
         await migrator.addColumn(saleRecords, saleRecords.customerId);
         await migrator.addColumn(saleRecords, saleRecords.customerName);
         await migrator.addColumn(saleRecords, saleRecords.creditMinor);
       }
-      if (from >= 8) {
+      if (from >= 8 && from < 11) {
         await migrator.addColumn(
           checkoutAttemptRecords,
           checkoutAttemptRecords.customerId,
@@ -441,14 +475,42 @@ final class AppDatabase extends _$AppDatabase {
           checkoutAttemptRecords.creditMinor,
         );
       }
-      if (from >= 10) {
+      if (from == 10) {
         await migrator.addColumn(customerRecords, customerRecords.archivedAt);
         await migrator.addColumn(
           customerAccountEntries,
           customerAccountEntries.saleId,
         );
       }
-      await _createCustomerCreditGuards();
+      if (from < 11) {
+        await _createCustomerCreditGuards();
+      }
+      // Freshly created catalog/sale tables already have the nullable columns.
+      if (from < 12) {
+        if (from >= 2) {
+          await migrator.addColumn(catalogProducts, catalogProducts.costMinor);
+        }
+        if (from >= 7) {
+          await migrator.addColumn(
+            saleLineRecords,
+            saleLineRecords.unitCostMinor,
+          );
+        }
+        await migrator.createTable(productCostRecords);
+        await _createCostGuards();
+      }
+      await migrator.createTable(productPriceRecords);
+      // The original price-change dates are unknown. Record only the price
+      // observed at migration, including archived products.
+      await customStatement('''
+INSERT INTO product_price_records
+ (product_id, price_minor, currency_code, currency_fraction_digits,
+ unit_code, recorded_at, is_baseline, device_id)
+ SELECT id, price_minor, currency_code, currency_fraction_digits,
+ unit_code, CAST(strftime('%s', 'now') AS INTEGER) * 1000, 1, device_id
+ FROM catalog_products
+''');
+      await _createPriceGuards();
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -534,6 +596,97 @@ WHEN (NEW.customer_id IS NULL AND (NEW.customer_name IS NOT NULL OR NEW.credit_m
  OR (NEW.customer_id IS NOT NULL AND (NEW.customer_name IS NULL OR NEW.credit_minor IS NULL OR NEW.credit_minor < 0
  OR NOT EXISTS (SELECT 1 FROM customer_records WHERE id = NEW.customer_id AND store_id = NEW.store_id AND archived_at IS NULL)))
 BEGIN SELECT RAISE(ABORT, 'Invalid sale customer'); END
+''');
+    }
+  }
+
+  Future<void> _createCostGuards() async {
+    await customStatement(
+      'CREATE INDEX idx_product_cost_history '
+      'ON product_cost_records (product_id, id DESC)',
+    );
+    for (final (table, column) in [
+      ('catalog_products', 'cost_minor'),
+      ('sale_line_records', 'unit_cost_minor'),
+      ('product_cost_records', 'cost_minor'),
+    ]) {
+      for (final operation in ['INSERT', 'UPDATE']) {
+        await customStatement('''
+CREATE TRIGGER ${table}_cost_bounds_${operation.toLowerCase()}
+BEFORE $operation ON $table
+WHEN NEW.$column IS NOT NULL AND
+ (typeof(NEW.$column) != 'integer' OR NEW.$column < 0)
+BEGIN SELECT RAISE(ABORT, 'Invalid product cost'); END
+''');
+      }
+    }
+    await customStatement('''
+CREATE TRIGGER sale_line_cost_immutable BEFORE UPDATE ON sale_line_records
+WHEN OLD.unit_cost_minor IS NOT NEW.unit_cost_minor
+BEGIN SELECT RAISE(ABORT, 'Recorded sale cost is immutable'); END
+''');
+    // A history entry belongs to the same transaction as the catalog write.
+    // Inventory changes, name edits and barcode edits do not create entries.
+    for (final operation in ['INSERT', 'UPDATE']) {
+      final condition = operation == 'INSERT'
+          ? 'NEW.cost_minor IS NOT NULL'
+          : 'OLD.cost_minor IS NOT NEW.cost_minor OR '
+                '(NEW.cost_minor IS NOT NULL AND '
+                '(OLD.unit_code != NEW.unit_code OR '
+                'OLD.currency_code != NEW.currency_code OR '
+                'OLD.currency_fraction_digits != NEW.currency_fraction_digits))';
+      await customStatement('''
+CREATE TRIGGER product_cost_history_${operation.toLowerCase()}
+AFTER $operation ON catalog_products WHEN $condition
+BEGIN
+ INSERT INTO product_cost_records
+ (product_id, cost_minor, currency_code, currency_fraction_digits,
+ unit_code, recorded_at, device_id)
+ VALUES (NEW.id, NEW.cost_minor, NEW.currency_code,
+ NEW.currency_fraction_digits, NEW.unit_code, NEW.updated_at, NEW.device_id);
+END
+''');
+    }
+    for (final operation in ['UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER product_cost_history_no_${operation.toLowerCase()}
+BEFORE $operation ON product_cost_records
+BEGIN SELECT RAISE(ABORT, 'Cost history is immutable'); END
+''');
+    }
+  }
+
+  Future<void> _createPriceGuards() async {
+    await customStatement(
+      'CREATE INDEX idx_product_price_history '
+      'ON product_price_records (product_id, id DESC)',
+    );
+    for (final operation in ['INSERT', 'UPDATE']) {
+      final condition = operation == 'INSERT'
+          ? '1'
+          : 'OLD.price_minor IS NOT NEW.price_minor OR '
+                'OLD.unit_code != NEW.unit_code OR '
+                'OLD.currency_code != NEW.currency_code OR '
+                'OLD.currency_fraction_digits != NEW.currency_fraction_digits';
+      final baseline = operation == 'INSERT' ? 1 : 0;
+      await customStatement('''
+CREATE TRIGGER product_price_history_${operation.toLowerCase()}
+AFTER $operation ON catalog_products WHEN $condition
+BEGIN
+ INSERT INTO product_price_records
+ (product_id, price_minor, currency_code, currency_fraction_digits,
+ unit_code, recorded_at, is_baseline, device_id)
+ VALUES (NEW.id, NEW.price_minor, NEW.currency_code,
+ NEW.currency_fraction_digits, NEW.unit_code, NEW.updated_at, $baseline,
+ NEW.device_id);
+END
+''');
+    }
+    for (final operation in ['UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER product_price_history_no_${operation.toLowerCase()}
+BEFORE $operation ON product_price_records
+BEGIN SELECT RAISE(ABORT, 'Price history is immutable'); END
 ''');
     }
   }

@@ -48,6 +48,7 @@ final class CatalogCommands {
       rowVersion: existing.rowVersion,
       fallbackUnit: existing.unit,
       fallbackStock: existing.stockSteps,
+      fallbackCost: existing.cost,
     );
     await _repository.updateItem(
       item,
@@ -141,6 +142,7 @@ final class CatalogCommands {
     required int rowVersion,
     QuantityUnit? fallbackUnit,
     int fallbackStock = 0,
+    Money? fallbackCost,
   }) {
     final name = _validateName(input.name);
     final normalizedPrice = input.price.trim().replaceAll(',', '.');
@@ -164,6 +166,22 @@ final class CatalogCommands {
       throw const CatalogException(CatalogErrorCode.invalidBarcode);
     }
     final unit = input.unit ?? fallbackUnit ?? QuantityUnit.each;
+    final Money? cost;
+    try {
+      final raw = input.cost?.trim();
+      cost = raw == null
+          ? (unit == fallbackUnit ? fallbackCost : null)
+          : raw.isEmpty
+          ? null
+          : Money.fromDecimal(raw.replaceAll(',', '.'), _currency);
+    } on FormatException {
+      throw const CatalogException(CatalogErrorCode.invalidCost);
+    } on RangeError {
+      throw const CatalogException(CatalogErrorCode.invalidCost);
+    }
+    if (cost != null && (cost.minorUnits < 0 || cost.currency != _currency)) {
+      throw const CatalogException(CatalogErrorCode.invalidCost);
+    }
     final int stock;
     try {
       stock = input.stock == null
@@ -181,6 +199,7 @@ final class CatalogCommands {
       id: id,
       name: name,
       price: price,
+      cost: cost,
       categoryId: categoryId,
       barcode: barcode == null || barcode.isEmpty ? null : barcode,
       isActive: input.isActive,

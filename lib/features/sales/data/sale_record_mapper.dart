@@ -50,6 +50,7 @@ abstract final class SaleRecordMapper {
     unitCode: value.unit.code,
     quantity: value.quantity,
     unitPriceMinor: value.unitPrice.minorUnits,
+    unitCostMinor: Value(value.unitCost?.minorUnits),
     grossMinor: value.gross.minorUnits,
     lineDiscountBasisPoints: value.lineDiscountBasisPoints,
     lineDiscountMinor: value.lineDiscount.minorUnits,
@@ -111,6 +112,9 @@ abstract final class SaleRecordMapper {
     unit: QuantityUnit.fromCode(row.unitCode),
     quantity: row.quantity,
     unitPrice: Money(row.unitPriceMinor, currency),
+    unitCost: row.unitCostMinor == null
+        ? null
+        : Money(row.unitCostMinor!, currency),
     gross: Money(row.grossMinor, currency),
     lineDiscountBasisPoints: row.lineDiscountBasisPoints,
     lineDiscount: Money(row.lineDiscountMinor, currency),

@@ -1277,6 +1277,17 @@ class $CatalogProductsTable extends CatalogProducts
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _costMinorMeta = const VerificationMeta(
+    'costMinor',
+  );
+  @override
+  late final GeneratedColumn<int> costMinor = GeneratedColumn<int>(
+    'cost_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _stockStepsMeta = const VerificationMeta(
     'stockSteps',
   );
@@ -1429,6 +1440,7 @@ class $CatalogProductsTable extends CatalogProducts
     name,
     categoryId,
     priceMinor,
+    costMinor,
     stockSteps,
     reservedSteps,
     currencyCode,
@@ -1480,6 +1492,12 @@ class $CatalogProductsTable extends CatalogProducts
       );
     } else if (isInserting) {
       context.missing(_priceMinorMeta);
+    }
+    if (data.containsKey('cost_minor')) {
+      context.handle(
+        _costMinorMeta,
+        costMinor.isAcceptableOrUnknown(data['cost_minor']!, _costMinorMeta),
+      );
     }
     if (data.containsKey('stock_steps')) {
       context.handle(
@@ -1599,6 +1617,10 @@ class $CatalogProductsTable extends CatalogProducts
         DriftSqlType.int,
         data['${effectivePrefix}price_minor'],
       )!,
+      costMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_minor'],
+      ),
       stockSteps: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}stock_steps'],
@@ -1661,6 +1683,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
   final String name;
   final String? categoryId;
   final int priceMinor;
+  final int? costMinor;
   final int stockSteps;
   final int reservedSteps;
   final String currencyCode;
@@ -1681,6 +1704,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     required this.name,
     this.categoryId,
     required this.priceMinor,
+    this.costMinor,
     required this.stockSteps,
     required this.reservedSteps,
     required this.currencyCode,
@@ -1703,6 +1727,9 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       map['category_id'] = Variable<String>(categoryId);
     }
     map['price_minor'] = Variable<int>(priceMinor);
+    if (!nullToAbsent || costMinor != null) {
+      map['cost_minor'] = Variable<int>(costMinor);
+    }
     map['stock_steps'] = Variable<int>(stockSteps);
     map['reserved_steps'] = Variable<int>(reservedSteps);
     map['currency_code'] = Variable<String>(currencyCode);
@@ -1730,6 +1757,9 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ? const Value.absent()
           : Value(categoryId),
       priceMinor: Value(priceMinor),
+      costMinor: costMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(costMinor),
       stockSteps: Value(stockSteps),
       reservedSteps: Value(reservedSteps),
       currencyCode: Value(currencyCode),
@@ -1759,6 +1789,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       name: serializer.fromJson<String>(json['name']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       priceMinor: serializer.fromJson<int>(json['priceMinor']),
+      costMinor: serializer.fromJson<int?>(json['costMinor']),
       stockSteps: serializer.fromJson<int>(json['stockSteps']),
       reservedSteps: serializer.fromJson<int>(json['reservedSteps']),
       currencyCode: serializer.fromJson<String>(json['currencyCode']),
@@ -1783,6 +1814,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       'name': serializer.toJson<String>(name),
       'categoryId': serializer.toJson<String?>(categoryId),
       'priceMinor': serializer.toJson<int>(priceMinor),
+      'costMinor': serializer.toJson<int?>(costMinor),
       'stockSteps': serializer.toJson<int>(stockSteps),
       'reservedSteps': serializer.toJson<int>(reservedSteps),
       'currencyCode': serializer.toJson<String>(currencyCode),
@@ -1803,6 +1835,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     String? name,
     Value<String?> categoryId = const Value.absent(),
     int? priceMinor,
+    Value<int?> costMinor = const Value.absent(),
     int? stockSteps,
     int? reservedSteps,
     String? currencyCode,
@@ -1820,6 +1853,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     name: name ?? this.name,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     priceMinor: priceMinor ?? this.priceMinor,
+    costMinor: costMinor.present ? costMinor.value : this.costMinor,
     stockSteps: stockSteps ?? this.stockSteps,
     reservedSteps: reservedSteps ?? this.reservedSteps,
     currencyCode: currencyCode ?? this.currencyCode,
@@ -1844,6 +1878,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       priceMinor: data.priceMinor.present
           ? data.priceMinor.value
           : this.priceMinor,
+      costMinor: data.costMinor.present ? data.costMinor.value : this.costMinor,
       stockSteps: data.stockSteps.present
           ? data.stockSteps.value
           : this.stockSteps,
@@ -1876,6 +1911,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ..write('name: $name, ')
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
+          ..write('costMinor: $costMinor, ')
           ..write('stockSteps: $stockSteps, ')
           ..write('reservedSteps: $reservedSteps, ')
           ..write('currencyCode: $currencyCode, ')
@@ -1898,6 +1934,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     name,
     categoryId,
     priceMinor,
+    costMinor,
     stockSteps,
     reservedSteps,
     currencyCode,
@@ -1919,6 +1956,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           other.name == this.name &&
           other.categoryId == this.categoryId &&
           other.priceMinor == this.priceMinor &&
+          other.costMinor == this.costMinor &&
           other.stockSteps == this.stockSteps &&
           other.reservedSteps == this.reservedSteps &&
           other.currencyCode == this.currencyCode &&
@@ -1938,6 +1976,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
   final Value<String> name;
   final Value<String?> categoryId;
   final Value<int> priceMinor;
+  final Value<int?> costMinor;
   final Value<int> stockSteps;
   final Value<int> reservedSteps;
   final Value<String> currencyCode;
@@ -1956,6 +1995,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     this.name = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.priceMinor = const Value.absent(),
+    this.costMinor = const Value.absent(),
     this.stockSteps = const Value.absent(),
     this.reservedSteps = const Value.absent(),
     this.currencyCode = const Value.absent(),
@@ -1975,6 +2015,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     required String name,
     this.categoryId = const Value.absent(),
     required int priceMinor,
+    this.costMinor = const Value.absent(),
     this.stockSteps = const Value.absent(),
     this.reservedSteps = const Value.absent(),
     required String currencyCode,
@@ -2002,6 +2043,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Expression<String>? name,
     Expression<String>? categoryId,
     Expression<int>? priceMinor,
+    Expression<int>? costMinor,
     Expression<int>? stockSteps,
     Expression<int>? reservedSteps,
     Expression<String>? currencyCode,
@@ -2021,6 +2063,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       if (name != null) 'name': name,
       if (categoryId != null) 'category_id': categoryId,
       if (priceMinor != null) 'price_minor': priceMinor,
+      if (costMinor != null) 'cost_minor': costMinor,
       if (stockSteps != null) 'stock_steps': stockSteps,
       if (reservedSteps != null) 'reserved_steps': reservedSteps,
       if (currencyCode != null) 'currency_code': currencyCode,
@@ -2043,6 +2086,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Value<String>? name,
     Value<String?>? categoryId,
     Value<int>? priceMinor,
+    Value<int?>? costMinor,
     Value<int>? stockSteps,
     Value<int>? reservedSteps,
     Value<String>? currencyCode,
@@ -2062,6 +2106,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       name: name ?? this.name,
       categoryId: categoryId ?? this.categoryId,
       priceMinor: priceMinor ?? this.priceMinor,
+      costMinor: costMinor ?? this.costMinor,
       stockSteps: stockSteps ?? this.stockSteps,
       reservedSteps: reservedSteps ?? this.reservedSteps,
       currencyCode: currencyCode ?? this.currencyCode,
@@ -2093,6 +2138,9 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     }
     if (priceMinor.present) {
       map['price_minor'] = Variable<int>(priceMinor.value);
+    }
+    if (costMinor.present) {
+      map['cost_minor'] = Variable<int>(costMinor.value);
     }
     if (stockSteps.present) {
       map['stock_steps'] = Variable<int>(stockSteps.value);
@@ -2145,6 +2193,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
           ..write('name: $name, ')
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
+          ..write('costMinor: $costMinor, ')
           ..write('stockSteps: $stockSteps, ')
           ..write('reservedSteps: $reservedSteps, ')
           ..write('currencyCode: $currencyCode, ')
@@ -2158,6 +2207,1110 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
           ..write('deletedAt: $deletedAt, ')
           ..write('rowVersion: $rowVersion, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProductCostRecordsTable extends ProductCostRecords
+    with TableInfo<$ProductCostRecordsTable, ProductCostRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductCostRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _productIdMeta = const VerificationMeta(
+    'productId',
+  );
+  @override
+  late final GeneratedColumn<String> productId = GeneratedColumn<String>(
+    'product_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES catalog_products (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _costMinorMeta = const VerificationMeta(
+    'costMinor',
+  );
+  @override
+  late final GeneratedColumn<int> costMinor = GeneratedColumn<int>(
+    'cost_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyFractionDigitsMeta =
+      const VerificationMeta('currencyFractionDigits');
+  @override
+  late final GeneratedColumn<int> currencyFractionDigits = GeneratedColumn<int>(
+    'currency_fraction_digits',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitCodeMeta = const VerificationMeta(
+    'unitCode',
+  );
+  @override
+  late final GeneratedColumn<String> unitCode = GeneratedColumn<String>(
+    'unit_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<int> recordedAt = GeneratedColumn<int>(
+    'recorded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    productId,
+    costMinor,
+    currencyCode,
+    currencyFractionDigits,
+    unitCode,
+    recordedAt,
+    deviceId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'product_cost_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductCostRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('product_id')) {
+      context.handle(
+        _productIdMeta,
+        productId.isAcceptableOrUnknown(data['product_id']!, _productIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productIdMeta);
+    }
+    if (data.containsKey('cost_minor')) {
+      context.handle(
+        _costMinorMeta,
+        costMinor.isAcceptableOrUnknown(data['cost_minor']!, _costMinorMeta),
+      );
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('currency_fraction_digits')) {
+      context.handle(
+        _currencyFractionDigitsMeta,
+        currencyFractionDigits.isAcceptableOrUnknown(
+          data['currency_fraction_digits']!,
+          _currencyFractionDigitsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyFractionDigitsMeta);
+    }
+    if (data.containsKey('unit_code')) {
+      context.handle(
+        _unitCodeMeta,
+        unitCode.isAcceptableOrUnknown(data['unit_code']!, _unitCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitCodeMeta);
+    }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordedAtMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProductCostRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductCostRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      productId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_id'],
+      )!,
+      costMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cost_minor'],
+      ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      currencyFractionDigits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}currency_fraction_digits'],
+      )!,
+      unitCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_code'],
+      )!,
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}recorded_at'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductCostRecordsTable createAlias(String alias) {
+    return $ProductCostRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProductCostRecord extends DataClass
+    implements Insertable<ProductCostRecord> {
+  final int id;
+  final String productId;
+  final int? costMinor;
+  final String currencyCode;
+  final int currencyFractionDigits;
+  final String unitCode;
+  final int recordedAt;
+  final String deviceId;
+  const ProductCostRecord({
+    required this.id,
+    required this.productId,
+    this.costMinor,
+    required this.currencyCode,
+    required this.currencyFractionDigits,
+    required this.unitCode,
+    required this.recordedAt,
+    required this.deviceId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['product_id'] = Variable<String>(productId);
+    if (!nullToAbsent || costMinor != null) {
+      map['cost_minor'] = Variable<int>(costMinor);
+    }
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['currency_fraction_digits'] = Variable<int>(currencyFractionDigits);
+    map['unit_code'] = Variable<String>(unitCode);
+    map['recorded_at'] = Variable<int>(recordedAt);
+    map['device_id'] = Variable<String>(deviceId);
+    return map;
+  }
+
+  ProductCostRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProductCostRecordsCompanion(
+      id: Value(id),
+      productId: Value(productId),
+      costMinor: costMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(costMinor),
+      currencyCode: Value(currencyCode),
+      currencyFractionDigits: Value(currencyFractionDigits),
+      unitCode: Value(unitCode),
+      recordedAt: Value(recordedAt),
+      deviceId: Value(deviceId),
+    );
+  }
+
+  factory ProductCostRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductCostRecord(
+      id: serializer.fromJson<int>(json['id']),
+      productId: serializer.fromJson<String>(json['productId']),
+      costMinor: serializer.fromJson<int?>(json['costMinor']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      currencyFractionDigits: serializer.fromJson<int>(
+        json['currencyFractionDigits'],
+      ),
+      unitCode: serializer.fromJson<String>(json['unitCode']),
+      recordedAt: serializer.fromJson<int>(json['recordedAt']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'productId': serializer.toJson<String>(productId),
+      'costMinor': serializer.toJson<int?>(costMinor),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'currencyFractionDigits': serializer.toJson<int>(currencyFractionDigits),
+      'unitCode': serializer.toJson<String>(unitCode),
+      'recordedAt': serializer.toJson<int>(recordedAt),
+      'deviceId': serializer.toJson<String>(deviceId),
+    };
+  }
+
+  ProductCostRecord copyWith({
+    int? id,
+    String? productId,
+    Value<int?> costMinor = const Value.absent(),
+    String? currencyCode,
+    int? currencyFractionDigits,
+    String? unitCode,
+    int? recordedAt,
+    String? deviceId,
+  }) => ProductCostRecord(
+    id: id ?? this.id,
+    productId: productId ?? this.productId,
+    costMinor: costMinor.present ? costMinor.value : this.costMinor,
+    currencyCode: currencyCode ?? this.currencyCode,
+    currencyFractionDigits:
+        currencyFractionDigits ?? this.currencyFractionDigits,
+    unitCode: unitCode ?? this.unitCode,
+    recordedAt: recordedAt ?? this.recordedAt,
+    deviceId: deviceId ?? this.deviceId,
+  );
+  ProductCostRecord copyWithCompanion(ProductCostRecordsCompanion data) {
+    return ProductCostRecord(
+      id: data.id.present ? data.id.value : this.id,
+      productId: data.productId.present ? data.productId.value : this.productId,
+      costMinor: data.costMinor.present ? data.costMinor.value : this.costMinor,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      currencyFractionDigits: data.currencyFractionDigits.present
+          ? data.currencyFractionDigits.value
+          : this.currencyFractionDigits,
+      unitCode: data.unitCode.present ? data.unitCode.value : this.unitCode,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductCostRecord(')
+          ..write('id: $id, ')
+          ..write('productId: $productId, ')
+          ..write('costMinor: $costMinor, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('currencyFractionDigits: $currencyFractionDigits, ')
+          ..write('unitCode: $unitCode, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('deviceId: $deviceId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    productId,
+    costMinor,
+    currencyCode,
+    currencyFractionDigits,
+    unitCode,
+    recordedAt,
+    deviceId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductCostRecord &&
+          other.id == this.id &&
+          other.productId == this.productId &&
+          other.costMinor == this.costMinor &&
+          other.currencyCode == this.currencyCode &&
+          other.currencyFractionDigits == this.currencyFractionDigits &&
+          other.unitCode == this.unitCode &&
+          other.recordedAt == this.recordedAt &&
+          other.deviceId == this.deviceId);
+}
+
+class ProductCostRecordsCompanion extends UpdateCompanion<ProductCostRecord> {
+  final Value<int> id;
+  final Value<String> productId;
+  final Value<int?> costMinor;
+  final Value<String> currencyCode;
+  final Value<int> currencyFractionDigits;
+  final Value<String> unitCode;
+  final Value<int> recordedAt;
+  final Value<String> deviceId;
+  const ProductCostRecordsCompanion({
+    this.id = const Value.absent(),
+    this.productId = const Value.absent(),
+    this.costMinor = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.currencyFractionDigits = const Value.absent(),
+    this.unitCode = const Value.absent(),
+    this.recordedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+  });
+  ProductCostRecordsCompanion.insert({
+    this.id = const Value.absent(),
+    required String productId,
+    this.costMinor = const Value.absent(),
+    required String currencyCode,
+    required int currencyFractionDigits,
+    required String unitCode,
+    required int recordedAt,
+    required String deviceId,
+  }) : productId = Value(productId),
+       currencyCode = Value(currencyCode),
+       currencyFractionDigits = Value(currencyFractionDigits),
+       unitCode = Value(unitCode),
+       recordedAt = Value(recordedAt),
+       deviceId = Value(deviceId);
+  static Insertable<ProductCostRecord> custom({
+    Expression<int>? id,
+    Expression<String>? productId,
+    Expression<int>? costMinor,
+    Expression<String>? currencyCode,
+    Expression<int>? currencyFractionDigits,
+    Expression<String>? unitCode,
+    Expression<int>? recordedAt,
+    Expression<String>? deviceId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (productId != null) 'product_id': productId,
+      if (costMinor != null) 'cost_minor': costMinor,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (currencyFractionDigits != null)
+        'currency_fraction_digits': currencyFractionDigits,
+      if (unitCode != null) 'unit_code': unitCode,
+      if (recordedAt != null) 'recorded_at': recordedAt,
+      if (deviceId != null) 'device_id': deviceId,
+    });
+  }
+
+  ProductCostRecordsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? productId,
+    Value<int?>? costMinor,
+    Value<String>? currencyCode,
+    Value<int>? currencyFractionDigits,
+    Value<String>? unitCode,
+    Value<int>? recordedAt,
+    Value<String>? deviceId,
+  }) {
+    return ProductCostRecordsCompanion(
+      id: id ?? this.id,
+      productId: productId ?? this.productId,
+      costMinor: costMinor ?? this.costMinor,
+      currencyCode: currencyCode ?? this.currencyCode,
+      currencyFractionDigits:
+          currencyFractionDigits ?? this.currencyFractionDigits,
+      unitCode: unitCode ?? this.unitCode,
+      recordedAt: recordedAt ?? this.recordedAt,
+      deviceId: deviceId ?? this.deviceId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (productId.present) {
+      map['product_id'] = Variable<String>(productId.value);
+    }
+    if (costMinor.present) {
+      map['cost_minor'] = Variable<int>(costMinor.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (currencyFractionDigits.present) {
+      map['currency_fraction_digits'] = Variable<int>(
+        currencyFractionDigits.value,
+      );
+    }
+    if (unitCode.present) {
+      map['unit_code'] = Variable<String>(unitCode.value);
+    }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<int>(recordedAt.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductCostRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('productId: $productId, ')
+          ..write('costMinor: $costMinor, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('currencyFractionDigits: $currencyFractionDigits, ')
+          ..write('unitCode: $unitCode, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('deviceId: $deviceId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProductPriceRecordsTable extends ProductPriceRecords
+    with TableInfo<$ProductPriceRecordsTable, ProductPriceRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductPriceRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _productIdMeta = const VerificationMeta(
+    'productId',
+  );
+  @override
+  late final GeneratedColumn<String> productId = GeneratedColumn<String>(
+    'product_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES catalog_products (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _priceMinorMeta = const VerificationMeta(
+    'priceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> priceMinor = GeneratedColumn<int>(
+    'price_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyFractionDigitsMeta =
+      const VerificationMeta('currencyFractionDigits');
+  @override
+  late final GeneratedColumn<int> currencyFractionDigits = GeneratedColumn<int>(
+    'currency_fraction_digits',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitCodeMeta = const VerificationMeta(
+    'unitCode',
+  );
+  @override
+  late final GeneratedColumn<String> unitCode = GeneratedColumn<String>(
+    'unit_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<int> recordedAt = GeneratedColumn<int>(
+    'recorded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isBaselineMeta = const VerificationMeta(
+    'isBaseline',
+  );
+  @override
+  late final GeneratedColumn<bool> isBaseline = GeneratedColumn<bool>(
+    'is_baseline',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_baseline" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    productId,
+    priceMinor,
+    currencyCode,
+    currencyFractionDigits,
+    unitCode,
+    recordedAt,
+    isBaseline,
+    deviceId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'product_price_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductPriceRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('product_id')) {
+      context.handle(
+        _productIdMeta,
+        productId.isAcceptableOrUnknown(data['product_id']!, _productIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productIdMeta);
+    }
+    if (data.containsKey('price_minor')) {
+      context.handle(
+        _priceMinorMeta,
+        priceMinor.isAcceptableOrUnknown(data['price_minor']!, _priceMinorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_priceMinorMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('currency_fraction_digits')) {
+      context.handle(
+        _currencyFractionDigitsMeta,
+        currencyFractionDigits.isAcceptableOrUnknown(
+          data['currency_fraction_digits']!,
+          _currencyFractionDigitsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyFractionDigitsMeta);
+    }
+    if (data.containsKey('unit_code')) {
+      context.handle(
+        _unitCodeMeta,
+        unitCode.isAcceptableOrUnknown(data['unit_code']!, _unitCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitCodeMeta);
+    }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordedAtMeta);
+    }
+    if (data.containsKey('is_baseline')) {
+      context.handle(
+        _isBaselineMeta,
+        isBaseline.isAcceptableOrUnknown(data['is_baseline']!, _isBaselineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isBaselineMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProductPriceRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductPriceRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      productId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_id'],
+      )!,
+      priceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price_minor'],
+      )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      currencyFractionDigits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}currency_fraction_digits'],
+      )!,
+      unitCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_code'],
+      )!,
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}recorded_at'],
+      )!,
+      isBaseline: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_baseline'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductPriceRecordsTable createAlias(String alias) {
+    return $ProductPriceRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ProductPriceRecord extends DataClass
+    implements Insertable<ProductPriceRecord> {
+  final int id;
+  final String productId;
+  final int priceMinor;
+  final String currencyCode;
+  final int currencyFractionDigits;
+  final String unitCode;
+  final int recordedAt;
+  final bool isBaseline;
+  final String deviceId;
+  const ProductPriceRecord({
+    required this.id,
+    required this.productId,
+    required this.priceMinor,
+    required this.currencyCode,
+    required this.currencyFractionDigits,
+    required this.unitCode,
+    required this.recordedAt,
+    required this.isBaseline,
+    required this.deviceId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['product_id'] = Variable<String>(productId);
+    map['price_minor'] = Variable<int>(priceMinor);
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['currency_fraction_digits'] = Variable<int>(currencyFractionDigits);
+    map['unit_code'] = Variable<String>(unitCode);
+    map['recorded_at'] = Variable<int>(recordedAt);
+    map['is_baseline'] = Variable<bool>(isBaseline);
+    map['device_id'] = Variable<String>(deviceId);
+    return map;
+  }
+
+  ProductPriceRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ProductPriceRecordsCompanion(
+      id: Value(id),
+      productId: Value(productId),
+      priceMinor: Value(priceMinor),
+      currencyCode: Value(currencyCode),
+      currencyFractionDigits: Value(currencyFractionDigits),
+      unitCode: Value(unitCode),
+      recordedAt: Value(recordedAt),
+      isBaseline: Value(isBaseline),
+      deviceId: Value(deviceId),
+    );
+  }
+
+  factory ProductPriceRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductPriceRecord(
+      id: serializer.fromJson<int>(json['id']),
+      productId: serializer.fromJson<String>(json['productId']),
+      priceMinor: serializer.fromJson<int>(json['priceMinor']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      currencyFractionDigits: serializer.fromJson<int>(
+        json['currencyFractionDigits'],
+      ),
+      unitCode: serializer.fromJson<String>(json['unitCode']),
+      recordedAt: serializer.fromJson<int>(json['recordedAt']),
+      isBaseline: serializer.fromJson<bool>(json['isBaseline']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'productId': serializer.toJson<String>(productId),
+      'priceMinor': serializer.toJson<int>(priceMinor),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'currencyFractionDigits': serializer.toJson<int>(currencyFractionDigits),
+      'unitCode': serializer.toJson<String>(unitCode),
+      'recordedAt': serializer.toJson<int>(recordedAt),
+      'isBaseline': serializer.toJson<bool>(isBaseline),
+      'deviceId': serializer.toJson<String>(deviceId),
+    };
+  }
+
+  ProductPriceRecord copyWith({
+    int? id,
+    String? productId,
+    int? priceMinor,
+    String? currencyCode,
+    int? currencyFractionDigits,
+    String? unitCode,
+    int? recordedAt,
+    bool? isBaseline,
+    String? deviceId,
+  }) => ProductPriceRecord(
+    id: id ?? this.id,
+    productId: productId ?? this.productId,
+    priceMinor: priceMinor ?? this.priceMinor,
+    currencyCode: currencyCode ?? this.currencyCode,
+    currencyFractionDigits:
+        currencyFractionDigits ?? this.currencyFractionDigits,
+    unitCode: unitCode ?? this.unitCode,
+    recordedAt: recordedAt ?? this.recordedAt,
+    isBaseline: isBaseline ?? this.isBaseline,
+    deviceId: deviceId ?? this.deviceId,
+  );
+  ProductPriceRecord copyWithCompanion(ProductPriceRecordsCompanion data) {
+    return ProductPriceRecord(
+      id: data.id.present ? data.id.value : this.id,
+      productId: data.productId.present ? data.productId.value : this.productId,
+      priceMinor: data.priceMinor.present
+          ? data.priceMinor.value
+          : this.priceMinor,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      currencyFractionDigits: data.currencyFractionDigits.present
+          ? data.currencyFractionDigits.value
+          : this.currencyFractionDigits,
+      unitCode: data.unitCode.present ? data.unitCode.value : this.unitCode,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
+      isBaseline: data.isBaseline.present
+          ? data.isBaseline.value
+          : this.isBaseline,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductPriceRecord(')
+          ..write('id: $id, ')
+          ..write('productId: $productId, ')
+          ..write('priceMinor: $priceMinor, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('currencyFractionDigits: $currencyFractionDigits, ')
+          ..write('unitCode: $unitCode, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('isBaseline: $isBaseline, ')
+          ..write('deviceId: $deviceId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    productId,
+    priceMinor,
+    currencyCode,
+    currencyFractionDigits,
+    unitCode,
+    recordedAt,
+    isBaseline,
+    deviceId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductPriceRecord &&
+          other.id == this.id &&
+          other.productId == this.productId &&
+          other.priceMinor == this.priceMinor &&
+          other.currencyCode == this.currencyCode &&
+          other.currencyFractionDigits == this.currencyFractionDigits &&
+          other.unitCode == this.unitCode &&
+          other.recordedAt == this.recordedAt &&
+          other.isBaseline == this.isBaseline &&
+          other.deviceId == this.deviceId);
+}
+
+class ProductPriceRecordsCompanion extends UpdateCompanion<ProductPriceRecord> {
+  final Value<int> id;
+  final Value<String> productId;
+  final Value<int> priceMinor;
+  final Value<String> currencyCode;
+  final Value<int> currencyFractionDigits;
+  final Value<String> unitCode;
+  final Value<int> recordedAt;
+  final Value<bool> isBaseline;
+  final Value<String> deviceId;
+  const ProductPriceRecordsCompanion({
+    this.id = const Value.absent(),
+    this.productId = const Value.absent(),
+    this.priceMinor = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.currencyFractionDigits = const Value.absent(),
+    this.unitCode = const Value.absent(),
+    this.recordedAt = const Value.absent(),
+    this.isBaseline = const Value.absent(),
+    this.deviceId = const Value.absent(),
+  });
+  ProductPriceRecordsCompanion.insert({
+    this.id = const Value.absent(),
+    required String productId,
+    required int priceMinor,
+    required String currencyCode,
+    required int currencyFractionDigits,
+    required String unitCode,
+    required int recordedAt,
+    required bool isBaseline,
+    required String deviceId,
+  }) : productId = Value(productId),
+       priceMinor = Value(priceMinor),
+       currencyCode = Value(currencyCode),
+       currencyFractionDigits = Value(currencyFractionDigits),
+       unitCode = Value(unitCode),
+       recordedAt = Value(recordedAt),
+       isBaseline = Value(isBaseline),
+       deviceId = Value(deviceId);
+  static Insertable<ProductPriceRecord> custom({
+    Expression<int>? id,
+    Expression<String>? productId,
+    Expression<int>? priceMinor,
+    Expression<String>? currencyCode,
+    Expression<int>? currencyFractionDigits,
+    Expression<String>? unitCode,
+    Expression<int>? recordedAt,
+    Expression<bool>? isBaseline,
+    Expression<String>? deviceId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (productId != null) 'product_id': productId,
+      if (priceMinor != null) 'price_minor': priceMinor,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (currencyFractionDigits != null)
+        'currency_fraction_digits': currencyFractionDigits,
+      if (unitCode != null) 'unit_code': unitCode,
+      if (recordedAt != null) 'recorded_at': recordedAt,
+      if (isBaseline != null) 'is_baseline': isBaseline,
+      if (deviceId != null) 'device_id': deviceId,
+    });
+  }
+
+  ProductPriceRecordsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? productId,
+    Value<int>? priceMinor,
+    Value<String>? currencyCode,
+    Value<int>? currencyFractionDigits,
+    Value<String>? unitCode,
+    Value<int>? recordedAt,
+    Value<bool>? isBaseline,
+    Value<String>? deviceId,
+  }) {
+    return ProductPriceRecordsCompanion(
+      id: id ?? this.id,
+      productId: productId ?? this.productId,
+      priceMinor: priceMinor ?? this.priceMinor,
+      currencyCode: currencyCode ?? this.currencyCode,
+      currencyFractionDigits:
+          currencyFractionDigits ?? this.currencyFractionDigits,
+      unitCode: unitCode ?? this.unitCode,
+      recordedAt: recordedAt ?? this.recordedAt,
+      isBaseline: isBaseline ?? this.isBaseline,
+      deviceId: deviceId ?? this.deviceId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (productId.present) {
+      map['product_id'] = Variable<String>(productId.value);
+    }
+    if (priceMinor.present) {
+      map['price_minor'] = Variable<int>(priceMinor.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (currencyFractionDigits.present) {
+      map['currency_fraction_digits'] = Variable<int>(
+        currencyFractionDigits.value,
+      );
+    }
+    if (unitCode.present) {
+      map['unit_code'] = Variable<String>(unitCode.value);
+    }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<int>(recordedAt.value);
+    }
+    if (isBaseline.present) {
+      map['is_baseline'] = Variable<bool>(isBaseline.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductPriceRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('productId: $productId, ')
+          ..write('priceMinor: $priceMinor, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('currencyFractionDigits: $currencyFractionDigits, ')
+          ..write('unitCode: $unitCode, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('isBaseline: $isBaseline, ')
+          ..write('deviceId: $deviceId')
           ..write(')'))
         .toString();
   }
@@ -7404,6 +8557,17 @@ class $SaleLineRecordsTable extends SaleLineRecords
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _unitCostMinorMeta = const VerificationMeta(
+    'unitCostMinor',
+  );
+  @override
+  late final GeneratedColumn<int> unitCostMinor = GeneratedColumn<int>(
+    'unit_cost_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _grossMinorMeta = const VerificationMeta(
     'grossMinor',
   );
@@ -7530,6 +8694,7 @@ class $SaleLineRecordsTable extends SaleLineRecords
     unitCode,
     quantity,
     unitPriceMinor,
+    unitCostMinor,
     grossMinor,
     lineDiscountBasisPoints,
     lineDiscountMinor,
@@ -7618,6 +8783,15 @@ class $SaleLineRecordsTable extends SaleLineRecords
       );
     } else if (isInserting) {
       context.missing(_unitPriceMinorMeta);
+    }
+    if (data.containsKey('unit_cost_minor')) {
+      context.handle(
+        _unitCostMinorMeta,
+        unitCostMinor.isAcceptableOrUnknown(
+          data['unit_cost_minor']!,
+          _unitCostMinorMeta,
+        ),
+      );
     }
     if (data.containsKey('gross_minor')) {
       context.handle(
@@ -7755,6 +8929,10 @@ class $SaleLineRecordsTable extends SaleLineRecords
         DriftSqlType.int,
         data['${effectivePrefix}unit_price_minor'],
       )!,
+      unitCostMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_cost_minor'],
+      ),
       grossMinor: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}gross_minor'],
@@ -7817,6 +8995,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
   final String unitCode;
   final int quantity;
   final int unitPriceMinor;
+  final int? unitCostMinor;
   final int grossMinor;
   final int lineDiscountBasisPoints;
   final int lineDiscountMinor;
@@ -7837,6 +9016,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
     required this.unitCode,
     required this.quantity,
     required this.unitPriceMinor,
+    this.unitCostMinor,
     required this.grossMinor,
     required this.lineDiscountBasisPoints,
     required this.lineDiscountMinor,
@@ -7862,6 +9042,9 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
     map['unit_code'] = Variable<String>(unitCode);
     map['quantity'] = Variable<int>(quantity);
     map['unit_price_minor'] = Variable<int>(unitPriceMinor);
+    if (!nullToAbsent || unitCostMinor != null) {
+      map['unit_cost_minor'] = Variable<int>(unitCostMinor);
+    }
     map['gross_minor'] = Variable<int>(grossMinor);
     map['line_discount_basis_points'] = Variable<int>(lineDiscountBasisPoints);
     map['line_discount_minor'] = Variable<int>(lineDiscountMinor);
@@ -7896,6 +9079,9 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
       unitCode: Value(unitCode),
       quantity: Value(quantity),
       unitPriceMinor: Value(unitPriceMinor),
+      unitCostMinor: unitCostMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitCostMinor),
       grossMinor: Value(grossMinor),
       lineDiscountBasisPoints: Value(lineDiscountBasisPoints),
       lineDiscountMinor: Value(lineDiscountMinor),
@@ -7932,6 +9118,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
       unitCode: serializer.fromJson<String>(json['unitCode']),
       quantity: serializer.fromJson<int>(json['quantity']),
       unitPriceMinor: serializer.fromJson<int>(json['unitPriceMinor']),
+      unitCostMinor: serializer.fromJson<int?>(json['unitCostMinor']),
       grossMinor: serializer.fromJson<int>(json['grossMinor']),
       lineDiscountBasisPoints: serializer.fromJson<int>(
         json['lineDiscountBasisPoints'],
@@ -7961,6 +9148,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
       'unitCode': serializer.toJson<String>(unitCode),
       'quantity': serializer.toJson<int>(quantity),
       'unitPriceMinor': serializer.toJson<int>(unitPriceMinor),
+      'unitCostMinor': serializer.toJson<int?>(unitCostMinor),
       'grossMinor': serializer.toJson<int>(grossMinor),
       'lineDiscountBasisPoints': serializer.toJson<int>(
         lineDiscountBasisPoints,
@@ -7986,6 +9174,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
     String? unitCode,
     int? quantity,
     int? unitPriceMinor,
+    Value<int?> unitCostMinor = const Value.absent(),
     int? grossMinor,
     int? lineDiscountBasisPoints,
     int? lineDiscountMinor,
@@ -8006,6 +9195,9 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
     unitCode: unitCode ?? this.unitCode,
     quantity: quantity ?? this.quantity,
     unitPriceMinor: unitPriceMinor ?? this.unitPriceMinor,
+    unitCostMinor: unitCostMinor.present
+        ? unitCostMinor.value
+        : this.unitCostMinor,
     grossMinor: grossMinor ?? this.grossMinor,
     lineDiscountBasisPoints:
         lineDiscountBasisPoints ?? this.lineDiscountBasisPoints,
@@ -8036,6 +9228,9 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
       unitPriceMinor: data.unitPriceMinor.present
           ? data.unitPriceMinor.value
           : this.unitPriceMinor,
+      unitCostMinor: data.unitCostMinor.present
+          ? data.unitCostMinor.value
+          : this.unitCostMinor,
       grossMinor: data.grossMinor.present
           ? data.grossMinor.value
           : this.grossMinor,
@@ -8075,6 +9270,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
           ..write('unitCode: $unitCode, ')
           ..write('quantity: $quantity, ')
           ..write('unitPriceMinor: $unitPriceMinor, ')
+          ..write('unitCostMinor: $unitCostMinor, ')
           ..write('grossMinor: $grossMinor, ')
           ..write('lineDiscountBasisPoints: $lineDiscountBasisPoints, ')
           ..write('lineDiscountMinor: $lineDiscountMinor, ')
@@ -8100,6 +9296,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
     unitCode,
     quantity,
     unitPriceMinor,
+    unitCostMinor,
     grossMinor,
     lineDiscountBasisPoints,
     lineDiscountMinor,
@@ -8124,6 +9321,7 @@ class SaleLineRecord extends DataClass implements Insertable<SaleLineRecord> {
           other.unitCode == this.unitCode &&
           other.quantity == this.quantity &&
           other.unitPriceMinor == this.unitPriceMinor &&
+          other.unitCostMinor == this.unitCostMinor &&
           other.grossMinor == this.grossMinor &&
           other.lineDiscountBasisPoints == this.lineDiscountBasisPoints &&
           other.lineDiscountMinor == this.lineDiscountMinor &&
@@ -8146,6 +9344,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
   final Value<String> unitCode;
   final Value<int> quantity;
   final Value<int> unitPriceMinor;
+  final Value<int?> unitCostMinor;
   final Value<int> grossMinor;
   final Value<int> lineDiscountBasisPoints;
   final Value<int> lineDiscountMinor;
@@ -8167,6 +9366,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
     this.unitCode = const Value.absent(),
     this.quantity = const Value.absent(),
     this.unitPriceMinor = const Value.absent(),
+    this.unitCostMinor = const Value.absent(),
     this.grossMinor = const Value.absent(),
     this.lineDiscountBasisPoints = const Value.absent(),
     this.lineDiscountMinor = const Value.absent(),
@@ -8189,6 +9389,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
     required String unitCode,
     required int quantity,
     required int unitPriceMinor,
+    this.unitCostMinor = const Value.absent(),
     required int grossMinor,
     required int lineDiscountBasisPoints,
     required int lineDiscountMinor,
@@ -8224,6 +9425,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
     Expression<String>? unitCode,
     Expression<int>? quantity,
     Expression<int>? unitPriceMinor,
+    Expression<int>? unitCostMinor,
     Expression<int>? grossMinor,
     Expression<int>? lineDiscountBasisPoints,
     Expression<int>? lineDiscountMinor,
@@ -8246,6 +9448,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
       if (unitCode != null) 'unit_code': unitCode,
       if (quantity != null) 'quantity': quantity,
       if (unitPriceMinor != null) 'unit_price_minor': unitPriceMinor,
+      if (unitCostMinor != null) 'unit_cost_minor': unitCostMinor,
       if (grossMinor != null) 'gross_minor': grossMinor,
       if (lineDiscountBasisPoints != null)
         'line_discount_basis_points': lineDiscountBasisPoints,
@@ -8274,6 +9477,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
     Value<String>? unitCode,
     Value<int>? quantity,
     Value<int>? unitPriceMinor,
+    Value<int?>? unitCostMinor,
     Value<int>? grossMinor,
     Value<int>? lineDiscountBasisPoints,
     Value<int>? lineDiscountMinor,
@@ -8296,6 +9500,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
       unitCode: unitCode ?? this.unitCode,
       quantity: quantity ?? this.quantity,
       unitPriceMinor: unitPriceMinor ?? this.unitPriceMinor,
+      unitCostMinor: unitCostMinor ?? this.unitCostMinor,
       grossMinor: grossMinor ?? this.grossMinor,
       lineDiscountBasisPoints:
           lineDiscountBasisPoints ?? this.lineDiscountBasisPoints,
@@ -8339,6 +9544,9 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
     }
     if (unitPriceMinor.present) {
       map['unit_price_minor'] = Variable<int>(unitPriceMinor.value);
+    }
+    if (unitCostMinor.present) {
+      map['unit_cost_minor'] = Variable<int>(unitCostMinor.value);
     }
     if (grossMinor.present) {
       map['gross_minor'] = Variable<int>(grossMinor.value);
@@ -8394,6 +9602,7 @@ class SaleLineRecordsCompanion extends UpdateCompanion<SaleLineRecord> {
           ..write('unitCode: $unitCode, ')
           ..write('quantity: $quantity, ')
           ..write('unitPriceMinor: $unitPriceMinor, ')
+          ..write('unitCostMinor: $unitCostMinor, ')
           ..write('grossMinor: $grossMinor, ')
           ..write('lineDiscountBasisPoints: $lineDiscountBasisPoints, ')
           ..write('lineDiscountMinor: $lineDiscountMinor, ')
@@ -10272,6 +11481,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CatalogProductsTable catalogProducts = $CatalogProductsTable(
     this,
   );
+  late final $ProductCostRecordsTable productCostRecords =
+      $ProductCostRecordsTable(this);
+  late final $ProductPriceRecordsTable productPriceRecords =
+      $ProductPriceRecordsTable(this);
   late final $CatalogBarcodesTable catalogBarcodes = $CatalogBarcodesTable(
     this,
   );
@@ -10300,6 +11513,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     storeProfiles,
     catalogCategories,
     catalogProducts,
+    productCostRecords,
+    productPriceRecords,
     catalogBarcodes,
     discountRules,
     taxRuleRecords,
@@ -11428,6 +12643,7 @@ typedef $$CatalogProductsTableCreateCompanionBuilder =
       required String name,
       Value<String?> categoryId,
       required int priceMinor,
+      Value<int?> costMinor,
       Value<int> stockSteps,
       Value<int> reservedSteps,
       required String currencyCode,
@@ -11448,6 +12664,7 @@ typedef $$CatalogProductsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> categoryId,
       Value<int> priceMinor,
+      Value<int?> costMinor,
       Value<int> stockSteps,
       Value<int> reservedSteps,
       Value<String> currencyCode,
@@ -11487,6 +12704,51 @@ final class $$CatalogProductsTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$ProductCostRecordsTable, List<ProductCostRecord>>
+  _productCostRecordsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.productCostRecords,
+        aliasName: 'catalog_products__id__product_cost_records__product_id',
+      );
+
+  $$ProductCostRecordsTableProcessedTableManager get productCostRecordsRefs {
+    final manager = $$ProductCostRecordsTableTableManager(
+      $_db,
+      $_db.productCostRecords,
+    ).filter((f) => f.productId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _productCostRecordsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $ProductPriceRecordsTable,
+    List<ProductPriceRecord>
+  >
+  _productPriceRecordsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.productPriceRecords,
+        aliasName: 'catalog_products__id__product_price_records__product_id',
+      );
+
+  $$ProductPriceRecordsTableProcessedTableManager get productPriceRecordsRefs {
+    final manager = $$ProductPriceRecordsTableTableManager(
+      $_db,
+      $_db.productPriceRecords,
+    ).filter((f) => f.productId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _productPriceRecordsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -11532,6 +12794,11 @@ class $$CatalogProductsTableFilterComposer
 
   ColumnFilters<int> get priceMinor => $composableBuilder(
     column: $table.priceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMinor => $composableBuilder(
+    column: $table.costMinor,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11618,6 +12885,56 @@ class $$CatalogProductsTableFilterComposer
     return composer;
   }
 
+  Expression<bool> productCostRecordsRefs(
+    Expression<bool> Function($$ProductCostRecordsTableFilterComposer f) f,
+  ) {
+    final $$ProductCostRecordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.productCostRecords,
+      getReferencedColumn: (t) => t.productId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductCostRecordsTableFilterComposer(
+            $db: $db,
+            $table: $db.productCostRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> productPriceRecordsRefs(
+    Expression<bool> Function($$ProductPriceRecordsTableFilterComposer f) f,
+  ) {
+    final $$ProductPriceRecordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.productPriceRecords,
+      getReferencedColumn: (t) => t.productId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductPriceRecordsTableFilterComposer(
+            $db: $db,
+            $table: $db.productPriceRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<bool> catalogBarcodesRefs(
     Expression<bool> Function($$CatalogBarcodesTableFilterComposer f) f,
   ) {
@@ -11665,6 +12982,11 @@ class $$CatalogProductsTableOrderingComposer
 
   ColumnOrderings<int> get priceMinor => $composableBuilder(
     column: $table.priceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMinor => $composableBuilder(
+    column: $table.costMinor,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -11772,6 +13094,9 @@ class $$CatalogProductsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get costMinor =>
+      $composableBuilder(column: $table.costMinor, builder: (column) => column);
+
   GeneratedColumn<int> get stockSteps => $composableBuilder(
     column: $table.stockSteps,
     builder: (column) => column,
@@ -11842,6 +13167,58 @@ class $$CatalogProductsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> productCostRecordsRefs<T extends Object>(
+    Expression<T> Function($$ProductCostRecordsTableAnnotationComposer a) f,
+  ) {
+    final $$ProductCostRecordsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.productCostRecords,
+          getReferencedColumn: (t) => t.productId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ProductCostRecordsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.productCostRecords,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> productPriceRecordsRefs<T extends Object>(
+    Expression<T> Function($$ProductPriceRecordsTableAnnotationComposer a) f,
+  ) {
+    final $$ProductPriceRecordsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.productPriceRecords,
+          getReferencedColumn: (t) => t.productId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ProductPriceRecordsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.productPriceRecords,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> catalogBarcodesRefs<T extends Object>(
     Expression<T> Function($$CatalogBarcodesTableAnnotationComposer a) f,
   ) {
@@ -11881,7 +13258,12 @@ class $$CatalogProductsTableTableManager
           $$CatalogProductsTableUpdateCompanionBuilder,
           (CatalogProduct, $$CatalogProductsTableReferences),
           CatalogProduct,
-          PrefetchHooks Function({bool categoryId, bool catalogBarcodesRefs})
+          PrefetchHooks Function({
+            bool categoryId,
+            bool productCostRecordsRefs,
+            bool productPriceRecordsRefs,
+            bool catalogBarcodesRefs,
+          })
         > {
   $$CatalogProductsTableTableManager(
     _$AppDatabase db,
@@ -11902,6 +13284,7 @@ class $$CatalogProductsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<int> priceMinor = const Value.absent(),
+                Value<int?> costMinor = const Value.absent(),
                 Value<int> stockSteps = const Value.absent(),
                 Value<int> reservedSteps = const Value.absent(),
                 Value<String> currencyCode = const Value.absent(),
@@ -11920,6 +13303,7 @@ class $$CatalogProductsTableTableManager
                 name: name,
                 categoryId: categoryId,
                 priceMinor: priceMinor,
+                costMinor: costMinor,
                 stockSteps: stockSteps,
                 reservedSteps: reservedSteps,
                 currencyCode: currencyCode,
@@ -11940,6 +13324,7 @@ class $$CatalogProductsTableTableManager
                 required String name,
                 Value<String?> categoryId = const Value.absent(),
                 required int priceMinor,
+                Value<int?> costMinor = const Value.absent(),
                 Value<int> stockSteps = const Value.absent(),
                 Value<int> reservedSteps = const Value.absent(),
                 required String currencyCode,
@@ -11958,6 +13343,7 @@ class $$CatalogProductsTableTableManager
                 name: name,
                 categoryId: categoryId,
                 priceMinor: priceMinor,
+                costMinor: costMinor,
                 stockSteps: stockSteps,
                 reservedSteps: reservedSteps,
                 currencyCode: currencyCode,
@@ -11981,10 +13367,17 @@ class $$CatalogProductsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({categoryId = false, catalogBarcodesRefs = false}) {
+              ({
+                categoryId = false,
+                productCostRecordsRefs = false,
+                productPriceRecordsRefs = false,
+                catalogBarcodesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (productCostRecordsRefs) db.productCostRecords,
+                    if (productPriceRecordsRefs) db.productPriceRecords,
                     if (catalogBarcodesRefs) db.catalogBarcodes,
                   ],
                   addJoins:
@@ -12019,6 +13412,46 @@ class $$CatalogProductsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (productCostRecordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CatalogProduct,
+                          $CatalogProductsTable,
+                          ProductCostRecord,
+                          $ProductCostRecordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CatalogProductsTableReferences
+                              ._productCostRecordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CatalogProductsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).productCostRecordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'product_id',
+                          typedResults: items,
+                        ),
+                      if (productPriceRecordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CatalogProduct,
+                          $CatalogProductsTable,
+                          ProductPriceRecord,
+                          $ProductPriceRecordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CatalogProductsTableReferences
+                              ._productPriceRecordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CatalogProductsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).productPriceRecordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'product_id',
+                          typedResults: items,
+                        ),
                       if (catalogBarcodesRefs)
                         await $_getPrefetchedDataByColumns<
                           CatalogProduct,
@@ -12059,7 +13492,816 @@ typedef $$CatalogProductsTableProcessedTableManager =
       $$CatalogProductsTableUpdateCompanionBuilder,
       (CatalogProduct, $$CatalogProductsTableReferences),
       CatalogProduct,
-      PrefetchHooks Function({bool categoryId, bool catalogBarcodesRefs})
+      PrefetchHooks Function({
+        bool categoryId,
+        bool productCostRecordsRefs,
+        bool productPriceRecordsRefs,
+        bool catalogBarcodesRefs,
+      })
+    >;
+typedef $$ProductCostRecordsTableCreateCompanionBuilder =
+    ProductCostRecordsCompanion Function({
+      Value<int> id,
+      required String productId,
+      Value<int?> costMinor,
+      required String currencyCode,
+      required int currencyFractionDigits,
+      required String unitCode,
+      required int recordedAt,
+      required String deviceId,
+    });
+typedef $$ProductCostRecordsTableUpdateCompanionBuilder =
+    ProductCostRecordsCompanion Function({
+      Value<int> id,
+      Value<String> productId,
+      Value<int?> costMinor,
+      Value<String> currencyCode,
+      Value<int> currencyFractionDigits,
+      Value<String> unitCode,
+      Value<int> recordedAt,
+      Value<String> deviceId,
+    });
+
+final class $$ProductCostRecordsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ProductCostRecordsTable,
+          ProductCostRecord
+        > {
+  $$ProductCostRecordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CatalogProductsTable _productIdTable(_$AppDatabase db) => db
+      .catalogProducts
+      .createAlias('product_cost_records__product_id__catalog_products__id');
+
+  $$CatalogProductsTableProcessedTableManager get productId {
+    final $_column = $_itemColumn<String>('product_id')!;
+
+    final manager = $$CatalogProductsTableTableManager(
+      $_db,
+      $_db.catalogProducts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_productIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ProductCostRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProductCostRecordsTable> {
+  $$ProductCostRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get costMinor => $composableBuilder(
+    column: $table.costMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CatalogProductsTableFilterComposer get productId {
+    final $$CatalogProductsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableFilterComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductCostRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProductCostRecordsTable> {
+  $$ProductCostRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get costMinor => $composableBuilder(
+    column: $table.costMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CatalogProductsTableOrderingComposer get productId {
+    final $$CatalogProductsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableOrderingComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductCostRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProductCostRecordsTable> {
+  $$ProductCostRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get costMinor =>
+      $composableBuilder(column: $table.costMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unitCode =>
+      $composableBuilder(column: $table.unitCode, builder: (column) => column);
+
+  GeneratedColumn<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  $$CatalogProductsTableAnnotationComposer get productId {
+    final $$CatalogProductsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductCostRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProductCostRecordsTable,
+          ProductCostRecord,
+          $$ProductCostRecordsTableFilterComposer,
+          $$ProductCostRecordsTableOrderingComposer,
+          $$ProductCostRecordsTableAnnotationComposer,
+          $$ProductCostRecordsTableCreateCompanionBuilder,
+          $$ProductCostRecordsTableUpdateCompanionBuilder,
+          (ProductCostRecord, $$ProductCostRecordsTableReferences),
+          ProductCostRecord,
+          PrefetchHooks Function({bool productId})
+        > {
+  $$ProductCostRecordsTableTableManager(
+    _$AppDatabase db,
+    $ProductCostRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductCostRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProductCostRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProductCostRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> productId = const Value.absent(),
+                Value<int?> costMinor = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<int> currencyFractionDigits = const Value.absent(),
+                Value<String> unitCode = const Value.absent(),
+                Value<int> recordedAt = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+              }) => ProductCostRecordsCompanion(
+                id: id,
+                productId: productId,
+                costMinor: costMinor,
+                currencyCode: currencyCode,
+                currencyFractionDigits: currencyFractionDigits,
+                unitCode: unitCode,
+                recordedAt: recordedAt,
+                deviceId: deviceId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String productId,
+                Value<int?> costMinor = const Value.absent(),
+                required String currencyCode,
+                required int currencyFractionDigits,
+                required String unitCode,
+                required int recordedAt,
+                required String deviceId,
+              }) => ProductCostRecordsCompanion.insert(
+                id: id,
+                productId: productId,
+                costMinor: costMinor,
+                currencyCode: currencyCode,
+                currencyFractionDigits: currencyFractionDigits,
+                unitCode: unitCode,
+                recordedAt: recordedAt,
+                deviceId: deviceId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProductCostRecordsTable, ProductCostRecord>(
+                    table,
+                  ),
+                  $$ProductCostRecordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({productId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (productId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.productId,
+                        referencedTable: $$ProductCostRecordsTableReferences
+                            ._productIdTable(db),
+                        referencedColumn: $$ProductCostRecordsTableReferences
+                            ._productIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ProductCostRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProductCostRecordsTable,
+      ProductCostRecord,
+      $$ProductCostRecordsTableFilterComposer,
+      $$ProductCostRecordsTableOrderingComposer,
+      $$ProductCostRecordsTableAnnotationComposer,
+      $$ProductCostRecordsTableCreateCompanionBuilder,
+      $$ProductCostRecordsTableUpdateCompanionBuilder,
+      (ProductCostRecord, $$ProductCostRecordsTableReferences),
+      ProductCostRecord,
+      PrefetchHooks Function({bool productId})
+    >;
+typedef $$ProductPriceRecordsTableCreateCompanionBuilder =
+    ProductPriceRecordsCompanion Function({
+      Value<int> id,
+      required String productId,
+      required int priceMinor,
+      required String currencyCode,
+      required int currencyFractionDigits,
+      required String unitCode,
+      required int recordedAt,
+      required bool isBaseline,
+      required String deviceId,
+    });
+typedef $$ProductPriceRecordsTableUpdateCompanionBuilder =
+    ProductPriceRecordsCompanion Function({
+      Value<int> id,
+      Value<String> productId,
+      Value<int> priceMinor,
+      Value<String> currencyCode,
+      Value<int> currencyFractionDigits,
+      Value<String> unitCode,
+      Value<int> recordedAt,
+      Value<bool> isBaseline,
+      Value<String> deviceId,
+    });
+
+final class $$ProductPriceRecordsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ProductPriceRecordsTable,
+          ProductPriceRecord
+        > {
+  $$ProductPriceRecordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CatalogProductsTable _productIdTable(_$AppDatabase db) => db
+      .catalogProducts
+      .createAlias('product_price_records__product_id__catalog_products__id');
+
+  $$CatalogProductsTableProcessedTableManager get productId {
+    final $_column = $_itemColumn<String>('product_id')!;
+
+    final manager = $$CatalogProductsTableTableManager(
+      $_db,
+      $_db.catalogProducts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_productIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ProductPriceRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProductPriceRecordsTable> {
+  $$ProductPriceRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isBaseline => $composableBuilder(
+    column: $table.isBaseline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CatalogProductsTableFilterComposer get productId {
+    final $$CatalogProductsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableFilterComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductPriceRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProductPriceRecordsTable> {
+  $$ProductPriceRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitCode => $composableBuilder(
+    column: $table.unitCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isBaseline => $composableBuilder(
+    column: $table.isBaseline,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CatalogProductsTableOrderingComposer get productId {
+    final $$CatalogProductsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableOrderingComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductPriceRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProductPriceRecordsTable> {
+  $$ProductPriceRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get currencyFractionDigits => $composableBuilder(
+    column: $table.currencyFractionDigits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unitCode =>
+      $composableBuilder(column: $table.unitCode, builder: (column) => column);
+
+  GeneratedColumn<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isBaseline => $composableBuilder(
+    column: $table.isBaseline,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  $$CatalogProductsTableAnnotationComposer get productId {
+    final $$CatalogProductsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productId,
+      referencedTable: $db.catalogProducts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogProductsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.catalogProducts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProductPriceRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProductPriceRecordsTable,
+          ProductPriceRecord,
+          $$ProductPriceRecordsTableFilterComposer,
+          $$ProductPriceRecordsTableOrderingComposer,
+          $$ProductPriceRecordsTableAnnotationComposer,
+          $$ProductPriceRecordsTableCreateCompanionBuilder,
+          $$ProductPriceRecordsTableUpdateCompanionBuilder,
+          (ProductPriceRecord, $$ProductPriceRecordsTableReferences),
+          ProductPriceRecord,
+          PrefetchHooks Function({bool productId})
+        > {
+  $$ProductPriceRecordsTableTableManager(
+    _$AppDatabase db,
+    $ProductPriceRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductPriceRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProductPriceRecordsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProductPriceRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> productId = const Value.absent(),
+                Value<int> priceMinor = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<int> currencyFractionDigits = const Value.absent(),
+                Value<String> unitCode = const Value.absent(),
+                Value<int> recordedAt = const Value.absent(),
+                Value<bool> isBaseline = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+              }) => ProductPriceRecordsCompanion(
+                id: id,
+                productId: productId,
+                priceMinor: priceMinor,
+                currencyCode: currencyCode,
+                currencyFractionDigits: currencyFractionDigits,
+                unitCode: unitCode,
+                recordedAt: recordedAt,
+                isBaseline: isBaseline,
+                deviceId: deviceId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String productId,
+                required int priceMinor,
+                required String currencyCode,
+                required int currencyFractionDigits,
+                required String unitCode,
+                required int recordedAt,
+                required bool isBaseline,
+                required String deviceId,
+              }) => ProductPriceRecordsCompanion.insert(
+                id: id,
+                productId: productId,
+                priceMinor: priceMinor,
+                currencyCode: currencyCode,
+                currencyFractionDigits: currencyFractionDigits,
+                unitCode: unitCode,
+                recordedAt: recordedAt,
+                isBaseline: isBaseline,
+                deviceId: deviceId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProductPriceRecordsTable, ProductPriceRecord>(
+                    table,
+                  ),
+                  $$ProductPriceRecordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({productId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (productId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.productId,
+                        referencedTable: $$ProductPriceRecordsTableReferences
+                            ._productIdTable(db),
+                        referencedColumn: $$ProductPriceRecordsTableReferences
+                            ._productIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ProductPriceRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProductPriceRecordsTable,
+      ProductPriceRecord,
+      $$ProductPriceRecordsTableFilterComposer,
+      $$ProductPriceRecordsTableOrderingComposer,
+      $$ProductPriceRecordsTableAnnotationComposer,
+      $$ProductPriceRecordsTableCreateCompanionBuilder,
+      $$ProductPriceRecordsTableUpdateCompanionBuilder,
+      (ProductPriceRecord, $$ProductPriceRecordsTableReferences),
+      ProductPriceRecord,
+      PrefetchHooks Function({bool productId})
     >;
 typedef $$CatalogBarcodesTableCreateCompanionBuilder =
     CatalogBarcodesCompanion Function({
@@ -15605,6 +17847,7 @@ typedef $$SaleLineRecordsTableCreateCompanionBuilder =
       required String unitCode,
       required int quantity,
       required int unitPriceMinor,
+      Value<int?> unitCostMinor,
       required int grossMinor,
       required int lineDiscountBasisPoints,
       required int lineDiscountMinor,
@@ -15628,6 +17871,7 @@ typedef $$SaleLineRecordsTableUpdateCompanionBuilder =
       Value<String> unitCode,
       Value<int> quantity,
       Value<int> unitPriceMinor,
+      Value<int?> unitCostMinor,
       Value<int> grossMinor,
       Value<int> lineDiscountBasisPoints,
       Value<int> lineDiscountMinor,
@@ -15710,6 +17954,11 @@ class $$SaleLineRecordsTableFilterComposer
 
   ColumnFilters<int> get unitPriceMinor => $composableBuilder(
     column: $table.unitPriceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitCostMinor => $composableBuilder(
+    column: $table.unitCostMinor,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15836,6 +18085,11 @@ class $$SaleLineRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get unitCostMinor => $composableBuilder(
+    column: $table.unitCostMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get grossMinor => $composableBuilder(
     column: $table.grossMinor,
     builder: (column) => ColumnOrderings(column),
@@ -15949,6 +18203,11 @@ class $$SaleLineRecordsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get unitCostMinor => $composableBuilder(
+    column: $table.unitCostMinor,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get grossMinor => $composableBuilder(
     column: $table.grossMinor,
     builder: (column) => column,
@@ -16058,6 +18317,7 @@ class $$SaleLineRecordsTableTableManager
                 Value<String> unitCode = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
                 Value<int> unitPriceMinor = const Value.absent(),
+                Value<int?> unitCostMinor = const Value.absent(),
                 Value<int> grossMinor = const Value.absent(),
                 Value<int> lineDiscountBasisPoints = const Value.absent(),
                 Value<int> lineDiscountMinor = const Value.absent(),
@@ -16079,6 +18339,7 @@ class $$SaleLineRecordsTableTableManager
                 unitCode: unitCode,
                 quantity: quantity,
                 unitPriceMinor: unitPriceMinor,
+                unitCostMinor: unitCostMinor,
                 grossMinor: grossMinor,
                 lineDiscountBasisPoints: lineDiscountBasisPoints,
                 lineDiscountMinor: lineDiscountMinor,
@@ -16102,6 +18363,7 @@ class $$SaleLineRecordsTableTableManager
                 required String unitCode,
                 required int quantity,
                 required int unitPriceMinor,
+                Value<int?> unitCostMinor = const Value.absent(),
                 required int grossMinor,
                 required int lineDiscountBasisPoints,
                 required int lineDiscountMinor,
@@ -16123,6 +18385,7 @@ class $$SaleLineRecordsTableTableManager
                 unitCode: unitCode,
                 quantity: quantity,
                 unitPriceMinor: unitPriceMinor,
+                unitCostMinor: unitCostMinor,
                 grossMinor: grossMinor,
                 lineDiscountBasisPoints: lineDiscountBasisPoints,
                 lineDiscountMinor: lineDiscountMinor,
@@ -17677,6 +19940,10 @@ class $AppDatabaseManager {
       $$CatalogCategoriesTableTableManager(_db, _db.catalogCategories);
   $$CatalogProductsTableTableManager get catalogProducts =>
       $$CatalogProductsTableTableManager(_db, _db.catalogProducts);
+  $$ProductCostRecordsTableTableManager get productCostRecords =>
+      $$ProductCostRecordsTableTableManager(_db, _db.productCostRecords);
+  $$ProductPriceRecordsTableTableManager get productPriceRecords =>
+      $$ProductPriceRecordsTableTableManager(_db, _db.productPriceRecords);
   $$CatalogBarcodesTableTableManager get catalogBarcodes =>
       $$CatalogBarcodesTableTableManager(_db, _db.catalogBarcodes);
   $$DiscountRulesTableTableManager get discountRules =>

@@ -57,6 +57,7 @@ typedef SaleLineSnapshot = ({
   QuantityUnit unit,
   int quantity,
   Money unitPrice,
+  Money? unitCost,
   Money gross,
   int lineDiscountBasisPoints,
   Money lineDiscount,
@@ -91,6 +92,10 @@ final class SaleQuote {
     final ids = <String>{};
     for (final line in lines) {
       final quantity = ExactQuantity(line.quantity, line.unit);
+      final cost = line.unitCost;
+      if (cost != null && (cost.currency != currency || cost.minorUnits < 0)) {
+        throw const FormatException('Invalid sale cost snapshot');
+      }
       if (line.productId.isEmpty ||
           !ids.add(line.productId) ||
           line.unitPrice.currency != currency ||
@@ -194,6 +199,7 @@ abstract final class SaleQuoteEngine {
     required Iterable<PromotionRule> promotions,
     required Iterable<TaxRule> taxes,
     required int nowUtcMs,
+    Map<String, Money> unitCosts = const {},
   }) {
     if (draft.storeId != store.id ||
         store.currencyCode != pack.currency.code ||
@@ -252,6 +258,7 @@ abstract final class SaleQuoteEngine {
             unit: allocation.line.unit,
             quantity: allocation.line.quantity,
             unitPrice: allocation.line.unitPrice,
+            unitCost: unitCosts[allocation.line.productId],
             gross: allocation.line.gross,
             lineDiscountBasisPoints: allocation.line.discount.basisPoints,
             lineDiscount: allocation.line.discountAmount,

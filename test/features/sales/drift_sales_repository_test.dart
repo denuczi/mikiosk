@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -20,6 +21,7 @@ import 'package:mikiosk/features/sales/domain/price_calculation.dart';
 import 'package:mikiosk/features/sales/domain/sale_history_filter.dart';
 import 'package:mikiosk/features/sales/domain/sale_payments.dart';
 import 'package:mikiosk/features/sales/domain/sale_quote.dart';
+import 'package:mikiosk/features/sales/domain/sale_profitability.dart';
 import 'package:mikiosk/features/sales/domain/saved_draft.dart';
 import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
 import 'package:mikiosk/features/settings/domain/store_configuration.dart';
@@ -184,6 +186,165 @@ void main() {
     },
   );
 
+  test(
+    'cost snapshot is frozen before receiving payment and survives restart',
+    () async {
+      await makeDraft();
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(601)));
+      final quote = await sales.prepare(storeId);
+      expect(quote.lines.single.unitCost?.minorUnits, 601);
+      final profit = SaleProfitability.of(quote);
+      expect(profit.costOfGoods?.minorUnits, 225); // 0.375 × 601, rounded once.
+      expect(profit.grossProfit?.minorUnits, 150);
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(800)));
+      await expectLater(
+        sales.begin(quote, cash(quote)),
+        throwsA(isA<CheckoutException>()),
+      );
+      final current = await sales.prepare(storeId);
+      final attempt = await sales.begin(current, cash(current));
+      await sales.confirmPayment(storeId, attempt.id, 0);
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(900)));
+      await db.close();
+      open();
+      final recorded = await sales.complete(storeId, attempt.id);
+      expect(recorded.quote.lines.single.unitCost?.minorUnits, 800);
+      expect(SaleProfitability.of(recorded.quote).grossProfit?.minorUnits, 75);
+      expect((await sales.complete(storeId, attempt.id)).id, recorded.id);
+      expect(
+        (await sales.find(storeId, recorded.id))!.quote.matches(current),
+        isTrue,
+      );
+      expect(await balance(), (stock: 9625, reserved: 0));
+      await expectLater(
+        db.customStatement('UPDATE sale_line_records SET unit_cost_minor = 0'),
+        throwsA(isA<Exception>()),
+      );
+    },
+  );
+
+  test('unknown costs are not zero and zero cost is valid', () async {
+    await makeDraft();
+    final unknown = SaleProfitability.of(await sales.prepare(storeId));
+    expect(unknown.missingCostLines, 1);
+    expect(unknown.costOfGoods, isNull);
+    expect(unknown.grossProfit, isNull);
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(costMinor: Value(0)));
+    final zero = SaleProfitability.of(await sales.prepare(storeId));
+    expect(zero.missingCostLines, 0);
+    expect(zero.costOfGoods?.minorUnits, 0);
+    expect(zero.grossProfit?.minorUnits, 375);
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(costMinor: Value(2000)));
+    expect(
+      SaleProfitability.of(await sales.prepare(storeId))
+          .grossProfit
+          ?.minorUnits,
+      -375,
+    );
+  });
+
+  test(
+    'v12 upgrade records an initial price without changing cost or sales',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final original = await sales.finalize(quote, cash(quote));
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(250)));
+      await db.close();
+      final legacy = sqlite3.open(file.path);
+      try {
+        removeV13Prices(legacy);
+        legacy.execute('PRAGMA user_version = 12');
+      } finally {
+        legacy.close();
+        open();
+      }
+      expect(
+        (await sales.find(storeId, original.id))!.quote.lines.single.unitCost,
+        isNull,
+      );
+      final price = await db.select(db.productPriceRecords).getSingle();
+      expect(price.priceMinor, 1000);
+      expect(price.isBaseline, isTrue);
+      expect(
+        (await db.select(db.productCostRecords).getSingle()).costMinor,
+        250,
+      );
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(priceMinor: Value(1100)));
+      expect(
+        (await db.select(db.productPriceRecords).get()).map(
+          (row) => row.priceMinor,
+        ),
+        unorderedEquals([1000, 1100]),
+      );
+    },
+  );
+
+  test('v11 migration keeps historical and pending costs unknown', () async {
+    await makeDraft();
+    final first = await sales.prepare(storeId);
+    final original = await sales.finalize(first, cash(first));
+    await makeDraft();
+    final next = await sales.prepare(storeId);
+    final attempt = await sales.begin(next, cash(next));
+    await sales.confirmPayment(storeId, attempt.id, 0);
+    await db.close();
+    final legacy = sqlite3.open(file.path);
+    try {
+      removeV12Costs(legacy);
+      final row = legacy.select(
+        'SELECT payload FROM checkout_attempt_records WHERE id = ?',
+        [attempt.id],
+      ).single;
+      final payload =
+          jsonDecode(row['payload'] as String) as Map<String, Object?>;
+      for (final line in payload['lines'] as List<Object?>) {
+        (line as Map<String, Object?>).remove('unit_cost_minor');
+      }
+      legacy.execute(
+        'UPDATE checkout_attempt_records SET payload = ? WHERE id = ?',
+        [jsonEncode(payload), attempt.id],
+      );
+      legacy.execute('PRAGMA user_version = 11');
+    } finally {
+      legacy.close();
+      open();
+    }
+    expect(
+      (await sales.find(storeId, original.id))!.quote.lines.single.unitCost,
+      isNull,
+    );
+    expect((await sales.pending(storeId))!.quote.lines.single.unitCost, isNull);
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(costMinor: Value(500)));
+    final recovered = await sales.complete(storeId, attempt.id);
+    expect(recovered.quote.lines.single.unitCost, isNull);
+    expect(SaleProfitability.of(recovered.quote).grossProfit, isNull);
+    expect(await balance(), (stock: 9250, reserved: 0));
+    expect(db.schemaVersion, 13);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      13,
+    );
+  });
+
   test('sale snapshots and change survive restart and replay', () async {
     await makeDraft();
     await DriftTaxRepository(db).create(
@@ -285,6 +446,9 @@ void main() {
 
   test('included tax, manual discount and mixed tender reconcile', () async {
     final draft = await makeDraft();
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(costMinor: Value(400)));
     await drafts.saveActive(
       SavedDraft(
         id: draft.id,
@@ -315,6 +479,10 @@ void main() {
     expect(quote.header.includedTax.minorUnits, 50);
     expect(quote.header.addedTax.minorUnits, 0);
     expect(quote.header.total.minorUnits, 300);
+    final profit = SaleProfitability.of(quote);
+    expect(profit.netRevenue.minorUnits, 250);
+    expect(profit.costOfGoods?.minorUnits, 150);
+    expect(profit.grossProfit?.minorUnits, 100);
     final sale = await sales.finalize(quote, [
       PaymentInput(
         kind: PaymentKind.cash,
@@ -868,7 +1036,7 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 11);
+    expect(db.schemaVersion, 13);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -921,6 +1089,6 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 11);
+    expect(db.schemaVersion, 13);
   });
 }

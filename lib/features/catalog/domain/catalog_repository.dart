@@ -1,9 +1,24 @@
 import 'catalog_models.dart';
+import 'product_cost_history.dart';
 
 /// Catalog storage contract. No Flutter widgets or persistence types cross it.
 abstract interface class CatalogRepository {
   /// Listen only to a bounded window. Filtering and counting run in SQLite.
   Stream<CatalogPage> watchPage(CatalogPageQuery query);
+
+  /// Bounded, newest-first acquisition-cost history for a product.
+  Future<List<ProductCostEntry>> costHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  });
+
+  /// Bounded, newest-first selling-price history.
+  Future<List<ProductPriceEntry>> priceHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  });
 
   /// Exact, indexed barcode lookup does not materialize the entire catalog.
   Future<CatalogItem?> findSellableByBarcode(String barcode);

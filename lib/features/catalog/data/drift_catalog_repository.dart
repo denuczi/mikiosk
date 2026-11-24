@@ -7,6 +7,7 @@ import '../../../core/domain/quantity.dart';
 import '../domain/catalog_models.dart';
 import '../domain/catalog_repository.dart';
 import '../domain/stock_quantity.dart';
+import '../domain/product_cost_history.dart';
 
 /// Converts domain commands to versioned SQLite writes. Product and barcode
 /// changes share one transaction; a conflicting barcode never creates a
@@ -38,7 +39,7 @@ final class DriftCatalogRepository implements CatalogRepository {
           '(SELECT revision FROM catalog_selection_revision) AS revision '
           'FROM catalog_products p WHERE ${predicate.sql}'
           ') meta LEFT JOIN ('
-          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
           'p.image_path, p.is_active, p.row_version, p.stock_steps, '
           'p.reserved_steps, b.value AS barcode '
@@ -73,7 +74,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     if (barcode.isEmpty) return null;
     final rows = await _database
         .customSelect(
-          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
           'p.image_path, p.is_active, p.row_version, p.stock_steps, p.reserved_steps, b.value AS barcode '
           'FROM catalog_barcodes b '
@@ -91,7 +92,7 @@ final class DriftCatalogRepository implements CatalogRepository {
   Future<CatalogItem?> findSellableById(String productId) async {
     final row = await _database
         .customSelect(
-          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
           'p.image_path, p.is_active, p.row_version, p.stock_steps, p.reserved_steps, b.value AS barcode '
           'FROM catalog_products p '
@@ -166,6 +167,11 @@ final class DriftCatalogRepository implements CatalogRepository {
         row.read<int>('currency_fraction_digits'),
       ),
     ),
+    cost: _cost(
+      row.readNullable<int>('cost_minor'),
+      row.read<String>('currency_code'),
+      row.read<int>('currency_fraction_digits'),
+    ),
     barcode: row.readNullable<String>('barcode'),
     isActive: row.read<bool>('is_active'),
     rowVersion: row.read<int>('row_version'),
@@ -174,6 +180,87 @@ final class DriftCatalogRepository implements CatalogRepository {
     stockSteps: row.read<int>('stock_steps'),
     reservedSteps: row.read<int>('reserved_steps'),
   );
+
+  static Money? _cost(int? minor, String code, int digits) =>
+      minor == null ? null : Money(minor, Currency(code, digits));
+
+  @override
+  Future<List<ProductCostEntry>> costHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async {
+    if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
+      throw RangeError('Invalid cost history page');
+    }
+    final query = _database.select(_database.productCostRecords)
+      ..where(
+        (row) =>
+            row.productId.equals(productId) &
+            (beforeId == null
+                ? const Constant(true)
+                : row.id.isSmallerThanValue(beforeId)),
+      )
+      ..orderBy([(row) => OrderingTerm.desc(row.id)])
+      ..limit(limit);
+    final rows = await query.get();
+    return List.unmodifiable([
+      for (final row in rows)
+        (
+          id: row.id,
+          cost: _cost(
+            row.costMinor,
+            row.currencyCode,
+            row.currencyFractionDigits,
+          ),
+          unit: QuantityUnit.fromCode(row.unitCode),
+          recordedAtUtcMs: row.recordedAt,
+        ),
+    ]);
+  }
+
+  @override
+  Future<List<ProductPriceEntry>> priceHistory(
+    String productId, {
+    int? beforeId,
+    int limit = 30,
+  }) async {
+    if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
+      throw RangeError('Invalid price history page');
+    }
+    final query = _database.select(_database.productPriceRecords)
+      ..where(
+        (row) =>
+            row.productId.equals(productId) &
+            (beforeId == null
+                ? const Constant(true)
+                : row.id.isSmallerThanValue(beforeId)),
+      )
+      ..orderBy([(row) => OrderingTerm.desc(row.id)])
+      ..limit(limit);
+    final rows = await query.get();
+    return List.unmodifiable([
+      for (final row in rows)
+        (
+          id: row.id,
+          price: Money(
+            row.priceMinor,
+            Currency(row.currencyCode, row.currencyFractionDigits),
+          ),
+          unit: QuantityUnit.fromCode(row.unitCode),
+          recordedAtUtcMs: row.recordedAt,
+          isBaseline: row.isBaseline,
+        ),
+    ]);
+  }
+
+  static void _validateCost(CatalogItem item) {
+    final cost = item.cost;
+    if (cost != null &&
+        (cost.minorUnits < 0 || cost.currency != item.price.currency)) {
+      throw const CatalogException(CatalogErrorCode.invalidCost);
+    }
+  }
 
   @override
   Stream<List<CatalogItem>> watchItems() => _watchProducts(archived: false);
@@ -215,6 +302,11 @@ final class DriftCatalogRepository implements CatalogRepository {
             price: Money(
               product.priceMinor,
               Currency(product.currencyCode, product.currencyFractionDigits),
+            ),
+            cost: _cost(
+              product.costMinor,
+              product.currencyCode,
+              product.currencyFractionDigits,
             ),
             categoryId: product.categoryId,
             barcode: barcode?.value,
@@ -635,6 +727,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      _validateCost(item);
       if (item.price.minorUnits < 0) {
         throw const CatalogException(CatalogErrorCode.invalidPrice);
       }
@@ -651,6 +744,7 @@ final class DriftCatalogRepository implements CatalogRepository {
               name: item.name,
               categoryId: Value(item.categoryId),
               priceMinor: item.price.minorUnits,
+              costMinor: Value(item.cost?.minorUnits),
               currencyCode: item.price.currency.code,
               currencyFractionDigits: item.price.currency.fractionDigits,
               unitCode: Value(item.unit.code),
@@ -676,6 +770,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      _validateCost(item);
       if (item.price.minorUnits < 0) {
         throw const CatalogException(CatalogErrorCode.invalidPrice);
       }
@@ -710,6 +805,7 @@ final class DriftCatalogRepository implements CatalogRepository {
                   name: Value(item.name),
                   categoryId: Value(item.categoryId),
                   priceMinor: Value(item.price.minorUnits),
+                  costMinor: Value(item.cost?.minorUnits),
                   currencyCode: Value(item.price.currency.code),
                   currencyFractionDigits: Value(
                     item.price.currency.fractionDigits,

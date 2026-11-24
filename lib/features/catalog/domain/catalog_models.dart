@@ -14,6 +14,7 @@ final class CatalogItem {
     required this.rowVersion,
     this.unit = QuantityUnit.each,
     this.imagePath,
+    this.cost,
     this.stockSteps = 0,
     this.reservedSteps = 0,
   });
@@ -21,6 +22,9 @@ final class CatalogItem {
   final String id;
   final String name;
   final Money price;
+
+  /// Acquisition cost per selling unit, excluding recoverable input taxes.
+  final Money? cost;
   final String? categoryId;
   final String? barcode;
   final bool isActive;
@@ -61,6 +65,7 @@ final class ProductInput {
     this.unit,
     this.imagePath,
     this.stock,
+    this.cost,
   });
 
   final String name;
@@ -76,11 +81,15 @@ final class ProductInput {
   /// The caller imports the file into managed storage before submitting.
   final String? imagePath;
   final String? stock;
+
+  /// Null preserves the same-unit cost; an empty string explicitly clears it.
+  final String? cost;
 }
 
 enum CatalogErrorCode {
   invalidName,
   invalidPrice,
+  invalidCost,
   invalidBarcode,
   duplicateBarcode,
   staleRecord,
