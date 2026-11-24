@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/catalog/presentation/product_management_screen.dart';
+import '../features/customers/presentation/customers_screen.dart';
 import '../features/promotions/presentation/promotion_management_screen.dart';
 import '../features/taxes/presentation/tax_management_screen.dart';
 import '../features/settings/domain/store_configuration.dart';
@@ -20,7 +21,14 @@ final class WorkspaceShell extends StatefulWidget {
   State<WorkspaceShell> createState() => _WorkspaceShellState();
 }
 
-enum _WorkspaceSection { sale, products, promotions, taxes, appSettings }
+enum _WorkspaceSection {
+  sale,
+  products,
+  customers,
+  promotions,
+  taxes,
+  appSettings,
+}
 
 final class _WorkspaceShellState extends State<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
@@ -68,13 +76,14 @@ final class _WorkspaceShellState extends State<WorkspaceShell> {
                                     _select(_WorkspaceSection.products),
                               ),
                             ),
-                            ExcludeFocus(
-                              excluding:
-                                  _selected != _WorkspaceSection.products,
-                              child: ProductManagementScreen(
-                                active: _selected == _WorkspaceSection.products,
-                              ),
-                            ),
+                            if (_selected == _WorkspaceSection.products)
+                              const ProductManagementScreen(active: true)
+                            else
+                              const SizedBox.shrink(),
+                            if (_selected == _WorkspaceSection.customers)
+                              const CustomersScreen()
+                            else
+                              const SizedBox.shrink(),
                             // Delay promotion-provider subscription until this section is opened.
                             // Existing cart widget tests must not open SQLite unexpectedly.
                             if (_selected == _WorkspaceSection.promotions)
@@ -165,6 +174,15 @@ final class _WorkspaceRail extends StatelessWidget {
             expanded: expanded,
             key: const Key('nav-products'),
             onTap: () => onSelect(_WorkspaceSection.products),
+          ),
+          const SizedBox(height: 8),
+          _RailDestination(
+            label: l10n.customersTitle,
+            icon: Icons.people_outline,
+            selected: selected == _WorkspaceSection.customers,
+            expanded: expanded,
+            key: const Key('nav-customers'),
+            onTap: () => onSelect(_WorkspaceSection.customers),
           ),
           const SizedBox(height: 8),
           _RailDestination(
@@ -306,6 +324,14 @@ final class _CompactNavigation extends StatelessWidget {
               selected: selected == _WorkspaceSection.products,
               onTap: () => onSelect(_WorkspaceSection.products),
             ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: const Key('nav-customers'),
+            tooltip: l10n.customersTitle,
+            isSelected: selected == _WorkspaceSection.customers,
+            onPressed: () => onSelect(_WorkspaceSection.customers),
+            icon: const Icon(Icons.people_outline),
           ),
           const SizedBox(width: 8),
           Expanded(

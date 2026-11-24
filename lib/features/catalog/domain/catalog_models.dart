@@ -14,6 +14,8 @@ final class CatalogItem {
     required this.rowVersion,
     this.unit = QuantityUnit.each,
     this.imagePath,
+    this.stockSteps = 0,
+    this.reservedSteps = 0,
   });
 
   final String id;
@@ -24,6 +26,11 @@ final class CatalogItem {
   final bool isActive;
   final int rowVersion;
   final QuantityUnit unit;
+  final int stockSteps;
+  final int reservedSteps;
+
+  int get availableSteps => stockSteps - reservedSteps;
+  bool get canSell => isActive && availableSteps > 0;
 
   /// Portable, application-managed relative reference to the primary image
   /// (e.g. `product-images/<id>.jpg`). Null when the product has no image.
@@ -53,6 +60,7 @@ final class ProductInput {
     this.isActive = true,
     this.unit,
     this.imagePath,
+    this.stock,
   });
 
   final String name;
@@ -67,6 +75,7 @@ final class ProductInput {
   /// Desired primary-image reference after the save. Null removes any image.
   /// The caller imports the file into managed storage before submitting.
   final String? imagePath;
+  final String? stock;
 }
 
 enum CatalogErrorCode {
@@ -77,6 +86,9 @@ enum CatalogErrorCode {
   staleRecord,
   invalidCategory,
   categoryHasProducts,
+  invalidStock,
+  stockUnitChange,
+  stockReserved,
 }
 
 final class CatalogException implements Exception {
@@ -87,7 +99,7 @@ final class CatalogException implements Exception {
 
 /// A bounded query for the catalog. Offset pages are deterministic thanks to
 /// sorting by case-insensitive name and then immutable product ID.
-enum CatalogPageScope { sellable, live, active, inactive, archived }
+enum CatalogPageScope { sellable, live, active, inactive, outOfStock, archived }
 
 final class CatalogPageQuery {
   const CatalogPageQuery({
@@ -118,8 +130,13 @@ final class CatalogPageQuery {
 }
 
 final class CatalogPage {
-  const CatalogPage({required this.items, required this.total});
+  const CatalogPage({
+    required this.items,
+    required this.total,
+    this.revision = 0,
+  });
 
   final List<CatalogItem> items;
   final int total;
+  final int revision;
 }

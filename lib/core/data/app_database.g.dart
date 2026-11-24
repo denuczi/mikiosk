@@ -1277,6 +1277,30 @@ class $CatalogProductsTable extends CatalogProducts
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _stockStepsMeta = const VerificationMeta(
+    'stockSteps',
+  );
+  @override
+  late final GeneratedColumn<int> stockSteps = GeneratedColumn<int>(
+    'stock_steps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _reservedStepsMeta = const VerificationMeta(
+    'reservedSteps',
+  );
+  @override
+  late final GeneratedColumn<int> reservedSteps = GeneratedColumn<int>(
+    'reserved_steps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
     'currencyCode',
   );
@@ -1405,6 +1429,8 @@ class $CatalogProductsTable extends CatalogProducts
     name,
     categoryId,
     priceMinor,
+    stockSteps,
+    reservedSteps,
     currencyCode,
     unitCode,
     imagePath,
@@ -1454,6 +1480,21 @@ class $CatalogProductsTable extends CatalogProducts
       );
     } else if (isInserting) {
       context.missing(_priceMinorMeta);
+    }
+    if (data.containsKey('stock_steps')) {
+      context.handle(
+        _stockStepsMeta,
+        stockSteps.isAcceptableOrUnknown(data['stock_steps']!, _stockStepsMeta),
+      );
+    }
+    if (data.containsKey('reserved_steps')) {
+      context.handle(
+        _reservedStepsMeta,
+        reservedSteps.isAcceptableOrUnknown(
+          data['reserved_steps']!,
+          _reservedStepsMeta,
+        ),
+      );
     }
     if (data.containsKey('currency_code')) {
       context.handle(
@@ -1558,6 +1599,14 @@ class $CatalogProductsTable extends CatalogProducts
         DriftSqlType.int,
         data['${effectivePrefix}price_minor'],
       )!,
+      stockSteps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stock_steps'],
+      )!,
+      reservedSteps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reserved_steps'],
+      )!,
       currencyCode: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}currency_code'],
@@ -1612,6 +1661,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
   final String name;
   final String? categoryId;
   final int priceMinor;
+  final int stockSteps;
+  final int reservedSteps;
   final String currencyCode;
   final String unitCode;
 
@@ -1630,6 +1681,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     required this.name,
     this.categoryId,
     required this.priceMinor,
+    required this.stockSteps,
+    required this.reservedSteps,
     required this.currencyCode,
     required this.unitCode,
     this.imagePath,
@@ -1650,6 +1703,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       map['category_id'] = Variable<String>(categoryId);
     }
     map['price_minor'] = Variable<int>(priceMinor);
+    map['stock_steps'] = Variable<int>(stockSteps);
+    map['reserved_steps'] = Variable<int>(reservedSteps);
     map['currency_code'] = Variable<String>(currencyCode);
     map['unit_code'] = Variable<String>(unitCode);
     if (!nullToAbsent || imagePath != null) {
@@ -1675,6 +1730,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ? const Value.absent()
           : Value(categoryId),
       priceMinor: Value(priceMinor),
+      stockSteps: Value(stockSteps),
+      reservedSteps: Value(reservedSteps),
       currencyCode: Value(currencyCode),
       unitCode: Value(unitCode),
       imagePath: imagePath == null && nullToAbsent
@@ -1702,6 +1759,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       name: serializer.fromJson<String>(json['name']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       priceMinor: serializer.fromJson<int>(json['priceMinor']),
+      stockSteps: serializer.fromJson<int>(json['stockSteps']),
+      reservedSteps: serializer.fromJson<int>(json['reservedSteps']),
       currencyCode: serializer.fromJson<String>(json['currencyCode']),
       unitCode: serializer.fromJson<String>(json['unitCode']),
       imagePath: serializer.fromJson<String?>(json['imagePath']),
@@ -1724,6 +1783,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       'name': serializer.toJson<String>(name),
       'categoryId': serializer.toJson<String?>(categoryId),
       'priceMinor': serializer.toJson<int>(priceMinor),
+      'stockSteps': serializer.toJson<int>(stockSteps),
+      'reservedSteps': serializer.toJson<int>(reservedSteps),
       'currencyCode': serializer.toJson<String>(currencyCode),
       'unitCode': serializer.toJson<String>(unitCode),
       'imagePath': serializer.toJson<String?>(imagePath),
@@ -1742,6 +1803,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     String? name,
     Value<String?> categoryId = const Value.absent(),
     int? priceMinor,
+    int? stockSteps,
+    int? reservedSteps,
     String? currencyCode,
     String? unitCode,
     Value<String?> imagePath = const Value.absent(),
@@ -1757,6 +1820,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     name: name ?? this.name,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     priceMinor: priceMinor ?? this.priceMinor,
+    stockSteps: stockSteps ?? this.stockSteps,
+    reservedSteps: reservedSteps ?? this.reservedSteps,
     currencyCode: currencyCode ?? this.currencyCode,
     unitCode: unitCode ?? this.unitCode,
     imagePath: imagePath.present ? imagePath.value : this.imagePath,
@@ -1779,6 +1844,12 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       priceMinor: data.priceMinor.present
           ? data.priceMinor.value
           : this.priceMinor,
+      stockSteps: data.stockSteps.present
+          ? data.stockSteps.value
+          : this.stockSteps,
+      reservedSteps: data.reservedSteps.present
+          ? data.reservedSteps.value
+          : this.reservedSteps,
       currencyCode: data.currencyCode.present
           ? data.currencyCode.value
           : this.currencyCode,
@@ -1805,6 +1876,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ..write('name: $name, ')
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
+          ..write('stockSteps: $stockSteps, ')
+          ..write('reservedSteps: $reservedSteps, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('unitCode: $unitCode, ')
           ..write('imagePath: $imagePath, ')
@@ -1825,6 +1898,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     name,
     categoryId,
     priceMinor,
+    stockSteps,
+    reservedSteps,
     currencyCode,
     unitCode,
     imagePath,
@@ -1844,6 +1919,8 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           other.name == this.name &&
           other.categoryId == this.categoryId &&
           other.priceMinor == this.priceMinor &&
+          other.stockSteps == this.stockSteps &&
+          other.reservedSteps == this.reservedSteps &&
           other.currencyCode == this.currencyCode &&
           other.unitCode == this.unitCode &&
           other.imagePath == this.imagePath &&
@@ -1861,6 +1938,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
   final Value<String> name;
   final Value<String?> categoryId;
   final Value<int> priceMinor;
+  final Value<int> stockSteps;
+  final Value<int> reservedSteps;
   final Value<String> currencyCode;
   final Value<String> unitCode;
   final Value<String?> imagePath;
@@ -1877,6 +1956,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     this.name = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.priceMinor = const Value.absent(),
+    this.stockSteps = const Value.absent(),
+    this.reservedSteps = const Value.absent(),
     this.currencyCode = const Value.absent(),
     this.unitCode = const Value.absent(),
     this.imagePath = const Value.absent(),
@@ -1894,6 +1975,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     required String name,
     this.categoryId = const Value.absent(),
     required int priceMinor,
+    this.stockSteps = const Value.absent(),
+    this.reservedSteps = const Value.absent(),
     required String currencyCode,
     this.unitCode = const Value.absent(),
     this.imagePath = const Value.absent(),
@@ -1919,6 +2002,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Expression<String>? name,
     Expression<String>? categoryId,
     Expression<int>? priceMinor,
+    Expression<int>? stockSteps,
+    Expression<int>? reservedSteps,
     Expression<String>? currencyCode,
     Expression<String>? unitCode,
     Expression<String>? imagePath,
@@ -1936,6 +2021,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       if (name != null) 'name': name,
       if (categoryId != null) 'category_id': categoryId,
       if (priceMinor != null) 'price_minor': priceMinor,
+      if (stockSteps != null) 'stock_steps': stockSteps,
+      if (reservedSteps != null) 'reserved_steps': reservedSteps,
       if (currencyCode != null) 'currency_code': currencyCode,
       if (unitCode != null) 'unit_code': unitCode,
       if (imagePath != null) 'image_path': imagePath,
@@ -1956,6 +2043,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Value<String>? name,
     Value<String?>? categoryId,
     Value<int>? priceMinor,
+    Value<int>? stockSteps,
+    Value<int>? reservedSteps,
     Value<String>? currencyCode,
     Value<String>? unitCode,
     Value<String?>? imagePath,
@@ -1973,6 +2062,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       name: name ?? this.name,
       categoryId: categoryId ?? this.categoryId,
       priceMinor: priceMinor ?? this.priceMinor,
+      stockSteps: stockSteps ?? this.stockSteps,
+      reservedSteps: reservedSteps ?? this.reservedSteps,
       currencyCode: currencyCode ?? this.currencyCode,
       unitCode: unitCode ?? this.unitCode,
       imagePath: imagePath ?? this.imagePath,
@@ -2002,6 +2093,12 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     }
     if (priceMinor.present) {
       map['price_minor'] = Variable<int>(priceMinor.value);
+    }
+    if (stockSteps.present) {
+      map['stock_steps'] = Variable<int>(stockSteps.value);
+    }
+    if (reservedSteps.present) {
+      map['reserved_steps'] = Variable<int>(reservedSteps.value);
     }
     if (currencyCode.present) {
       map['currency_code'] = Variable<String>(currencyCode.value);
@@ -2048,6 +2145,8 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
           ..write('name: $name, ')
           ..write('categoryId: $categoryId, ')
           ..write('priceMinor: $priceMinor, ')
+          ..write('stockSteps: $stockSteps, ')
+          ..write('reservedSteps: $reservedSteps, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('unitCode: $unitCode, ')
           ..write('imagePath: $imagePath, ')
@@ -8375,6 +8474,1370 @@ class CheckoutAttemptRecordsCompanion
   }
 }
 
+class $CustomerRecordsTable extends CustomerRecords
+    with TableInfo<$CustomerRecordsTable, CustomerRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomerRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 36,
+      maxTextLength: 36,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES store_profiles (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _identificationMeta = const VerificationMeta(
+    'identification',
+  );
+  @override
+  late final GeneratedColumn<String> identification = GeneratedColumn<String>(
+    'identification',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addressMeta = const VerificationMeta(
+    'address',
+  );
+  @override
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+    'address',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
+  @override
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 3,
+      maxTextLength: 3,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fractionDigitsMeta = const VerificationMeta(
+    'fractionDigits',
+  );
+  @override
+  late final GeneratedColumn<int> fractionDigits = GeneratedColumn<int>(
+    'fraction_digits',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _balanceMinorMeta = const VerificationMeta(
+    'balanceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> balanceMinor = GeneratedColumn<int>(
+    'balance_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rowVersionMeta = const VerificationMeta(
+    'rowVersion',
+  );
+  @override
+  late final GeneratedColumn<int> rowVersion = GeneratedColumn<int>(
+    'row_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    storeId,
+    name,
+    identification,
+    address,
+    phone,
+    email,
+    currencyCode,
+    fractionDigits,
+    balanceMinor,
+    createdAt,
+    updatedAt,
+    rowVersion,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'customer_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomerRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storeIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('identification')) {
+      context.handle(
+        _identificationMeta,
+        identification.isAcceptableOrUnknown(
+          data['identification']!,
+          _identificationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('address')) {
+      context.handle(
+        _addressMeta,
+        address.isAcceptableOrUnknown(data['address']!, _addressMeta),
+      );
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+        _phoneMeta,
+        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
+      );
+    }
+    if (data.containsKey('email')) {
+      context.handle(
+        _emailMeta,
+        email.isAcceptableOrUnknown(data['email']!, _emailMeta),
+      );
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('fraction_digits')) {
+      context.handle(
+        _fractionDigitsMeta,
+        fractionDigits.isAcceptableOrUnknown(
+          data['fraction_digits']!,
+          _fractionDigitsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fractionDigitsMeta);
+    }
+    if (data.containsKey('balance_minor')) {
+      context.handle(
+        _balanceMinorMeta,
+        balanceMinor.isAcceptableOrUnknown(
+          data['balance_minor']!,
+          _balanceMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('row_version')) {
+      context.handle(
+        _rowVersionMeta,
+        rowVersion.isAcceptableOrUnknown(data['row_version']!, _rowVersionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rowVersionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomerRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomerRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      identification: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}identification'],
+      ),
+      address: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}address'],
+      ),
+      phone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phone'],
+      ),
+      email: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}email'],
+      ),
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      fractionDigits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fraction_digits'],
+      )!,
+      balanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_minor'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      rowVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}row_version'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomerRecordsTable createAlias(String alias) {
+    return $CustomerRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomerRecord extends DataClass implements Insertable<CustomerRecord> {
+  final String id;
+  final String storeId;
+  final String name;
+  final String? identification;
+  final String? address;
+  final String? phone;
+  final String? email;
+  final String currencyCode;
+  final int fractionDigits;
+  final int balanceMinor;
+  final int createdAt;
+  final int updatedAt;
+  final int rowVersion;
+  const CustomerRecord({
+    required this.id,
+    required this.storeId,
+    required this.name,
+    this.identification,
+    this.address,
+    this.phone,
+    this.email,
+    required this.currencyCode,
+    required this.fractionDigits,
+    required this.balanceMinor,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.rowVersion,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['store_id'] = Variable<String>(storeId);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || identification != null) {
+      map['identification'] = Variable<String>(identification);
+    }
+    if (!nullToAbsent || address != null) {
+      map['address'] = Variable<String>(address);
+    }
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
+    if (!nullToAbsent || email != null) {
+      map['email'] = Variable<String>(email);
+    }
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['fraction_digits'] = Variable<int>(fractionDigits);
+    map['balance_minor'] = Variable<int>(balanceMinor);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['row_version'] = Variable<int>(rowVersion);
+    return map;
+  }
+
+  CustomerRecordsCompanion toCompanion(bool nullToAbsent) {
+    return CustomerRecordsCompanion(
+      id: Value(id),
+      storeId: Value(storeId),
+      name: Value(name),
+      identification: identification == null && nullToAbsent
+          ? const Value.absent()
+          : Value(identification),
+      address: address == null && nullToAbsent
+          ? const Value.absent()
+          : Value(address),
+      phone: phone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phone),
+      email: email == null && nullToAbsent
+          ? const Value.absent()
+          : Value(email),
+      currencyCode: Value(currencyCode),
+      fractionDigits: Value(fractionDigits),
+      balanceMinor: Value(balanceMinor),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      rowVersion: Value(rowVersion),
+    );
+  }
+
+  factory CustomerRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomerRecord(
+      id: serializer.fromJson<String>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
+      name: serializer.fromJson<String>(json['name']),
+      identification: serializer.fromJson<String?>(json['identification']),
+      address: serializer.fromJson<String?>(json['address']),
+      phone: serializer.fromJson<String?>(json['phone']),
+      email: serializer.fromJson<String?>(json['email']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      fractionDigits: serializer.fromJson<int>(json['fractionDigits']),
+      balanceMinor: serializer.fromJson<int>(json['balanceMinor']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      rowVersion: serializer.fromJson<int>(json['rowVersion']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'storeId': serializer.toJson<String>(storeId),
+      'name': serializer.toJson<String>(name),
+      'identification': serializer.toJson<String?>(identification),
+      'address': serializer.toJson<String?>(address),
+      'phone': serializer.toJson<String?>(phone),
+      'email': serializer.toJson<String?>(email),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'fractionDigits': serializer.toJson<int>(fractionDigits),
+      'balanceMinor': serializer.toJson<int>(balanceMinor),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'rowVersion': serializer.toJson<int>(rowVersion),
+    };
+  }
+
+  CustomerRecord copyWith({
+    String? id,
+    String? storeId,
+    String? name,
+    Value<String?> identification = const Value.absent(),
+    Value<String?> address = const Value.absent(),
+    Value<String?> phone = const Value.absent(),
+    Value<String?> email = const Value.absent(),
+    String? currencyCode,
+    int? fractionDigits,
+    int? balanceMinor,
+    int? createdAt,
+    int? updatedAt,
+    int? rowVersion,
+  }) => CustomerRecord(
+    id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
+    name: name ?? this.name,
+    identification: identification.present
+        ? identification.value
+        : this.identification,
+    address: address.present ? address.value : this.address,
+    phone: phone.present ? phone.value : this.phone,
+    email: email.present ? email.value : this.email,
+    currencyCode: currencyCode ?? this.currencyCode,
+    fractionDigits: fractionDigits ?? this.fractionDigits,
+    balanceMinor: balanceMinor ?? this.balanceMinor,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    rowVersion: rowVersion ?? this.rowVersion,
+  );
+  CustomerRecord copyWithCompanion(CustomerRecordsCompanion data) {
+    return CustomerRecord(
+      id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
+      name: data.name.present ? data.name.value : this.name,
+      identification: data.identification.present
+          ? data.identification.value
+          : this.identification,
+      address: data.address.present ? data.address.value : this.address,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      email: data.email.present ? data.email.value : this.email,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      fractionDigits: data.fractionDigits.present
+          ? data.fractionDigits.value
+          : this.fractionDigits,
+      balanceMinor: data.balanceMinor.present
+          ? data.balanceMinor.value
+          : this.balanceMinor,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      rowVersion: data.rowVersion.present
+          ? data.rowVersion.value
+          : this.rowVersion,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerRecord(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('name: $name, ')
+          ..write('identification: $identification, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('fractionDigits: $fractionDigits, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowVersion: $rowVersion')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    storeId,
+    name,
+    identification,
+    address,
+    phone,
+    email,
+    currencyCode,
+    fractionDigits,
+    balanceMinor,
+    createdAt,
+    updatedAt,
+    rowVersion,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomerRecord &&
+          other.id == this.id &&
+          other.storeId == this.storeId &&
+          other.name == this.name &&
+          other.identification == this.identification &&
+          other.address == this.address &&
+          other.phone == this.phone &&
+          other.email == this.email &&
+          other.currencyCode == this.currencyCode &&
+          other.fractionDigits == this.fractionDigits &&
+          other.balanceMinor == this.balanceMinor &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.rowVersion == this.rowVersion);
+}
+
+class CustomerRecordsCompanion extends UpdateCompanion<CustomerRecord> {
+  final Value<String> id;
+  final Value<String> storeId;
+  final Value<String> name;
+  final Value<String?> identification;
+  final Value<String?> address;
+  final Value<String?> phone;
+  final Value<String?> email;
+  final Value<String> currencyCode;
+  final Value<int> fractionDigits;
+  final Value<int> balanceMinor;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowVersion;
+  final Value<int> rowid;
+  const CustomerRecordsCompanion({
+    this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.identification = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.fractionDigits = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowVersion = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomerRecordsCompanion.insert({
+    required String id,
+    required String storeId,
+    required String name,
+    this.identification = const Value.absent(),
+    this.address = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.email = const Value.absent(),
+    required String currencyCode,
+    required int fractionDigits,
+    this.balanceMinor = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    required int rowVersion,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       storeId = Value(storeId),
+       name = Value(name),
+       currencyCode = Value(currencyCode),
+       fractionDigits = Value(fractionDigits),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       rowVersion = Value(rowVersion);
+  static Insertable<CustomerRecord> custom({
+    Expression<String>? id,
+    Expression<String>? storeId,
+    Expression<String>? name,
+    Expression<String>? identification,
+    Expression<String>? address,
+    Expression<String>? phone,
+    Expression<String>? email,
+    Expression<String>? currencyCode,
+    Expression<int>? fractionDigits,
+    Expression<int>? balanceMinor,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowVersion,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
+      if (name != null) 'name': name,
+      if (identification != null) 'identification': identification,
+      if (address != null) 'address': address,
+      if (phone != null) 'phone': phone,
+      if (email != null) 'email': email,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (fractionDigits != null) 'fraction_digits': fractionDigits,
+      if (balanceMinor != null) 'balance_minor': balanceMinor,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowVersion != null) 'row_version': rowVersion,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomerRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? storeId,
+    Value<String>? name,
+    Value<String?>? identification,
+    Value<String?>? address,
+    Value<String?>? phone,
+    Value<String?>? email,
+    Value<String>? currencyCode,
+    Value<int>? fractionDigits,
+    Value<int>? balanceMinor,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowVersion,
+    Value<int>? rowid,
+  }) {
+    return CustomerRecordsCompanion(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      name: name ?? this.name,
+      identification: identification ?? this.identification,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      currencyCode: currencyCode ?? this.currencyCode,
+      fractionDigits: fractionDigits ?? this.fractionDigits,
+      balanceMinor: balanceMinor ?? this.balanceMinor,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowVersion: rowVersion ?? this.rowVersion,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (identification.present) {
+      map['identification'] = Variable<String>(identification.value);
+    }
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (fractionDigits.present) {
+      map['fraction_digits'] = Variable<int>(fractionDigits.value);
+    }
+    if (balanceMinor.present) {
+      map['balance_minor'] = Variable<int>(balanceMinor.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowVersion.present) {
+      map['row_version'] = Variable<int>(rowVersion.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('name: $name, ')
+          ..write('identification: $identification, ')
+          ..write('address: $address, ')
+          ..write('phone: $phone, ')
+          ..write('email: $email, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('fractionDigits: $fractionDigits, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowVersion: $rowVersion, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CustomerAccountEntriesTable extends CustomerAccountEntries
+    with TableInfo<$CustomerAccountEntriesTable, CustomerAccountRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomerAccountEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 36,
+      maxTextLength: 36,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _customerIdMeta = const VerificationMeta(
+    'customerId',
+  );
+  @override
+  late final GeneratedColumn<String> customerId = GeneratedColumn<String>(
+    'customer_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES customer_records (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (kind IN (\'debt\', \'repayment\'))',
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _balanceAfterMinorMeta = const VerificationMeta(
+    'balanceAfterMinor',
+  );
+  @override
+  late final GeneratedColumn<int> balanceAfterMinor = GeneratedColumn<int>(
+    'balance_after_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    customerId,
+    kind,
+    amountMinor,
+    balanceAfterMinor,
+    sequence,
+    note,
+    deviceId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'customer_account_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomerAccountRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('customer_id')) {
+      context.handle(
+        _customerIdMeta,
+        customerId.isAcceptableOrUnknown(data['customer_id']!, _customerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_customerIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('balance_after_minor')) {
+      context.handle(
+        _balanceAfterMinorMeta,
+        balanceAfterMinor.isAcceptableOrUnknown(
+          data['balance_after_minor']!,
+          _balanceAfterMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_balanceAfterMinorMeta);
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomerAccountRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomerAccountRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      customerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      balanceAfterMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_after_minor'],
+      )!,
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomerAccountEntriesTable createAlias(String alias) {
+    return $CustomerAccountEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class CustomerAccountRow extends DataClass
+    implements Insertable<CustomerAccountRow> {
+  final String id;
+  final String customerId;
+  final String kind;
+  final int amountMinor;
+  final int balanceAfterMinor;
+  final int sequence;
+  final String? note;
+  final String deviceId;
+  final int createdAt;
+  const CustomerAccountRow({
+    required this.id,
+    required this.customerId,
+    required this.kind,
+    required this.amountMinor,
+    required this.balanceAfterMinor,
+    required this.sequence,
+    this.note,
+    required this.deviceId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['customer_id'] = Variable<String>(customerId);
+    map['kind'] = Variable<String>(kind);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['balance_after_minor'] = Variable<int>(balanceAfterMinor);
+    map['sequence'] = Variable<int>(sequence);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['device_id'] = Variable<String>(deviceId);
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  CustomerAccountEntriesCompanion toCompanion(bool nullToAbsent) {
+    return CustomerAccountEntriesCompanion(
+      id: Value(id),
+      customerId: Value(customerId),
+      kind: Value(kind),
+      amountMinor: Value(amountMinor),
+      balanceAfterMinor: Value(balanceAfterMinor),
+      sequence: Value(sequence),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      deviceId: Value(deviceId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CustomerAccountRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomerAccountRow(
+      id: serializer.fromJson<String>(json['id']),
+      customerId: serializer.fromJson<String>(json['customerId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      balanceAfterMinor: serializer.fromJson<int>(json['balanceAfterMinor']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      note: serializer.fromJson<String?>(json['note']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'customerId': serializer.toJson<String>(customerId),
+      'kind': serializer.toJson<String>(kind),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'balanceAfterMinor': serializer.toJson<int>(balanceAfterMinor),
+      'sequence': serializer.toJson<int>(sequence),
+      'note': serializer.toJson<String?>(note),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  CustomerAccountRow copyWith({
+    String? id,
+    String? customerId,
+    String? kind,
+    int? amountMinor,
+    int? balanceAfterMinor,
+    int? sequence,
+    Value<String?> note = const Value.absent(),
+    String? deviceId,
+    int? createdAt,
+  }) => CustomerAccountRow(
+    id: id ?? this.id,
+    customerId: customerId ?? this.customerId,
+    kind: kind ?? this.kind,
+    amountMinor: amountMinor ?? this.amountMinor,
+    balanceAfterMinor: balanceAfterMinor ?? this.balanceAfterMinor,
+    sequence: sequence ?? this.sequence,
+    note: note.present ? note.value : this.note,
+    deviceId: deviceId ?? this.deviceId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CustomerAccountRow copyWithCompanion(CustomerAccountEntriesCompanion data) {
+    return CustomerAccountRow(
+      id: data.id.present ? data.id.value : this.id,
+      customerId: data.customerId.present
+          ? data.customerId.value
+          : this.customerId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      balanceAfterMinor: data.balanceAfterMinor.present
+          ? data.balanceAfterMinor.value
+          : this.balanceAfterMinor,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      note: data.note.present ? data.note.value : this.note,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerAccountRow(')
+          ..write('id: $id, ')
+          ..write('customerId: $customerId, ')
+          ..write('kind: $kind, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('balanceAfterMinor: $balanceAfterMinor, ')
+          ..write('sequence: $sequence, ')
+          ..write('note: $note, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    customerId,
+    kind,
+    amountMinor,
+    balanceAfterMinor,
+    sequence,
+    note,
+    deviceId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomerAccountRow &&
+          other.id == this.id &&
+          other.customerId == this.customerId &&
+          other.kind == this.kind &&
+          other.amountMinor == this.amountMinor &&
+          other.balanceAfterMinor == this.balanceAfterMinor &&
+          other.sequence == this.sequence &&
+          other.note == this.note &&
+          other.deviceId == this.deviceId &&
+          other.createdAt == this.createdAt);
+}
+
+class CustomerAccountEntriesCompanion
+    extends UpdateCompanion<CustomerAccountRow> {
+  final Value<String> id;
+  final Value<String> customerId;
+  final Value<String> kind;
+  final Value<int> amountMinor;
+  final Value<int> balanceAfterMinor;
+  final Value<int> sequence;
+  final Value<String?> note;
+  final Value<String> deviceId;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const CustomerAccountEntriesCompanion({
+    this.id = const Value.absent(),
+    this.customerId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.balanceAfterMinor = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.note = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomerAccountEntriesCompanion.insert({
+    required String id,
+    required String customerId,
+    required String kind,
+    required int amountMinor,
+    required int balanceAfterMinor,
+    required int sequence,
+    this.note = const Value.absent(),
+    required String deviceId,
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       customerId = Value(customerId),
+       kind = Value(kind),
+       amountMinor = Value(amountMinor),
+       balanceAfterMinor = Value(balanceAfterMinor),
+       sequence = Value(sequence),
+       deviceId = Value(deviceId),
+       createdAt = Value(createdAt);
+  static Insertable<CustomerAccountRow> custom({
+    Expression<String>? id,
+    Expression<String>? customerId,
+    Expression<String>? kind,
+    Expression<int>? amountMinor,
+    Expression<int>? balanceAfterMinor,
+    Expression<int>? sequence,
+    Expression<String>? note,
+    Expression<String>? deviceId,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (customerId != null) 'customer_id': customerId,
+      if (kind != null) 'kind': kind,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (balanceAfterMinor != null) 'balance_after_minor': balanceAfterMinor,
+      if (sequence != null) 'sequence': sequence,
+      if (note != null) 'note': note,
+      if (deviceId != null) 'device_id': deviceId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomerAccountEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? customerId,
+    Value<String>? kind,
+    Value<int>? amountMinor,
+    Value<int>? balanceAfterMinor,
+    Value<int>? sequence,
+    Value<String?>? note,
+    Value<String>? deviceId,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CustomerAccountEntriesCompanion(
+      id: id ?? this.id,
+      customerId: customerId ?? this.customerId,
+      kind: kind ?? this.kind,
+      amountMinor: amountMinor ?? this.amountMinor,
+      balanceAfterMinor: balanceAfterMinor ?? this.balanceAfterMinor,
+      sequence: sequence ?? this.sequence,
+      note: note ?? this.note,
+      deviceId: deviceId ?? this.deviceId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (customerId.present) {
+      map['customer_id'] = Variable<String>(customerId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (balanceAfterMinor.present) {
+      map['balance_after_minor'] = Variable<int>(balanceAfterMinor.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomerAccountEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('customerId: $customerId, ')
+          ..write('kind: $kind, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('balanceAfterMinor: $balanceAfterMinor, ')
+          ..write('sequence: $sequence, ')
+          ..write('note: $note, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8399,6 +9862,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SalePaymentRecordsTable(this);
   late final $CheckoutAttemptRecordsTable checkoutAttemptRecords =
       $CheckoutAttemptRecordsTable(this);
+  late final $CustomerRecordsTable customerRecords = $CustomerRecordsTable(
+    this,
+  );
+  late final $CustomerAccountEntriesTable customerAccountEntries =
+      $CustomerAccountEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8415,6 +9883,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     saleLineRecords,
     salePaymentRecords,
     checkoutAttemptRecords,
+    customerRecords,
+    customerAccountEntries,
   ];
 }
 
@@ -8517,6 +9987,26 @@ final class $$StoreProfilesTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _checkoutAttemptRecordsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CustomerRecordsTable, List<CustomerRecord>>
+  _customerRecordsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.customerRecords,
+    aliasName: 'store_profiles__id__customer_records__store_id',
+  );
+
+  $$CustomerRecordsTableProcessedTableManager get customerRecordsRefs {
+    final manager = $$CustomerRecordsTableTableManager(
+      $_db,
+      $_db.customerRecords,
+    ).filter((f) => f.storeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _customerRecordsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -8666,6 +10156,31 @@ class $$StoreProfilesTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> customerRecordsRefs(
+    Expression<bool> Function($$CustomerRecordsTableFilterComposer f) f,
+  ) {
+    final $$CustomerRecordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.customerRecords,
+      getReferencedColumn: (t) => t.storeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerRecordsTableFilterComposer(
+            $db: $db,
+            $table: $db.customerRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -8871,6 +10386,31 @@ class $$StoreProfilesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> customerRecordsRefs<T extends Object>(
+    Expression<T> Function($$CustomerRecordsTableAnnotationComposer a) f,
+  ) {
+    final $$CustomerRecordsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.customerRecords,
+      getReferencedColumn: (t) => t.storeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerRecordsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.customerRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$StoreProfilesTableTableManager
@@ -8890,6 +10430,7 @@ class $$StoreProfilesTableTableManager
             bool savedDraftRecordsRefs,
             bool saleRecordsRefs,
             bool checkoutAttemptRecordsRefs,
+            bool customerRecordsRefs,
           })
         > {
   $$StoreProfilesTableTableManager(_$AppDatabase db, $StoreProfilesTable table)
@@ -8976,6 +10517,7 @@ class $$StoreProfilesTableTableManager
                 savedDraftRecordsRefs = false,
                 saleRecordsRefs = false,
                 checkoutAttemptRecordsRefs = false,
+                customerRecordsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8983,6 +10525,7 @@ class $$StoreProfilesTableTableManager
                     if (savedDraftRecordsRefs) db.savedDraftRecords,
                     if (saleRecordsRefs) db.saleRecords,
                     if (checkoutAttemptRecordsRefs) db.checkoutAttemptRecords,
+                    if (customerRecordsRefs) db.customerRecords,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9047,6 +10590,26 @@ class $$StoreProfilesTableTableManager
                           referencedColumn: 'store_id',
                           typedResults: items,
                         ),
+                      if (customerRecordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          StoreProfile,
+                          $StoreProfilesTable,
+                          CustomerRecord,
+                          $CustomerRecordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$StoreProfilesTableReferences
+                              ._customerRecordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$StoreProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).customerRecordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'store_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -9071,6 +10634,7 @@ typedef $$StoreProfilesTableProcessedTableManager =
         bool savedDraftRecordsRefs,
         bool saleRecordsRefs,
         bool checkoutAttemptRecordsRefs,
+        bool customerRecordsRefs,
       })
     >;
 typedef $$CatalogCategoriesTableCreateCompanionBuilder =
@@ -9439,6 +11003,8 @@ typedef $$CatalogProductsTableCreateCompanionBuilder =
       required String name,
       Value<String?> categoryId,
       required int priceMinor,
+      Value<int> stockSteps,
+      Value<int> reservedSteps,
       required String currencyCode,
       Value<String> unitCode,
       Value<String?> imagePath,
@@ -9457,6 +11023,8 @@ typedef $$CatalogProductsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> categoryId,
       Value<int> priceMinor,
+      Value<int> stockSteps,
+      Value<int> reservedSteps,
       Value<String> currencyCode,
       Value<String> unitCode,
       Value<String?> imagePath,
@@ -9539,6 +11107,16 @@ class $$CatalogProductsTableFilterComposer
 
   ColumnFilters<int> get priceMinor => $composableBuilder(
     column: $table.priceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stockSteps => $composableBuilder(
+    column: $table.stockSteps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reservedSteps => $composableBuilder(
+    column: $table.reservedSteps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9665,6 +11243,16 @@ class $$CatalogProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get stockSteps => $composableBuilder(
+    column: $table.stockSteps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reservedSteps => $composableBuilder(
+    column: $table.reservedSteps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get currencyCode => $composableBuilder(
     column: $table.currencyCode,
     builder: (column) => ColumnOrderings(column),
@@ -9756,6 +11344,16 @@ class $$CatalogProductsTableAnnotationComposer
 
   GeneratedColumn<int> get priceMinor => $composableBuilder(
     column: $table.priceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get stockSteps => $composableBuilder(
+    column: $table.stockSteps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reservedSteps => $composableBuilder(
+    column: $table.reservedSteps,
     builder: (column) => column,
   );
 
@@ -9879,6 +11477,8 @@ class $$CatalogProductsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<int> priceMinor = const Value.absent(),
+                Value<int> stockSteps = const Value.absent(),
+                Value<int> reservedSteps = const Value.absent(),
                 Value<String> currencyCode = const Value.absent(),
                 Value<String> unitCode = const Value.absent(),
                 Value<String?> imagePath = const Value.absent(),
@@ -9895,6 +11495,8 @@ class $$CatalogProductsTableTableManager
                 name: name,
                 categoryId: categoryId,
                 priceMinor: priceMinor,
+                stockSteps: stockSteps,
+                reservedSteps: reservedSteps,
                 currencyCode: currencyCode,
                 unitCode: unitCode,
                 imagePath: imagePath,
@@ -9913,6 +11515,8 @@ class $$CatalogProductsTableTableManager
                 required String name,
                 Value<String?> categoryId = const Value.absent(),
                 required int priceMinor,
+                Value<int> stockSteps = const Value.absent(),
+                Value<int> reservedSteps = const Value.absent(),
                 required String currencyCode,
                 Value<String> unitCode = const Value.absent(),
                 Value<String?> imagePath = const Value.absent(),
@@ -9929,6 +11533,8 @@ class $$CatalogProductsTableTableManager
                 name: name,
                 categoryId: categoryId,
                 priceMinor: priceMinor,
+                stockSteps: stockSteps,
+                reservedSteps: reservedSteps,
                 currencyCode: currencyCode,
                 unitCode: unitCode,
                 imagePath: imagePath,
@@ -13904,6 +15510,1015 @@ typedef $$CheckoutAttemptRecordsTableProcessedTableManager =
       CheckoutAttemptRecord,
       PrefetchHooks Function({bool storeId})
     >;
+typedef $$CustomerRecordsTableCreateCompanionBuilder =
+    CustomerRecordsCompanion Function({
+      required String id,
+      required String storeId,
+      required String name,
+      Value<String?> identification,
+      Value<String?> address,
+      Value<String?> phone,
+      Value<String?> email,
+      required String currencyCode,
+      required int fractionDigits,
+      Value<int> balanceMinor,
+      required int createdAt,
+      required int updatedAt,
+      required int rowVersion,
+      Value<int> rowid,
+    });
+typedef $$CustomerRecordsTableUpdateCompanionBuilder =
+    CustomerRecordsCompanion Function({
+      Value<String> id,
+      Value<String> storeId,
+      Value<String> name,
+      Value<String?> identification,
+      Value<String?> address,
+      Value<String?> phone,
+      Value<String?> email,
+      Value<String> currencyCode,
+      Value<int> fractionDigits,
+      Value<int> balanceMinor,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowVersion,
+      Value<int> rowid,
+    });
+
+final class $$CustomerRecordsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $CustomerRecordsTable, CustomerRecord> {
+  $$CustomerRecordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $StoreProfilesTable _storeIdTable(_$AppDatabase db) => db.storeProfiles
+      .createAlias('customer_records__store_id__store_profiles__id');
+
+  $$StoreProfilesTableProcessedTableManager get storeId {
+    final $_column = $_itemColumn<String>('store_id')!;
+
+    final manager = $$StoreProfilesTableTableManager(
+      $_db,
+      $_db.storeProfiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_storeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $CustomerAccountEntriesTable,
+    List<CustomerAccountRow>
+  >
+  _customerAccountEntriesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.customerAccountEntries,
+        aliasName:
+            'customer_records__id__customer_account_entries__customer_id',
+      );
+
+  $$CustomerAccountEntriesTableProcessedTableManager
+  get customerAccountEntriesRefs {
+    final manager = $$CustomerAccountEntriesTableTableManager(
+      $_db,
+      $_db.customerAccountEntries,
+    ).filter((f) => f.customerId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _customerAccountEntriesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CustomerRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomerRecordsTable> {
+  $$CustomerRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get identification => $composableBuilder(
+    column: $table.identification,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fractionDigits => $composableBuilder(
+    column: $table.fractionDigits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$StoreProfilesTableFilterComposer get storeId {
+    final $$StoreProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> customerAccountEntriesRefs(
+    Expression<bool> Function($$CustomerAccountEntriesTableFilterComposer f) f,
+  ) {
+    final $$CustomerAccountEntriesTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerAccountEntries,
+          getReferencedColumn: (t) => t.customerId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerAccountEntriesTableFilterComposer(
+                $db: $db,
+                $table: $db.customerAccountEntries,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$CustomerRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomerRecordsTable> {
+  $$CustomerRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get identification => $composableBuilder(
+    column: $table.identification,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fractionDigits => $composableBuilder(
+    column: $table.fractionDigits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$StoreProfilesTableOrderingComposer get storeId {
+    final $$StoreProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomerRecordsTable> {
+  $$CustomerRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get identification => $composableBuilder(
+    column: $table.identification,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyCode => $composableBuilder(
+    column: $table.currencyCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get fractionDigits => $composableBuilder(
+    column: $table.fractionDigits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get rowVersion => $composableBuilder(
+    column: $table.rowVersion,
+    builder: (column) => column,
+  );
+
+  $$StoreProfilesTableAnnotationComposer get storeId {
+    final $$StoreProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.storeId,
+      referencedTable: $db.storeProfiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StoreProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.storeProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> customerAccountEntriesRefs<T extends Object>(
+    Expression<T> Function($$CustomerAccountEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$CustomerAccountEntriesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.customerAccountEntries,
+          getReferencedColumn: (t) => t.customerId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$CustomerAccountEntriesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.customerAccountEntries,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$CustomerRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomerRecordsTable,
+          CustomerRecord,
+          $$CustomerRecordsTableFilterComposer,
+          $$CustomerRecordsTableOrderingComposer,
+          $$CustomerRecordsTableAnnotationComposer,
+          $$CustomerRecordsTableCreateCompanionBuilder,
+          $$CustomerRecordsTableUpdateCompanionBuilder,
+          (CustomerRecord, $$CustomerRecordsTableReferences),
+          CustomerRecord,
+          PrefetchHooks Function({
+            bool storeId,
+            bool customerAccountEntriesRefs,
+          })
+        > {
+  $$CustomerRecordsTableTableManager(
+    _$AppDatabase db,
+    $CustomerRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomerRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomerRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomerRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> identification = const Value.absent(),
+                Value<String?> address = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> email = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<int> fractionDigits = const Value.absent(),
+                Value<int> balanceMinor = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowVersion = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerRecordsCompanion(
+                id: id,
+                storeId: storeId,
+                name: name,
+                identification: identification,
+                address: address,
+                phone: phone,
+                email: email,
+                currencyCode: currencyCode,
+                fractionDigits: fractionDigits,
+                balanceMinor: balanceMinor,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowVersion: rowVersion,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String storeId,
+                required String name,
+                Value<String?> identification = const Value.absent(),
+                Value<String?> address = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> email = const Value.absent(),
+                required String currencyCode,
+                required int fractionDigits,
+                Value<int> balanceMinor = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                required int rowVersion,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerRecordsCompanion.insert(
+                id: id,
+                storeId: storeId,
+                name: name,
+                identification: identification,
+                address: address,
+                phone: phone,
+                email: email,
+                currencyCode: currencyCode,
+                fractionDigits: fractionDigits,
+                balanceMinor: balanceMinor,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowVersion: rowVersion,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomerRecordsTable, CustomerRecord>(table),
+                  $$CustomerRecordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({storeId = false, customerAccountEntriesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (customerAccountEntriesRefs) db.customerAccountEntries,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (storeId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.storeId,
+                            referencedTable: $$CustomerRecordsTableReferences
+                                ._storeIdTable(db),
+                            referencedColumn: $$CustomerRecordsTableReferences
+                                ._storeIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (customerAccountEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          CustomerRecord,
+                          $CustomerRecordsTable,
+                          CustomerAccountRow,
+                          $CustomerAccountEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CustomerRecordsTableReferences
+                              ._customerAccountEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CustomerRecordsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).customerAccountEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'customer_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$CustomerRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomerRecordsTable,
+      CustomerRecord,
+      $$CustomerRecordsTableFilterComposer,
+      $$CustomerRecordsTableOrderingComposer,
+      $$CustomerRecordsTableAnnotationComposer,
+      $$CustomerRecordsTableCreateCompanionBuilder,
+      $$CustomerRecordsTableUpdateCompanionBuilder,
+      (CustomerRecord, $$CustomerRecordsTableReferences),
+      CustomerRecord,
+      PrefetchHooks Function({bool storeId, bool customerAccountEntriesRefs})
+    >;
+typedef $$CustomerAccountEntriesTableCreateCompanionBuilder =
+    CustomerAccountEntriesCompanion Function({
+      required String id,
+      required String customerId,
+      required String kind,
+      required int amountMinor,
+      required int balanceAfterMinor,
+      required int sequence,
+      Value<String?> note,
+      required String deviceId,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$CustomerAccountEntriesTableUpdateCompanionBuilder =
+    CustomerAccountEntriesCompanion Function({
+      Value<String> id,
+      Value<String> customerId,
+      Value<String> kind,
+      Value<int> amountMinor,
+      Value<int> balanceAfterMinor,
+      Value<int> sequence,
+      Value<String?> note,
+      Value<String> deviceId,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$CustomerAccountEntriesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $CustomerAccountEntriesTable,
+          CustomerAccountRow
+        > {
+  $$CustomerAccountEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CustomerRecordsTable _customerIdTable(_$AppDatabase db) =>
+      db.customerRecords.createAlias(
+        'customer_account_entries__customer_id__customer_records__id',
+      );
+
+  $$CustomerRecordsTableProcessedTableManager get customerId {
+    final $_column = $_itemColumn<String>('customer_id')!;
+
+    final manager = $$CustomerRecordsTableTableManager(
+      $_db,
+      $_db.customerRecords,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_customerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CustomerAccountEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomerAccountEntriesTable> {
+  $$CustomerAccountEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balanceAfterMinor => $composableBuilder(
+    column: $table.balanceAfterMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CustomerRecordsTableFilterComposer get customerId {
+    final $$CustomerRecordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customerRecords,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerRecordsTableFilterComposer(
+            $db: $db,
+            $table: $db.customerRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerAccountEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomerAccountEntriesTable> {
+  $$CustomerAccountEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balanceAfterMinor => $composableBuilder(
+    column: $table.balanceAfterMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CustomerRecordsTableOrderingComposer get customerId {
+    final $$CustomerRecordsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customerRecords,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerRecordsTableOrderingComposer(
+            $db: $db,
+            $table: $db.customerRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerAccountEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomerAccountEntriesTable> {
+  $$CustomerAccountEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get balanceAfterMinor => $composableBuilder(
+    column: $table.balanceAfterMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$CustomerRecordsTableAnnotationComposer get customerId {
+    final $$CustomerRecordsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.customerId,
+      referencedTable: $db.customerRecords,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CustomerRecordsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.customerRecords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CustomerAccountEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomerAccountEntriesTable,
+          CustomerAccountRow,
+          $$CustomerAccountEntriesTableFilterComposer,
+          $$CustomerAccountEntriesTableOrderingComposer,
+          $$CustomerAccountEntriesTableAnnotationComposer,
+          $$CustomerAccountEntriesTableCreateCompanionBuilder,
+          $$CustomerAccountEntriesTableUpdateCompanionBuilder,
+          (CustomerAccountRow, $$CustomerAccountEntriesTableReferences),
+          CustomerAccountRow,
+          PrefetchHooks Function({bool customerId})
+        > {
+  $$CustomerAccountEntriesTableTableManager(
+    _$AppDatabase db,
+    $CustomerAccountEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomerAccountEntriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$CustomerAccountEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CustomerAccountEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> customerId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<int> balanceAfterMinor = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerAccountEntriesCompanion(
+                id: id,
+                customerId: customerId,
+                kind: kind,
+                amountMinor: amountMinor,
+                balanceAfterMinor: balanceAfterMinor,
+                sequence: sequence,
+                note: note,
+                deviceId: deviceId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String customerId,
+                required String kind,
+                required int amountMinor,
+                required int balanceAfterMinor,
+                required int sequence,
+                Value<String?> note = const Value.absent(),
+                required String deviceId,
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomerAccountEntriesCompanion.insert(
+                id: id,
+                customerId: customerId,
+                kind: kind,
+                amountMinor: amountMinor,
+                balanceAfterMinor: balanceAfterMinor,
+                sequence: sequence,
+                note: note,
+                deviceId: deviceId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomerAccountEntriesTable, CustomerAccountRow>(
+                    table,
+                  ),
+                  $$CustomerAccountEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({customerId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (customerId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.customerId,
+                        referencedTable: $$CustomerAccountEntriesTableReferences
+                            ._customerIdTable(db),
+                        referencedColumn:
+                            $$CustomerAccountEntriesTableReferences
+                                ._customerIdTable(db)
+                                .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CustomerAccountEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomerAccountEntriesTable,
+      CustomerAccountRow,
+      $$CustomerAccountEntriesTableFilterComposer,
+      $$CustomerAccountEntriesTableOrderingComposer,
+      $$CustomerAccountEntriesTableAnnotationComposer,
+      $$CustomerAccountEntriesTableCreateCompanionBuilder,
+      $$CustomerAccountEntriesTableUpdateCompanionBuilder,
+      (CustomerAccountRow, $$CustomerAccountEntriesTableReferences),
+      CustomerAccountRow,
+      PrefetchHooks Function({bool customerId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13932,5 +16547,12 @@ class $AppDatabaseManager {
       $$CheckoutAttemptRecordsTableTableManager(
         _db,
         _db.checkoutAttemptRecords,
+      );
+  $$CustomerRecordsTableTableManager get customerRecords =>
+      $$CustomerRecordsTableTableManager(_db, _db.customerRecords);
+  $$CustomerAccountEntriesTableTableManager get customerAccountEntries =>
+      $$CustomerAccountEntriesTableTableManager(
+        _db,
+        _db.customerAccountEntries,
       );
 }

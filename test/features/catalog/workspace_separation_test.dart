@@ -43,6 +43,7 @@ void main() {
           rowVersion: 1,
         );
         final item = CatalogItem(
+          stockSteps: 100,
           id: 'product-1',
           name: 'Rice without picture',
           price: Money(349, pack.currency),
@@ -70,6 +71,10 @@ void main() {
               taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
               catalogPageProvider.overrideWith(
                 (ref, query) => fixturePage([item], query),
+              ),
+              catalogStockLookupProvider.overrideWith(
+                (ref) =>
+                    (id) => fixtureStockLookup([item], id),
               ),
               catalogCategoriesProvider.overrideWith(
                 (ref) => Stream.value(<ProductCategory>[]),
@@ -165,6 +170,7 @@ void main() {
       rowVersion: 1,
     );
     final item = CatalogItem(
+      stockSteps: 100,
       id: 'inactive-1',
       name: 'Unavailable item',
       price: Money(249, pack.currency),
@@ -190,6 +196,10 @@ void main() {
           taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
           catalogPageProvider.overrideWith(
             (ref, query) => fixturePage([item], query),
+          ),
+          catalogStockLookupProvider.overrideWith(
+            (ref) =>
+                (id) => fixtureStockLookup([item], id),
           ),
           catalogCategoriesProvider.overrideWith(
             (ref) => Stream.value(<ProductCategory>[]),
@@ -258,6 +268,10 @@ void main() {
           taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
           catalogPageProvider.overrideWith(
             (ref, query) => fixturePage(<CatalogItem>[], query),
+          ),
+          catalogStockLookupProvider.overrideWith(
+            (ref) =>
+                (id) => fixtureStockLookup(<CatalogItem>[], id),
           ),
           catalogCategoriesProvider.overrideWith(
             (ref) => Stream.value(<ProductCategory>[]),

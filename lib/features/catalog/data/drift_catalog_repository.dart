@@ -6,6 +6,7 @@ import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
 import '../domain/catalog_models.dart';
 import '../domain/catalog_repository.dart';
+import '../domain/stock_quantity.dart';
 
 /// Converts domain commands to versioned SQLite writes. Product and barcode
 /// changes share one transaction; a conflicting barcode never creates a
@@ -24,45 +25,47 @@ final class DriftCatalogRepository implements CatalogRepository {
       throw RangeError('Invalid catalog page offset or limit');
     }
     final predicate = _pagePredicate(query);
-    final count = _database.customSelect(
-      'SELECT COUNT(*) AS total FROM catalog_products p WHERE ${predicate.sql}',
-      variables: predicate.variables,
-      readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
-    );
-    return count.watchSingle().asyncMap((row) async {
-      final total = row.read<int>('total');
-      if (total == 0 || query.offset >= total) {
-        return CatalogPage(items: const <CatalogItem>[], total: total);
-      }
-      final archived = query.scope == CatalogPageScope.archived;
-      final barcodeJoin = archived
-          ? 'b.product_id = p.id AND b.deleted_at = p.deleted_at'
-          : 'b.product_id = p.id AND b.deleted_at IS NULL';
-      final rows = await _database
-          .customSelect(
-            'SELECT p.id, p.name, p.category_id, p.price_minor, '
-            'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-            'p.image_path, p.is_active, p.row_version, b.value AS barcode '
-            'FROM catalog_products p '
-            'LEFT JOIN catalog_barcodes b ON $barcodeJoin '
-            'WHERE ${predicate.sql} '
-            'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC '
-            'LIMIT ? OFFSET ?',
-            variables: [
-              ...predicate.variables,
-              Variable.withInt(query.limit),
-              Variable.withInt(query.offset),
-            ],
-            readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
-          )
-          .get();
-      // The catalog currently enforces one active barcode per item. Archived
-      // product barcodes are also selected by matching their deletion stamp.
-      return CatalogPage(
-        items: List<CatalogItem>.unmodifiable(rows.map(_pageItem)),
-        total: total,
-      );
-    });
+    final archived = query.scope == CatalogPageScope.archived;
+    final barcodeJoin = archived
+        ? 'b.product_id = p.id AND b.deleted_at = p.deleted_at'
+        : 'b.product_id = p.id AND b.deleted_at IS NULL';
+    // One statement reads the page, count and selection revision from the
+    // same SQLite snapshot. A left join preserves metadata on empty pages.
+    return _database
+        .customSelect(
+          'SELECT meta.total, meta.revision, page.* FROM ('
+          'SELECT COUNT(*) AS total, '
+          '(SELECT revision FROM catalog_selection_revision) AS revision '
+          'FROM catalog_products p WHERE ${predicate.sql}'
+          ') meta LEFT JOIN ('
+          'SELECT p.id, p.name, p.category_id, p.price_minor, '
+          'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+          'p.image_path, p.is_active, p.row_version, p.stock_steps, '
+          'p.reserved_steps, b.value AS barcode '
+          'FROM catalog_products p LEFT JOIN catalog_barcodes b ON $barcodeJoin '
+          'WHERE ${predicate.sql} '
+          'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC LIMIT ? OFFSET ?'
+          ') page ON 1 = 1 ORDER BY page.name COLLATE NOCASE ASC, page.id ASC',
+          variables: [
+            ...predicate.variables,
+            ...predicate.variables,
+            Variable.withInt(query.limit),
+            Variable.withInt(query.offset),
+          ],
+          readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+        )
+        .watch()
+        .map(
+          (rows) => CatalogPage(
+            items: List<CatalogItem>.unmodifiable(
+              rows
+                  .where((row) => row.readNullable<String>('id') != null)
+                  .map(_pageItem),
+            ),
+            total: rows.first.read<int>('total'),
+            revision: rows.first.read<int>('revision'),
+          ),
+        );
   }
 
   @override
@@ -72,7 +75,7 @@ final class DriftCatalogRepository implements CatalogRepository {
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-          'p.image_path, p.is_active, p.row_version, b.value AS barcode '
+          'p.image_path, p.is_active, p.row_version, p.stock_steps, p.reserved_steps, b.value AS barcode '
           'FROM catalog_barcodes b '
           'JOIN catalog_products p ON p.id = b.product_id '
           'WHERE b.value = ? AND b.deleted_at IS NULL '
@@ -90,7 +93,7 @@ final class DriftCatalogRepository implements CatalogRepository {
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-          'p.image_path, p.is_active, p.row_version, b.value AS barcode '
+          'p.image_path, p.is_active, p.row_version, p.stock_steps, p.reserved_steps, b.value AS barcode '
           'FROM catalog_products p '
           'LEFT JOIN catalog_barcodes b ON b.product_id = p.id '
           'AND b.deleted_at IS NULL '
@@ -115,6 +118,10 @@ final class DriftCatalogRepository implements CatalogRepository {
         clauses.add('p.deleted_at IS NULL AND p.is_active = 1');
       case CatalogPageScope.inactive:
         clauses.add('p.deleted_at IS NULL AND p.is_active = 0');
+      case CatalogPageScope.outOfStock:
+        clauses.add(
+          'p.deleted_at IS NULL AND p.is_active = 1 AND p.stock_steps = p.reserved_steps',
+        );
       case CatalogPageScope.live:
         clauses.add('p.deleted_at IS NULL');
     }
@@ -164,6 +171,8 @@ final class DriftCatalogRepository implements CatalogRepository {
     rowVersion: row.read<int>('row_version'),
     unit: QuantityUnit.fromCode(row.read<String>('unit_code')),
     imagePath: row.readNullable<String>('image_path'),
+    stockSteps: row.read<int>('stock_steps'),
+    reservedSteps: row.read<int>('reserved_steps'),
   );
 
   @override
@@ -213,6 +222,8 @@ final class DriftCatalogRepository implements CatalogRepository {
             rowVersion: product.rowVersion,
             unit: QuantityUnit.fromCode(product.unitCode),
             imagePath: product.imagePath,
+            stockSteps: product.stockSteps,
+            reservedSteps: product.reservedSteps,
           ),
         );
       }
@@ -294,6 +305,12 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      final existing = await (_database.select(
+        _database.catalogProducts,
+      )..where((row) => row.id.equals(item.id))).getSingleOrNull();
+      if (existing != null && existing.reservedSteps > 0) {
+        throw const CatalogException(CatalogErrorCode.stockReserved);
+      }
       // Keep this tombstone distinct from previously retired barcodes even
       // when two edits happen in the same clock millisecond.
       final previous = await _database
@@ -312,7 +329,8 @@ final class DriftCatalogRepository implements CatalogRepository {
                 (row) =>
                     row.id.equals(item.id) &
                     row.deletedAt.isNull() &
-                    row.rowVersion.equals(item.rowVersion),
+                    row.rowVersion.equals(item.rowVersion) &
+                    row.reservedSteps.equals(0),
               ))
               .write(
                 CatalogProductsCompanion(
@@ -341,6 +359,92 @@ final class DriftCatalogRepository implements CatalogRepository {
       );
     });
   }
+
+  @override
+  Future<void> archiveItems(
+    List<CatalogItem> items, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) => _database.transaction(() async {
+    if (items.isEmpty ||
+        items.length > 100 ||
+        items.map((item) => item.id).toSet().length != items.length) {
+      throw ArgumentError('Invalid catalog selection');
+    }
+    for (final item in items) {
+      await archiveItem(
+        item,
+        deviceId: deviceId,
+        timestampUtcMs: timestampUtcMs,
+      );
+    }
+  });
+
+  @override
+  Future<void> archiveMatching(
+    CatalogPageQuery query, {
+    required int expectedCount,
+    required int expectedRevision,
+    required String deviceId,
+    required int timestampUtcMs,
+  }) => _database.transaction(() async {
+    if (query.scope == CatalogPageScope.archived || expectedCount < 1) {
+      throw ArgumentError('Invalid catalog selection');
+    }
+    final predicate = _pagePredicate(query);
+    final selection = await _database
+        .customSelect(
+          'SELECT COUNT(*) AS total, COALESCE(MAX(p.reserved_steps), 0) AS reserved, '
+          '(SELECT revision FROM catalog_selection_revision) AS revision '
+          'FROM catalog_products p WHERE ${predicate.sql}',
+          variables: predicate.variables,
+        )
+        .getSingle();
+    if (selection.read<int>('total') != expectedCount ||
+        selection.read<int>('revision') != expectedRevision) {
+      throw const CatalogException(CatalogErrorCode.staleRecord);
+    }
+    if (selection.read<int>('reserved') > 0) {
+      throw const CatalogException(CatalogErrorCode.stockReserved);
+    }
+    // Use a globally unused tombstone timestamp so the following barcode
+    // update cannot accidentally modify a previous archived product.
+    final latest = await _database
+        .customSelect(
+          'SELECT MAX(COALESCE((SELECT MAX(deleted_at) FROM catalog_products), -1), '
+          'COALESCE((SELECT MAX(deleted_at) FROM catalog_barcodes), -1)) AS latest',
+        )
+        .getSingle();
+    final previous = latest.read<int>('latest');
+    final stamp = timestampUtcMs > previous ? timestampUtcMs : previous + 1;
+    final changed = await _database.customUpdate(
+      'UPDATE catalog_products SET deleted_at = ?, updated_at = ?, device_id = ?, '
+      'row_version = row_version + 1 WHERE id IN '
+      '(SELECT p.id FROM catalog_products p WHERE ${predicate.sql})',
+      variables: [
+        Variable.withInt(stamp),
+        Variable.withInt(stamp),
+        Variable.withString(deviceId),
+        ...predicate.variables,
+      ],
+      updates: {_database.catalogProducts},
+    );
+    if (changed != expectedCount) {
+      throw const CatalogException(CatalogErrorCode.staleRecord);
+    }
+    await _database.customUpdate(
+      'UPDATE catalog_barcodes SET deleted_at = ?, updated_at = ?, device_id = ?, '
+      'row_version = row_version + 1 WHERE deleted_at IS NULL AND product_id IN '
+      '(SELECT id FROM catalog_products WHERE deleted_at = ?)',
+      variables: [
+        Variable.withInt(stamp),
+        Variable.withInt(stamp),
+        Variable.withString(deviceId),
+        Variable.withInt(stamp),
+      ],
+      updates: {_database.catalogBarcodes},
+    );
+  });
 
   @override
   Future<void> restoreItem(
@@ -534,6 +638,9 @@ final class DriftCatalogRepository implements CatalogRepository {
       if (item.price.minorUnits < 0) {
         throw const CatalogException(CatalogErrorCode.invalidPrice);
       }
+      if (!StockQuantity.valid(item.stockSteps, item.unit)) {
+        throw const CatalogException(CatalogErrorCode.invalidStock);
+      }
       await _requireActiveCategory(item.categoryId);
       await _requireAvailableBarcode(item.barcode);
       await _database
@@ -548,6 +655,7 @@ final class DriftCatalogRepository implements CatalogRepository {
               currencyFractionDigits: item.price.currency.fractionDigits,
               unitCode: Value(item.unit.code),
               imagePath: Value(item.imagePath),
+              stockSteps: Value(item.stockSteps),
               isActive: Value(item.isActive),
               deviceId: deviceId,
               createdAt: timestampUtcMs,
@@ -573,6 +681,23 @@ final class DriftCatalogRepository implements CatalogRepository {
       }
       await _requireActiveCategory(item.categoryId);
       await _requireAvailableBarcode(item.barcode, excludingProductId: item.id);
+      final current = await (_database.select(
+        _database.catalogProducts,
+      )..where((row) => row.id.equals(item.id))).getSingleOrNull();
+      if (current == null ||
+          current.rowVersion != item.rowVersion ||
+          current.deletedAt != null) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      if (!StockQuantity.valid(item.stockSteps, item.unit)) {
+        throw const CatalogException(CatalogErrorCode.invalidStock);
+      }
+      if (current.unitCode != item.unit.code && current.stockSteps != 0) {
+        throw const CatalogException(CatalogErrorCode.stockUnitChange);
+      }
+      if (item.stockSteps < current.reservedSteps) {
+        throw const CatalogException(CatalogErrorCode.stockReserved);
+      }
       final updated =
           await (_database.update(_database.catalogProducts)..where(
                 (product) =>
@@ -591,6 +716,7 @@ final class DriftCatalogRepository implements CatalogRepository {
                   ),
                   unitCode: Value(item.unit.code),
                   imagePath: Value(item.imagePath),
+                  stockSteps: Value(item.stockSteps),
                   isActive: Value(item.isActive),
                   deviceId: Value(deviceId),
                   updatedAt: Value(timestampUtcMs),

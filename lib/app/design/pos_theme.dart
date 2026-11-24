@@ -81,6 +81,10 @@ abstract final class PosPalette {
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         labelStyle: const TextStyle(color: text, fontWeight: FontWeight.w600),
+        secondaryLabelStyle: const TextStyle(
+          color: ink,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

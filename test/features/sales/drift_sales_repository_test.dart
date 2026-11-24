@@ -124,6 +124,7 @@ void main() {
             currencyCode: currency.code,
             currencyFractionDigits: currency.fractionDigits,
             unitCode: Value(product.unit.code),
+            stockSteps: const Value(10000),
             deviceId: deviceId,
             createdAt: 1000,
             updatedAt: 1000,
@@ -135,6 +136,48 @@ void main() {
     await db.close();
     await directory.delete(recursive: true);
   });
+
+  Future<({int stock, int reserved})> balance() async {
+    final row = await db.select(db.catalogProducts).getSingle();
+    return (stock: row.stockSteps, reserved: row.reservedSteps);
+  }
+
+  test('insufficient stock is rejected before accepting money', () async {
+    await makeDraft();
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(stockSteps: Value(374)));
+    await expectLater(
+      sales.prepare(storeId),
+      throwsA(
+        isA<CheckoutException>().having(
+          (error) => error.reason,
+          'reason',
+          CheckoutFailure.insufficientStock,
+        ),
+      ),
+    );
+    expect(await balance(), (stock: 374, reserved: 0));
+    expect(await sales.pending(storeId), isNull);
+    expect(await sales.history(storeId), isEmpty);
+  });
+
+  test(
+    'an outdated quote cannot reserve stock that was sold or adjusted',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(stockSteps: Value(0)));
+      await expectLater(
+        sales.begin(quote, cash(quote)),
+        throwsA(isA<CheckoutException>()),
+      );
+      expect(await balance(), (stock: 0, reserved: 0));
+      expect(await sales.pending(storeId), isNull);
+    },
+  );
 
   test('sale snapshots and change survive restart and replay', () async {
     await makeDraft();
@@ -156,6 +199,7 @@ void main() {
     expect(quote.lines.single.tax.minorUnits, 75);
     final first = await sales.finalize(quote, cash(quote));
     expect(first.payments.single.change.minorUnits, 550);
+    expect(await balance(), (stock: 9625, reserved: 0));
     expect(await drafts.loadActive(storeId, currency), isNull);
     await db.close();
     open();
@@ -172,6 +216,7 @@ void main() {
     expect(recorded.quote.lines.single.name, 'Coffee');
     expect(recorded.quote.lines.single.quantity, 375);
     expect((await sales.finalize(quote, cash(quote))).id, first.id);
+    expect(await balance(), (stock: 9625, reserved: 0));
     expect(
       (await sales.findByDraft(storeId, quote.header.draftId))!.id,
       first.id,
@@ -340,6 +385,7 @@ void main() {
     final quote = await sales.prepare(storeId);
     final plan = await sales.begin(quote, cash(quote));
     expect((await sales.begin(quote, cash(quote))).id, plan.id);
+    expect(await balance(), (stock: 10000, reserved: 375));
     expect(await sales.history(storeId), isEmpty);
     expect(
       (await drafts.loadActive(storeId, currency))!.checkoutLocked,
@@ -364,6 +410,7 @@ void main() {
     expect(recovered.quote.matches(quote), isTrue);
     expect(recovered.payments, plan.payments);
     expect(recovered.confirmedCount, 0);
+    expect(await balance(), (stock: 10000, reserved: 375));
     expect(await sales.pending('another-store'), isNull);
     await expectLater(
       sales.confirmPayment('another-store', plan.id, 0),
@@ -391,6 +438,7 @@ void main() {
     expect(sale.quote.matches(quote), isTrue);
     expect(sale.payments.single.change.minorUnits, 625);
     expect((await sales.complete(storeId, plan.id)).id, sale.id);
+    expect(await balance(), (stock: 9625, reserved: 0));
     expect(await drafts.loadActive(storeId, currency), isNull);
     expect(await sales.pending(storeId), isNull);
     expect(await sales.history(storeId), hasLength(1));
@@ -402,6 +450,7 @@ void main() {
     final first = await sales.begin(quote, cash(quote));
     await sales.abandonUnpaid(storeId, first.id);
     await sales.abandonUnpaid(storeId, first.id);
+    expect(await balance(), (stock: 10000, reserved: 0));
     expect(await sales.pending(storeId), isNull);
     expect(
       (await drafts.loadActive(storeId, currency))!.checkoutLocked,
@@ -453,6 +502,7 @@ void main() {
     );
     expect(replacement.replacesId, plan.id);
     expect(replacement.confirmedCount, 1);
+    expect(await balance(), (stock: 10000, reserved: 375));
     expect(replacement.payments.first, plan.payments.first);
     expect(
       (await sales.replaceRemaining(storeId, plan.id, 1, newPayments)).id,
@@ -483,12 +533,14 @@ void main() {
     );
     expect(await sales.history(storeId), isEmpty);
     expect((await sales.pending(storeId))!.isFullyConfirmed, isTrue);
+    expect(await balance(), (stock: 10000, reserved: 375));
     expect(
       (await drafts.loadActive(storeId, currency))!.checkoutLocked,
       isTrue,
     );
     await db.customStatement('DROP TRIGGER reject_checkout_payment');
     expect((await sales.complete(storeId, plan.id)).id, plan.id);
+    expect(await balance(), (stock: 9625, reserved: 0));
     expect(await sales.history(storeId), hasLength(1));
   });
 
@@ -499,6 +551,22 @@ void main() {
     await db.close();
     final old = sqlite3.open(file.path);
     try {
+      for (final trigger in [
+        'stock_bounds_insert',
+        'stock_bounds_update',
+        'stock_unit_guard',
+        'stock_archive_guard',
+        'catalog_revision_insert',
+        'catalog_revision_update',
+        'catalog_revision_delete',
+      ]) {
+        old.execute('DROP TRIGGER $trigger');
+      }
+      old.execute('DROP TABLE customer_account_entries');
+      old.execute('DROP TABLE customer_records');
+      old.execute('DROP TABLE catalog_selection_revision');
+      old.execute('ALTER TABLE catalog_products DROP COLUMN stock_steps');
+      old.execute('ALTER TABLE catalog_products DROP COLUMN reserved_steps');
       old.execute('DROP TRIGGER checkout_lock_update');
       old.execute('DROP TRIGGER checkout_lock_delete');
       old.execute('DROP TABLE checkout_attempt_records');
@@ -509,10 +577,14 @@ void main() {
     }
     expect((await sales.find(storeId, sale.id))!.quote.matches(quote), isTrue);
     expect(await sales.pending(storeId), isNull);
+    expect((await db.select(db.catalogProducts).getSingle()).stockSteps, 0);
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 8);
+    expect(db.schemaVersion, 10);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -520,6 +592,22 @@ void main() {
     await db.close();
     final old = sqlite3.open(file.path);
     try {
+      for (final trigger in [
+        'stock_bounds_insert',
+        'stock_bounds_update',
+        'stock_unit_guard',
+        'stock_archive_guard',
+        'catalog_revision_insert',
+        'catalog_revision_update',
+        'catalog_revision_delete',
+      ]) {
+        old.execute('DROP TRIGGER $trigger');
+      }
+      old.execute('DROP TABLE customer_account_entries');
+      old.execute('DROP TABLE customer_records');
+      old.execute('DROP TABLE catalog_selection_revision');
+      old.execute('ALTER TABLE catalog_products DROP COLUMN stock_steps');
+      old.execute('ALTER TABLE catalog_products DROP COLUMN reserved_steps');
       old.execute('DROP TRIGGER checkout_lock_update');
       old.execute('DROP TRIGGER checkout_lock_delete');
       old.execute('DROP TABLE checkout_attempt_records');
@@ -532,8 +620,22 @@ void main() {
       open();
     }
     expect((await drafts.loadActive(storeId, currency))!.id, draft.id);
+    expect((await db.select(db.catalogProducts).getSingle()).stockSteps, 0);
+    await expectLater(
+      sales.prepare(storeId),
+      throwsA(
+        isA<CheckoutException>().having(
+          (e) => e.reason,
+          'reason',
+          CheckoutFailure.insufficientStock,
+        ),
+      ),
+    );
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 8);
+    expect(db.schemaVersion, 10);
   });
 }

@@ -13,6 +13,7 @@ import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
 import '../domain/product_image.dart';
+import '../domain/stock_quantity.dart';
 
 /// A product can be created without a barcode, category or photograph.
 /// The only mandatory merchant inputs are name and selling price.
@@ -31,6 +32,7 @@ final class _ProductEditorDialogState
   late final TextEditingController _name;
   late final TextEditingController _price;
   late final TextEditingController _barcode;
+  late final TextEditingController _stock;
   final FocusNode _priceFocus = FocusNode();
   String? _categoryId;
   bool _active = true;
@@ -61,6 +63,9 @@ final class _ProductEditorDialogState
     _categoryId = item?.categoryId;
     _active = item?.isActive ?? true;
     _unit = item?.unit ?? QuantityUnit.each;
+    _stock = TextEditingController(
+      text: StockQuantity.decimal(item?.stockSteps ?? 0, _unit),
+    );
   }
 
   @override
@@ -68,6 +73,10 @@ final class _ProductEditorDialogState
     super.didChangeDependencies();
     if (!_priceLocalized) {
       _priceLocalized = true;
+      _stock.text = _stock.text.replaceAll(
+        '.',
+        MoneyDisplay.of(context).decimalSeparator,
+      );
       if (widget.existing case final existing?) {
         _price.text = MoneyDisplay.of(context).formatNumber(existing.price);
       }
@@ -89,6 +98,7 @@ final class _ProductEditorDialogState
     _name.dispose();
     _price.dispose();
     _barcode.dispose();
+    _stock.dispose();
     _priceFocus.dispose();
     super.dispose();
   }
@@ -112,6 +122,9 @@ final class _ProductEditorDialogState
         CatalogErrorCode.staleRecord => l10n.productChangedElsewhere,
         CatalogErrorCode.invalidCategory => l10n.invalidProductCategory,
         CatalogErrorCode.categoryHasProducts => l10n.categoryHasProducts,
+        CatalogErrorCode.invalidStock => l10n.invalidStock,
+        CatalogErrorCode.stockUnitChange => l10n.stockUnitChange,
+        CatalogErrorCode.stockReserved => l10n.stockReserved,
       };
 
   Future<void> _chooseCategory(List<ProductCategory> categories) async {
@@ -213,6 +226,7 @@ final class _ProductEditorDialogState
         isActive: _active,
         unit: _unit,
         imagePath: desiredImage,
+        stock: _stock.text,
       );
       final commands = await ref.read(catalogCommandsProvider.future);
       if (!mounted) return;
@@ -322,6 +336,7 @@ final class _ProductEditorDialogState
                               name: _name,
                               price: _price,
                               barcode: _barcode,
+                              stock: _stock,
                               priceFocus: _priceFocus,
                               unit: _unit,
                               categoryLabel:
@@ -336,7 +351,14 @@ final class _ProductEditorDialogState
                                   : constraints.maxWidth,
                               onUnitChanged: (value) {
                                 if (value != null) {
-                                  setState(() => _unit = value);
+                                  setState(() {
+                                    // A zero count has no unit-specific precision.
+                                    if (RegExp(r'^0+(?:[.,]0+)?$')
+                                        .hasMatch(_stock.text.trim())) {
+                                      _stock.text = '0';
+                                    }
+                                    _unit = value;
+                                  });
                                 }
                               },
                               onActiveChanged: (value) {
@@ -427,6 +449,7 @@ final class _EditorFields extends StatelessWidget {
     required this.name,
     required this.price,
     required this.barcode,
+    required this.stock,
     required this.priceFocus,
     required this.unit,
     required this.categoryLabel,
@@ -442,6 +465,7 @@ final class _EditorFields extends StatelessWidget {
   final TextEditingController name;
   final TextEditingController price;
   final TextEditingController barcode;
+  final TextEditingController stock;
   final FocusNode priceFocus;
   final QuantityUnit unit;
   final String categoryLabel;
@@ -542,6 +566,23 @@ final class _EditorFields extends StatelessWidget {
           const SizedBox(height: 12),
           barcodeField,
         ],
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('product-stock'),
+          controller: stock,
+          enabled: enabled,
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: unit != QuantityUnit.each,
+          ),
+          decoration: InputDecoration(
+            labelText: l10n.productStock,
+            suffixText: switch (unit) {
+              QuantityUnit.each => l10n.unitEach,
+              QuantityUnit.kilogram => 'kg',
+              QuantityUnit.liter => 'L',
+            },
+          ),
+        ),
         const SizedBox(height: 12),
         Semantics(
           button: true,

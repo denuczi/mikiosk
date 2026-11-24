@@ -74,6 +74,32 @@ final class _RecordingCatalog implements CatalogRepository {
   }
 
   @override
+  Future<void> archiveItems(
+    List<CatalogItem> items, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    for (final item in items) {
+      await archiveItem(
+        item,
+        deviceId: deviceId,
+        timestampUtcMs: timestampUtcMs,
+      );
+    }
+  }
+
+  @override
+  Future<void> archiveMatching(
+    CatalogPageQuery query, {
+    required int expectedCount,
+    required int expectedRevision,
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    throw UnsupportedError('Bulk query not used in command fixture');
+  }
+
+  @override
   Future<void> restoreItem(
     CatalogItem item, {
     required String deviceId,

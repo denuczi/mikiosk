@@ -13,6 +13,10 @@ Stream<CatalogPage> fixturePage(
             if (!item.isActive) {
               return false;
             }
+          case CatalogPageScope.outOfStock:
+            if (!item.isActive || item.availableSteps > 0) {
+              return false;
+            }
           case CatalogPageScope.inactive:
             if (item.isActive) {
               return false;
@@ -41,4 +45,14 @@ Stream<CatalogPage> fixturePage(
       total: items.length,
     ),
   );
+}
+
+Future<CatalogItem?> fixtureStockLookup(
+  List<CatalogItem> items,
+  String id,
+) async {
+  for (final item in items) {
+    if (item.id == id && item.isActive) return item;
+  }
+  return null;
 }

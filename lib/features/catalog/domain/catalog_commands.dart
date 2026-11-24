@@ -9,6 +9,7 @@ import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
+import 'stock_quantity.dart';
 
 /// Validates commands before reaching the repository. No UI-specific errors
 /// or database exceptions are deliberately exposed through this API.
@@ -46,6 +47,7 @@ final class CatalogCommands {
       id: existing.id,
       rowVersion: existing.rowVersion,
       fallbackUnit: existing.unit,
+      fallbackStock: existing.stockSteps,
     );
     await _repository.updateItem(
       item,
@@ -83,6 +85,22 @@ final class CatalogCommands {
     deviceId: _deviceId,
     timestampUtcMs: _clock.nowUtc().millisecondsSinceEpoch,
   );
+
+  Future<void> archiveProducts(List<CatalogItem> items) =>
+      _repository.archiveItems(
+        List.unmodifiable(items),
+        deviceId: _deviceId,
+        timestampUtcMs: _clock.nowUtc().millisecondsSinceEpoch,
+      );
+
+  Future<void> archiveMatching(CatalogPageQuery query, CatalogPage page) =>
+      _repository.archiveMatching(
+        query,
+        expectedCount: page.total,
+        expectedRevision: page.revision,
+        deviceId: _deviceId,
+        timestampUtcMs: _clock.nowUtc().millisecondsSinceEpoch,
+      );
 
   Future<void> restoreProduct(
     CatalogItem existing, {
@@ -122,6 +140,7 @@ final class CatalogCommands {
     required String id,
     required int rowVersion,
     QuantityUnit? fallbackUnit,
+    int fallbackStock = 0,
   }) {
     final name = _validateName(input.name);
     final normalizedPrice = input.price.trim().replaceAll(',', '.');
@@ -144,6 +163,20 @@ final class CatalogCommands {
     if (barcode != null && barcode.isNotEmpty && !_validBarcode(barcode)) {
       throw const CatalogException(CatalogErrorCode.invalidBarcode);
     }
+    final unit = input.unit ?? fallbackUnit ?? QuantityUnit.each;
+    final int stock;
+    try {
+      stock = input.stock == null
+          ? fallbackStock
+          : StockQuantity.parse(input.stock!, unit);
+    } on FormatException {
+      throw const CatalogException(CatalogErrorCode.invalidStock);
+    } on RangeError {
+      throw const CatalogException(CatalogErrorCode.invalidStock);
+    }
+    if (!StockQuantity.valid(stock, unit)) {
+      throw const CatalogException(CatalogErrorCode.invalidStock);
+    }
     return CatalogItem(
       id: id,
       name: name,
@@ -152,7 +185,8 @@ final class CatalogCommands {
       barcode: barcode == null || barcode.isEmpty ? null : barcode,
       isActive: input.isActive,
       rowVersion: rowVersion,
-      unit: input.unit ?? fallbackUnit ?? QuantityUnit.each,
+      unit: unit,
+      stockSteps: stock,
       imagePath: input.imagePath,
     );
   }

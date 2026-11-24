@@ -183,4 +183,129 @@ void main() {
       throwsRangeError,
     );
   });
+  test('bulk archive is bounded, revision checked and restorable', () async {
+    for (var i = 0; i < 125; i++) {
+      await repository.insertItem(
+        CatalogItem(
+          id: '${i.toString().padLeft(8, '0')}-1111-4111-8111-111111111111',
+          name: 'Bulk $i',
+          price: Money(100, Currency('USD', 2)),
+          categoryId: null,
+          barcode: 'BULK-$i',
+          isActive: true,
+          rowVersion: 1,
+          stockSteps: 10,
+        ),
+        deviceId: device,
+        timestampUtcMs: created,
+      );
+    }
+    const query = CatalogPageQuery(
+      scope: CatalogPageScope.live,
+      search: 'Bulk',
+    );
+    final original = await repository.watchPage(query).first;
+    expect(original.total, 125);
+    expect(original.items, hasLength(60));
+    // Any catalog change invalidates the global selection even if the count stays unchanged.
+    await repository.archiveItem(
+      original.items.first,
+      deviceId: device,
+      timestampUtcMs: created,
+    );
+    final archived =
+        (await repository
+                .watchPage(
+                  const CatalogPageQuery(scope: CatalogPageScope.archived),
+                )
+                .first)
+            .items
+            .single;
+    await repository.restoreItem(
+      archived,
+      deviceId: device,
+      timestampUtcMs: created + 1,
+    );
+    await expectLater(
+      repository.archiveMatching(
+        query,
+        expectedCount: original.total,
+        expectedRevision: original.revision,
+        deviceId: device,
+        timestampUtcMs: created + 2,
+      ),
+      throwsA(isA<CatalogException>()),
+    );
+    final fresh = await repository.watchPage(query).first;
+    expect(fresh.total, 125);
+    await repository.archiveMatching(
+      query,
+      expectedCount: fresh.total,
+      expectedRevision: fresh.revision,
+      deviceId: device,
+      timestampUtcMs: created + 2,
+    );
+    expect((await repository.watchPage(query).first).total, 0);
+    final deleted = await repository
+        .watchPage(const CatalogPageQuery(scope: CatalogPageScope.archived))
+        .first;
+    expect(deleted.total, 125);
+    expect(deleted.items.first.stockSteps, 10);
+    final restored = deleted.items.first;
+    await repository.restoreItem(
+      restored,
+      deviceId: device,
+      timestampUtcMs: created + 3,
+    );
+    expect(
+      (await repository.findSellableByBarcode(restored.barcode!))!.stockSteps,
+      10,
+    );
+  });
+
+  test(
+    'explicit selection rolls back when any selected product is stale',
+    () async {
+      for (var i = 0; i < 2; i++) {
+        await repository.insertItem(
+          CatalogItem(
+            id: '${i.toString().padLeft(8, '0')}-1111-4111-8111-111111111111',
+            name: 'Item $i',
+            price: Money(100, Currency('USD', 2)),
+            categoryId: null,
+            barcode: null,
+            isActive: true,
+            rowVersion: 1,
+          ),
+          deviceId: device,
+          timestampUtcMs: created,
+        );
+      }
+      const query = CatalogPageQuery(scope: CatalogPageScope.live);
+      final initial = await repository.watchPage(query).first;
+      final second = initial.items.last;
+      await repository.updateItem(
+        CatalogItem(
+          id: second.id,
+          name: 'Edited',
+          price: second.price,
+          categoryId: null,
+          barcode: null,
+          isActive: true,
+          rowVersion: second.rowVersion,
+        ),
+        deviceId: device,
+        timestampUtcMs: created + 1,
+      );
+      await expectLater(
+        repository.archiveItems(
+          initial.items,
+          deviceId: device,
+          timestampUtcMs: created + 2,
+        ),
+        throwsA(isA<CatalogException>()),
+      );
+      expect((await repository.watchPage(query).first).total, 2);
+    },
+  );
 }

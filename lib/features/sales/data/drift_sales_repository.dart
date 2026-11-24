@@ -75,6 +75,13 @@ final class DriftSalesRepository
           })) {
         throw const CheckoutException(CheckoutFailure.unavailableProduct);
       }
+      if (products.any(
+        (product) =>
+            product.stockSteps - product.reservedSteps <
+            draft.cart.lines[product.id]!.quantity,
+      )) {
+        throw const CheckoutException(CheckoutFailure.insufficientStock);
+      }
     }
     return SaleQuoteEngine.quote(
       draft: draft,
@@ -169,6 +176,7 @@ final class DriftSalesRepository
         payments: payments,
         confirmedCount: 0,
       );
+      await _changeStock(current, now, _StockOperation.reserve);
       await _insertAttempt(attempt);
       return attempt;
     });
@@ -271,12 +279,17 @@ final class DriftSalesRepository
       _db.transaction(() async {
         final row = await _attemptRow(storeId, attemptId);
         if (row.state == 'abandoned') return;
-        CheckoutAttemptCodec(_db).decode(row);
+        final attempt = CheckoutAttemptCodec(_db).decode(row);
         if (row.state != 'open' || row.confirmedCount != 0) {
           throw const CheckoutException(
             CheckoutFailure.invalidCheckoutProgress,
           );
         }
+        await _changeStock(
+          attempt.quote,
+          _clock.nowUtc().millisecondsSinceEpoch,
+          _StockOperation.release,
+        );
         await _updateAttempt(row, confirmedCount: 0, state: 'abandoned');
       });
 
@@ -311,6 +324,7 @@ final class DriftSalesRepository
       _clock.nowUtc().millisecondsSinceEpoch,
       attempt.quote,
       attempt.payments,
+      reserved: true,
     );
   });
 
@@ -339,15 +353,63 @@ final class DriftSalesRepository
     }
   }
 
+  /// All changes run inside the caller's sale/checkout transaction. A
+  /// replacement keeps the same reservation; retries return existing records.
+  Future<void> _changeStock(
+    SaleQuote quote,
+    int now,
+    _StockOperation operation,
+  ) async {
+    for (final line in quote.lines) {
+      final quantity = line.quantity;
+      final changes = switch (operation) {
+        _StockOperation.reserve => 'reserved_steps = reserved_steps + ?',
+        _StockOperation.release => 'reserved_steps = reserved_steps - ?',
+        _StockOperation.consumeReservation =>
+          'stock_steps = stock_steps - ?, reserved_steps = reserved_steps - ?',
+        _StockOperation.sell => 'stock_steps = stock_steps - ?',
+      };
+      final condition = switch (operation) {
+        _StockOperation.reserve || _StockOperation.sell => 'deleted_at IS NULL AND is_active = 1 AND stock_steps - reserved_steps >= ?',
+        _StockOperation.release ||
+        _StockOperation.consumeReservation => 'reserved_steps >= ?',
+      };
+      final changed = await _db.customUpdate(
+        'UPDATE catalog_products SET $changes, row_version = row_version + 1, '
+        'updated_at = ?, device_id = ? WHERE id = ? AND unit_code = ? AND $condition',
+        variables: [
+          Variable.withInt(quantity),
+          if (operation == _StockOperation.consumeReservation)
+            Variable.withInt(quantity),
+          Variable.withInt(now),
+          Variable.withString(quote.header.deviceId),
+          Variable.withString(line.productId),
+          Variable.withString(line.unit.code),
+          Variable.withInt(quantity),
+        ],
+        updates: {_db.catalogProducts},
+      );
+      if (changed != 1) {
+        throw const CheckoutException(CheckoutFailure.insufficientStock);
+      }
+    }
+  }
+
   // Both the legacy one-shot contract and the recovery workflow share the
   // same writer. Callers must already be inside the database transaction.
   Future<RecordedSale> _writeSale(
     String id,
     int now,
     SaleQuote current,
-    List<RecordedPayment> payments,
-  ) async {
+    List<RecordedPayment> payments, {
+    bool reserved = false,
+  }) async {
     final header = current.header;
+    await _changeStock(
+      current,
+      now,
+      reserved ? _StockOperation.consumeReservation : _StockOperation.sell,
+    );
     await _db
         .into(_db.saleRecords)
         .insert(SaleRecordMapper.header(id, now, header));
@@ -470,3 +532,5 @@ final class DriftSalesRepository
     ]);
   }
 }
+
+enum _StockOperation { reserve, release, consumeReservation, sell }

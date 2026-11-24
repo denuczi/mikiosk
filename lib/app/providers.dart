@@ -12,6 +12,8 @@ import '../features/catalog/domain/catalog_commands.dart';
 import '../features/catalog/domain/catalog_models.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/catalog/domain/product_image_picker.dart';
+import '../features/customers/data/drift_customer_repository.dart';
+import '../features/customers/domain/customer.dart';
 import '../features/regional/domain/country_pack.dart';
 import '../features/regional/domain/country_pack_catalog.dart';
 import '../features/sales/data/drift_draft_repository.dart';
@@ -127,6 +129,13 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
     const UuidV7Generator(),
   ),
 );
+
+/// One indexed lookup for validating cart quantity increases. No subscription
+/// or unbounded catalog cache is necessary.
+final catalogStockLookupProvider =
+    Provider<Future<CatalogItem?> Function(String)>(
+      (ref) => ref.watch(catalogRepositoryProvider).findSellableById,
+    );
 
 /// Family providers key subscriptions by filter and page; old pages are
 /// disposed when the user navigates or changes a search query.
@@ -253,3 +262,30 @@ final taxCommandsProvider = FutureProvider<TaxCommands>((ref) async {
     deviceId: store.deviceId,
   );
 });
+
+/// Customer queries are lazy and scoped to the active store.
+final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+  final store = ref.watch(storeConfigurationProvider).requireValue;
+  if (store == null) throw StateError('The store must be configured first');
+  return DriftCustomerRepository(
+    ref.watch(appDatabaseProvider),
+    store.id,
+    store.deviceId,
+    ref.watch(countryPackProvider).currency,
+    const SystemClock(),
+    const UuidV7Generator(),
+  );
+});
+
+final customerPageProvider = FutureProvider.autoDispose
+    .family<CustomerPage, ({String search, int offset})>(
+      (ref, query) => ref
+          .watch(customerRepositoryProvider)
+          .page(query.search, query.offset),
+    );
+
+final customerHistoryProvider = FutureProvider.autoDispose
+    .family<List<CustomerAccountEntry>, ({String id, int offset})>(
+      (ref, query) =>
+          ref.watch(customerRepositoryProvider).history(query.id, query.offset),
+    );

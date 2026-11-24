@@ -4,7 +4,7 @@ import 'package:mikiosk/core/data/app_database.dart';
 
 void main() {
   test(
-    'v4 to v8 adds unit, draft and image columns without rewriting products',
+    'v4 to v10 adds unit, draft and image columns without rewriting products',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -32,6 +32,9 @@ INSERT INTO catalog_products VALUES (
   'product-1', 'Existing tea', NULL, 250, 'USD', 2, 1, 'device',
   1000, 1000, NULL, 2
 )''');
+            sqlite.execute(
+              'CREATE TABLE catalog_barcodes (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, deleted_at INTEGER)',
+            );
             sqlite.execute('PRAGMA user_version = 4');
           },
         ),
@@ -39,7 +42,7 @@ INSERT INTO catalog_products VALUES (
       addTearDown(database.close);
       final existing = await database
           .customSelect(
-            "SELECT name, price_minor, row_version, unit_code, image_path "
+            "SELECT name, price_minor, row_version, unit_code, image_path, stock_steps, reserved_steps "
             "FROM catalog_products "
             "WHERE id = 'product-1'",
           )
@@ -49,6 +52,8 @@ INSERT INTO catalog_products VALUES (
       expect(existing.read<int>('row_version'), 2);
       expect(existing.read<String>('unit_code'), 'each');
       expect(existing.readNullable<String>('image_path'), isNull);
+      expect(existing.read<int>('stock_steps'), 0);
+      expect(existing.read<int>('reserved_steps'), 0);
       final tables = await database
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type='table' "
@@ -56,7 +61,7 @@ INSERT INTO catalog_products VALUES (
           )
           .get();
       expect(tables, hasLength(1));
-      expect(database.schemaVersion, 8);
+      expect(database.schemaVersion, 10);
     },
   );
 }

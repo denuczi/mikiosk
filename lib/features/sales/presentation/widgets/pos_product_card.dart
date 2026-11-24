@@ -7,6 +7,7 @@ import '../../../../core/presentation/barcode_label.dart';
 import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../catalog/domain/catalog_models.dart';
+import '../../../catalog/domain/stock_quantity.dart';
 
 /// A compact selling card: photography uses spare body space, never a
 /// mandatory banner. The price and add action share a stable bottom row.
@@ -44,7 +45,7 @@ final class PosProductCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: item.isActive ? onAdd : null,
+        onTap: item.canSell ? onAdd : null,
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -100,8 +101,12 @@ final class PosProductCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     key: Key('add-${item.id}'),
-                    tooltip: l10n.addToCart,
-                    onPressed: item.isActive ? onAdd : null,
+                    tooltip: !item.isActive
+                        ? l10n.inactive
+                        : item.canSell
+                        ? l10n.addToCart
+                        : l10n.outOfStock,
+                    onPressed: item.canSell ? onAdd : null,
                     style: IconButton.styleFrom(
                       backgroundColor: PosPalette.accent,
                       foregroundColor: PosPalette.ink,
@@ -167,6 +172,19 @@ final class _ProductMetadata extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: secondary),
           ),
         ],
+        const SizedBox(height: 2),
+        Text(
+          item.availableSteps <= 0
+              ? l10n.outOfStock
+              : '${l10n.productStock}: ${StockQuantity.decimal(item.availableSteps, item.unit).replaceAll('.', MoneyDisplay.of(context).decimalSeparator)}${item.unit == QuantityUnit.each ? '' : ' ${item.unit.symbol}'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: item.availableSteps <= 0
+                ? theme.colorScheme.error
+                : secondary,
+          ),
+        ),
         if (!item.isActive) ...[
           const SizedBox(height: 2),
           Text(

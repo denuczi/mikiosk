@@ -437,22 +437,45 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
 
   Future<void> _addToCart(CatalogItem item) async {
     if (!_draftReady) return;
+    if (!item.canSell) {
+      _showStockError();
+      return;
+    }
     ExactQuantity? exact;
     if (item.unit != QuantityUnit.each) {
       exact = await _askMeasuredQuantity(item.unit);
       if (!mounted || exact == null) return;
     }
     final requested = exact;
-    _updateDraft((cart) {
+    await _queueWrite(() async {
+      final cart = _cart.value;
       final previous = cart.lines[item.id];
-      final updated = cart.add(item);
-      if (requested == null) return updated;
-      return updated.withQuantity(
-        item.id,
-        (previous?.quantity ?? 0) + requested.steps,
-      );
+      final quantity =
+          (previous?.quantity ?? 0) + (requested?.steps ?? item.unit.scale);
+      if (!await _hasStock(item.id, item.unit, quantity)) {
+        if (mounted) _showStockError();
+        return;
+      }
+      if (!mounted) return;
+      final updated = cart.add(item).withQuantity(item.id, quantity);
+      await _persistDraft(updated, _couponCode.value);
     });
+    if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+  }
+
+  Future<bool> _hasStock(String id, QuantityUnit unit, int quantity) async {
+    final current = await ref.read(catalogStockLookupProvider)(id);
+    return current != null &&
+        current.canSell &&
+        current.unit == unit &&
+        current.availableSteps >= quantity;
+  }
+
+  void _showStockError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context)!.insufficientStock)),
+    );
   }
 
   Future<ExactQuantity?> _askMeasuredQuantity(QuantityUnit unit) =>
@@ -462,7 +485,20 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       );
 
   void _changeQuantity(String id, int quantity) {
-    _updateDraft((cart) => cart.withQuantity(id, quantity));
+    unawaited(
+      _queueWrite(() async {
+        final cart = _cart.value;
+        final line = cart.lines[id];
+        if (line == null) return;
+        if (quantity > line.quantity &&
+            !await _hasStock(id, line.unit, quantity)) {
+          if (mounted) _showStockError();
+          return;
+        }
+        if (!mounted) return;
+        await _persistDraft(cart.withQuantity(id, quantity), _couponCode.value);
+      }),
+    );
   }
 
   Future<void> _editCartLine(DraftCartLine line) async {
@@ -472,13 +508,29 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     );
     if (!mounted || adjustment == null) return;
     try {
-      _updateDraft(
-        (cart) => cart.withLineOptions(
-          line.productId,
-          quantity: adjustment.quantity,
-          discount: adjustment.discount,
-        ),
-      );
+      await _queueWrite(() async {
+        final cart = _cart.value;
+        final current = cart.lines[line.productId];
+        if (current == null) return;
+        if (adjustment.quantity > current.quantity &&
+            !await _hasStock(
+              line.productId,
+              current.unit,
+              adjustment.quantity,
+            )) {
+          if (mounted) _showStockError();
+          return;
+        }
+        if (!mounted) return;
+        await _persistDraft(
+          cart.withLineOptions(
+            line.productId,
+            quantity: adjustment.quantity,
+            discount: adjustment.discount,
+          ),
+          _couponCode.value,
+        );
+      });
     } on RangeError {
       _showCartAdjustmentError();
     } on StateError {
@@ -663,6 +715,8 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Keep the draft and write queue alive without rendering or watching a hidden catalog.
+    if (!widget.active) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
     if (!_draftReady) {
       return Scaffold(

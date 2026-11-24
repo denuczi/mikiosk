@@ -28,6 +28,7 @@ final class _CatalogFixture implements CatalogRepository {
   final Map<String, CatalogItem> _deletedProducts = {};
   final Map<String, ProductCategory> _categories;
   final Map<String, ProductCategory> _deletedCategories = {};
+  int _revision = 0;
   final _productChanges = StreamController<int>.broadcast(sync: true);
   final _categoryChanges = StreamController<int>.broadcast(sync: true);
 
@@ -42,6 +43,10 @@ final class _CatalogFixture implements CatalogRepository {
             case CatalogPageScope.active:
             case CatalogPageScope.sellable:
               if (!item.isActive) {
+                return false;
+              }
+            case CatalogPageScope.outOfStock:
+              if (!item.isActive || item.availableSteps > 0) {
                 return false;
               }
             case CatalogPageScope.inactive:
@@ -67,6 +72,7 @@ final class _CatalogFixture implements CatalogRepository {
         matches.skip(query.offset).take(query.limit),
       ),
       total: matches.length,
+      revision: _revision,
     );
   }
 
@@ -145,6 +151,10 @@ final class _CatalogFixture implements CatalogRepository {
     barcode: removeBarcode ? null : item.barcode,
     isActive: item.isActive,
     rowVersion: item.rowVersion + 1,
+    unit: item.unit,
+    stockSteps: item.stockSteps,
+    reservedSteps: item.reservedSteps,
+    imagePath: item.imagePath,
   );
 
   ProductCategory _copyCategory(ProductCategory category) => ProductCategory(
@@ -165,7 +175,54 @@ final class _CatalogFixture implements CatalogRepository {
     }
     _products.remove(item.id);
     _deletedProducts[item.id] = _copyProduct(item);
-    _productChanges.add(1);
+    _productChanges.add(++_revision);
+  }
+
+  @override
+  Future<void> archiveItems(
+    List<CatalogItem> items, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    for (final item in items) {
+      if (_products[item.id]?.rowVersion != item.rowVersion) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+    }
+    for (final item in items) {
+      await archiveItem(
+        item,
+        deviceId: deviceId,
+        timestampUtcMs: timestampUtcMs,
+      );
+    }
+  }
+
+  @override
+  Future<void> archiveMatching(
+    CatalogPageQuery query, {
+    required int expectedCount,
+    required int expectedRevision,
+    required String deviceId,
+    required int timestampUtcMs,
+  }) async {
+    final matches = _page(
+      CatalogPageQuery(
+        scope: query.scope,
+        search: query.search,
+        categoryId: query.categoryId,
+        limit: _products.length,
+      ),
+    );
+    if (matches.total != expectedCount ||
+        matches.revision != expectedRevision) {
+      throw const CatalogException(CatalogErrorCode.staleRecord);
+    }
+    await archiveItems(
+      matches.items,
+      deviceId: deviceId,
+      timestampUtcMs: timestampUtcMs,
+    );
   }
 
   @override
@@ -184,7 +241,7 @@ final class _CatalogFixture implements CatalogRepository {
     }
     _deletedProducts.remove(item.id);
     _products[item.id] = _copyProduct(item, removeBarcode: withoutBarcode);
-    _productChanges.add(1);
+    _productChanges.add(++_revision);
   }
 
   @override
@@ -218,7 +275,7 @@ final class _CatalogFixture implements CatalogRepository {
           );
         }
       }
-      _productChanges.add(1);
+      _productChanges.add(++_revision);
     }
     _categoryChanges.add(1);
   }
@@ -245,7 +302,7 @@ final class _CatalogFixture implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     _products[item.id] = item;
-    _productChanges.add(1);
+    _productChanges.add(++_revision);
   }
 
   @override
@@ -255,7 +312,7 @@ final class _CatalogFixture implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     _products[item.id] = item;
-    _productChanges.add(1);
+    _productChanges.add(++_revision);
   }
 
   @override
@@ -333,6 +390,51 @@ void main() {
     }
     fail('Archive UI did not settle after 160 pumps (8 simulated seconds).');
   }
+
+  testWidgets('changing pages clears both global and individual selection', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 840));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _CatalogFixture(
+      products: [
+        for (var i = 0; i < 61; i++)
+          CatalogItem(
+            id: 'product-$i',
+            name: 'Product ${i.toString().padLeft(2, '0')}',
+            price: Money(100, Currency('USD', 2)),
+            categoryId: null,
+            barcode: null,
+            isActive: true,
+            rowVersion: 1,
+            stockSteps: 10,
+          ),
+      ],
+    );
+    addTearDown(repository.dispose);
+    await tester.pumpWidget(
+      scopedApp(const ProductManagementScreen(active: true), repository),
+    );
+    await settle(tester);
+    final master = find.byKey(const Key('select-product-page'));
+    final delete = find.byKey(const Key('archive-selected-products'));
+    await tester.tap(master);
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('select-all-matching-products')));
+    await settle(tester);
+    expect(delete, findsOneWidget);
+    await tester.tap(find.byKey(const Key('catalog-page-next')));
+    await settle(tester);
+    expect(tester.widget<Checkbox>(master).value, false);
+    expect(delete, findsNothing);
+    await tester.tap(master);
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('catalog-page-previous')));
+    await settle(tester);
+    expect(tester.widget<Checkbox>(master).value, false);
+    expect(delete, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'delete confirmation hides a product and Deleted can restore it',

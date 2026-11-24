@@ -15,6 +15,7 @@ enum CheckoutFailure {
   alreadyFinalized,
   unsupportedCashRounding,
   unavailableProduct,
+  insufficientStock,
   invalidPage,
   pendingCheckout,
   invalidCheckoutProgress,

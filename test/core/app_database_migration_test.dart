@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v8 retains the store and creates catalog tables',
+    'migrating v1 to v10 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,7 +84,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 8);
+        expect(version.read<int>('user_version'), 10);
       } finally {
         await database.close();
       }
@@ -92,7 +92,7 @@ void main() {
   );
 
   test(
-    'migrating v5 to v8 adds image_path without rewriting products',
+    'migrating v5 to v10 adds image_path without rewriting products',
     () async {
       const storeId = '59f819be-b15b-4717-b4b3-a09af110feba';
       const draftId = '69f819be-b15b-4717-b4b3-a09af110feba';
@@ -171,6 +171,9 @@ CREATE TABLE saved_draft_records (
               "(?, ?, 'Existing draft', 'active', ?, NULL, 1000, 1000, 2)",
               [draftId, storeId, payload],
             );
+            sqlite.execute(
+              'CREATE TABLE catalog_barcodes (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, deleted_at INTEGER)',
+            );
             sqlite.execute('PRAGMA user_version = 5');
           },
         ),
@@ -209,8 +212,8 @@ CREATE TABLE saved_draft_records (
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 8);
-      expect(database.schemaVersion, 8);
+      expect(version.read<int>('user_version'), 10);
+      expect(database.schemaVersion, 10);
     },
   );
 }

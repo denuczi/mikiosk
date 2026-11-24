@@ -34,6 +34,23 @@ abstract interface class CatalogRepository {
     required int timestampUtcMs,
   });
 
+  /// Archive an explicit selection atomically, checking every row version.
+  Future<void> archiveItems(
+    List<CatalogItem> items, {
+    required String deviceId,
+    required int timestampUtcMs,
+  });
+
+  /// Archive all matching live products without loading the full catalog.
+  /// Reject if the catalog changed since the operator viewed the selection.
+  Future<void> archiveMatching(
+    CatalogPageQuery query, {
+    required int expectedCount,
+    required int expectedRevision,
+    required String deviceId,
+    required int timestampUtcMs,
+  });
+
   /// Reclaim the barcode only when it remains available; never lose data silently.
   Future<void> restoreItem(
     CatalogItem item, {

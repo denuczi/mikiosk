@@ -37,6 +37,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   bool _recovering = false;
   bool _busy = true;
   bool _failed = false;
+  bool _stockFailed = false;
   bool _replacing = false;
 
   @override
@@ -84,9 +85,17 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     setState(() {
       _busy = true;
       _failed = false;
+      _stockFailed = false;
     });
     try {
       await action();
+    } on CheckoutException catch (error) {
+      if (mounted) {
+        _failed = true;
+        _stockFailed =
+            error.reason == CheckoutFailure.insufficientStock &&
+            _attempt == null;
+      }
     } on Object {
       if (mounted) _failed = true;
     } finally {
@@ -270,7 +279,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
               if (_failed) ...[
                 const SizedBox(height: 12),
                 Text(
-                  l10n.checkoutFailed,
+                  _stockFailed ? l10n.insufficientStock : l10n.checkoutFailed,
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
                 const SizedBox(height: 8),

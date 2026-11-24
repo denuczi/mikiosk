@@ -49,6 +49,8 @@ class CatalogProducts extends Table {
     onDelete: KeyAction.restrict,
   )();
   IntColumn get priceMinor => integer().named('price_minor')();
+  IntColumn get stockSteps => integer().withDefault(const Constant(0))();
+  IntColumn get reservedSteps => integer().withDefault(const Constant(0))();
   TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
   TextColumn get unitCode => text().withDefault(const Constant('each'))();
 
@@ -240,6 +242,49 @@ class CheckoutAttemptRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Local customer identity. Balances are maintained with the append-only
+/// account entries in a single transaction, never edited directly by the UI.
+class CustomerRecords extends Table {
+  TextColumn get id => text().withLength(min: 36, max: 36)();
+  TextColumn get storeId =>
+      text().references(StoreProfiles, #id, onDelete: KeyAction.restrict)();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+  TextColumn get identification => text().nullable()();
+  TextColumn get address => text().nullable()();
+  TextColumn get phone => text().nullable()();
+  TextColumn get email => text().nullable()();
+  TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
+  IntColumn get fractionDigits => integer()();
+  IntColumn get balanceMinor => integer().withDefault(const Constant(0))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get rowVersion => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Manual account entries are not sale payments or cash movements. Future
+/// credit sales will use separate, transactionally linked receivables.
+@DataClassName('CustomerAccountRow')
+class CustomerAccountEntries extends Table {
+  TextColumn get id => text().withLength(min: 36, max: 36)();
+  TextColumn get customerId =>
+      text().references(CustomerRecords, #id, onDelete: KeyAction.restrict)();
+  TextColumn get kind => text().customConstraint(
+    "NOT NULL CHECK (kind IN ('debt', 'repayment'))",
+  )();
+  IntColumn get amountMinor => integer()();
+  IntColumn get balanceAfterMinor => integer()();
+  IntColumn get sequence => integer()();
+  TextColumn get note => text().nullable()();
+  TextColumn get deviceId => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     StoreProfiles,
@@ -253,6 +298,8 @@ class CheckoutAttemptRecords extends Table {
     SaleLineRecords,
     SalePaymentRecords,
     CheckoutAttemptRecords,
+    CustomerRecords,
+    CustomerAccountEntries,
   ],
 )
 final class AppDatabase extends _$AppDatabase {
@@ -268,7 +315,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -280,11 +327,13 @@ final class AppDatabase extends _$AppDatabase {
       await _createDraftIndexes();
       await _createSaleIndexes();
       await _createCheckoutGuards();
+      await _createStockGuards();
+      await _createCustomerGuards();
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 8 || from < 1 || from >= to) {
+      if (to != 10 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -322,14 +371,114 @@ final class AppDatabase extends _$AppDatabase {
         await migrator.createTable(salePaymentRecords);
         await _createSaleIndexes();
       }
-      await migrator.createTable(checkoutAttemptRecords);
-      await _createCheckoutGuards();
+      if (from < 8) {
+        await migrator.createTable(checkoutAttemptRecords);
+        await _createCheckoutGuards();
+      }
+      if (from < 9) {
+        // A v8 payment may already have been received, but has no stock
+        // reservation. Never invent opening balances for such a transaction.
+        final open = await customSelect(
+          "SELECT id FROM checkout_attempt_records WHERE state = 'open' LIMIT 1",
+        ).getSingleOrNull();
+        if (open != null) {
+          throw StateError(
+            'Resolve the pending checkout using v8 before upgrading',
+          );
+        }
+        if (from >= 2) {
+          await migrator.addColumn(catalogProducts, catalogProducts.stockSteps);
+          await migrator.addColumn(
+            catalogProducts,
+            catalogProducts.reservedSteps,
+          );
+        }
+        await _createStockGuards();
+      }
+      if (from < 10) {
+        await migrator.createTable(customerRecords);
+        await migrator.createTable(customerAccountEntries);
+        await _createCustomerGuards();
+      }
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA busy_timeout = 5000');
     },
   );
+
+  Future<void> _createCustomerGuards() async {
+    await customStatement(
+      'CREATE INDEX idx_customer_store_name ON customer_records '
+      '(store_id, name COLLATE NOCASE, id)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX idx_customer_account_history ON customer_account_entries '
+      '(customer_id, sequence DESC)',
+    );
+    for (final operation in ['INSERT', 'UPDATE']) {
+      await customStatement('''
+CREATE TRIGGER customer_balance_${operation.toLowerCase()}
+BEFORE $operation ON customer_records
+WHEN NEW.balance_minor < 0 OR NEW.fraction_digits NOT BETWEEN 0 AND 3
+BEGIN SELECT RAISE(ABORT, 'Invalid customer balance'); END
+''');
+    }
+    await customStatement('''
+CREATE TRIGGER customer_entry_bounds BEFORE INSERT ON customer_account_entries
+WHEN NEW.amount_minor <= 0 OR NEW.balance_after_minor < 0
+BEGIN SELECT RAISE(ABORT, 'Invalid customer account entry'); END
+''');
+    for (final operation in ['UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER customer_entry_immutable_${operation.toLowerCase()}
+BEFORE $operation ON customer_account_entries
+BEGIN SELECT RAISE(ABORT, 'Customer account entries are immutable'); END
+''');
+    }
+  }
+
+  Future<void> _createStockGuards() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_catalog_barcodes_product '
+      'ON catalog_barcodes (product_id, deleted_at)',
+    );
+    // Global optimistic token for selecting an entire filtered catalog. Every
+    // repository barcode mutation also versions its owning product row.
+    await customStatement(
+      'CREATE TABLE catalog_selection_revision (revision INTEGER NOT NULL)',
+    );
+    await customStatement('INSERT INTO catalog_selection_revision VALUES (0)');
+    for (final operation in ['INSERT', 'UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER catalog_revision_${operation.toLowerCase()}
+AFTER $operation ON catalog_products
+BEGIN UPDATE catalog_selection_revision SET revision = revision + 1; END
+''');
+    }
+    for (final operation in ['INSERT', 'UPDATE']) {
+      await customStatement('''
+CREATE TRIGGER stock_bounds_${operation.toLowerCase()}
+BEFORE $operation ON catalog_products
+WHEN typeof(NEW.stock_steps) != 'integer'
+ OR typeof(NEW.reserved_steps) != 'integer'
+ OR NEW.stock_steps < 0 OR NEW.stock_steps > 99999 *
+ CASE NEW.unit_code WHEN 'each' THEN 1 ELSE 1000 END
+ OR NEW.reserved_steps < 0 OR NEW.reserved_steps > NEW.stock_steps
+BEGIN SELECT RAISE(ABORT, 'Invalid stock balance'); END
+''');
+    }
+    await customStatement('''
+CREATE TRIGGER stock_unit_guard BEFORE UPDATE ON catalog_products
+WHEN OLD.unit_code != NEW.unit_code AND OLD.stock_steps != 0
+BEGIN SELECT RAISE(ABORT, 'Clear stock before changing unit'); END
+''');
+    await customStatement('''
+CREATE TRIGGER stock_archive_guard BEFORE UPDATE ON catalog_products
+WHEN NEW.deleted_at IS NOT NULL AND OLD.reserved_steps > 0
+BEGIN SELECT RAISE(ABORT, 'Stock reserved by checkout'); END
+''');
+  }
 
   Future<void> _createCheckoutGuards() async {
     await customStatement(

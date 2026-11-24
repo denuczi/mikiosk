@@ -19,6 +19,7 @@ import '../../support/fake_draft_repository.dart';
 void main() {
   final currency = Currency('USD', 2);
   final coffee = CatalogItem(
+    stockSteps: 100,
     id: 'coffee',
     name: 'Coffee',
     price: Money(350, currency),
@@ -74,6 +75,10 @@ void main() {
           taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
           catalogPageProvider.overrideWith(
             (ref, query) => fixturePage(items, query),
+          ),
+          catalogStockLookupProvider.overrideWith(
+            (ref) =>
+                (id) => fixtureStockLookup(items, id),
           ),
           catalogCategoriesProvider.overrideWith(
             (ref) => Stream.value(<ProductCategory>[]),

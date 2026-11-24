@@ -42,6 +42,7 @@ void main() {
       rowVersion: 1,
     );
     final product = CatalogItem(
+      stockSteps: 100,
       id: 'product-1',
       name: 'Rice',
       price: Money(125, pack.currency),
@@ -67,6 +68,10 @@ void main() {
           taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
           catalogPageProvider.overrideWith(
             (ref, query) => fixturePage([product], query),
+          ),
+          catalogStockLookupProvider.overrideWith(
+            (ref) =>
+                (id) => fixtureStockLookup([product], id),
           ),
           catalogCategoriesProvider.overrideWith(
             (ref) => Stream.value(<ProductCategory>[]),

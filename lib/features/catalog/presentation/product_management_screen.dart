@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/presentation/barcode_label.dart';
+import '../../../core/domain/quantity.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../app/widgets/catalog_pager.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
@@ -13,9 +14,12 @@ import '../../../app/widgets/product_image_view.dart';
 import '../../../app/widgets/search_shortcuts.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
+import '../domain/stock_quantity.dart';
+import '../../../app/design/pos_theme.dart';
 import 'catalog_archive_dialogs.dart';
 import 'category_management_screen.dart';
 import 'product_editor_dialog.dart';
+import 'widgets/product_selection_bar.dart';
 
 /// Management-only catalog surface. A saved product becomes available to the
 /// point of sale through Drift streams; this screen never touches draft sales.
@@ -29,7 +33,7 @@ final class ProductManagementScreen extends ConsumerStatefulWidget {
       _ProductManagementScreenState();
 }
 
-enum _AvailabilityFilter { all, active, inactive, deleted }
+enum _AvailabilityFilter { all, active, inactive, outOfStock, deleted }
 
 final class _ProductManagementScreenState
     extends ConsumerState<ProductManagementScreen> {
@@ -58,15 +62,96 @@ final class _ProductManagementScreenState
   bool _showCategories = false;
   static const int _pageSize = 60;
   int _offset = 0;
+  final Map<String, CatalogItem> _selected = {};
+  int? _allRevision;
+  int _allCount = 0;
+
+  void _clearSelection() {
+    _selected.clear();
+    _allRevision = null;
+    _allCount = 0;
+  }
+
+  Future<void> _archiveSelection(
+    CatalogPageQuery query,
+    CatalogPage page,
+  ) async {
+    if (_busy || _search.text.trim() != _query) return;
+    final all = _allRevision != null;
+    final items = List<CatalogItem>.of(_selected.values);
+    final count = all ? _allCount : items.length;
+    if (count == 0) return;
+    final snapshot = CatalogPage(
+      items: const [],
+      total: count,
+      revision: _allRevision ?? page.revision,
+    );
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.deleteSelectedProducts),
+          content: Text(l10n.bulkArchiveConfirm(count)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              key: const Key('confirm-bulk-archive'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.deleteSelectedProducts),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final commands = await ref.read(catalogCommandsProvider.future);
+      if (all) {
+        await commands.archiveMatching(query, snapshot);
+      } else {
+        await commands.archiveProducts(items);
+      }
+      if (mounted) {
+        setState(_clearSelection);
+        _notify(l10n.bulkArchived(count));
+      }
+    } on CatalogException catch (error) {
+      if (mounted) {
+        setState(_clearSelection);
+        _notify(switch (error.code) {
+          CatalogErrorCode.staleRecord => l10n.archiveStaleRecord,
+          CatalogErrorCode.stockReserved => l10n.stockReserved,
+          _ => l10n.archiveActionFailed,
+        });
+      }
+    } catch (_) {
+      if (mounted) _notify(l10n.archiveActionFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   void _movePage(int direction) {
-    setState(() => _offset += _pageSize * direction);
+    if (_busy) return;
+    setState(() {
+      _clearSelection();
+      _offset += _pageSize * direction;
+    });
   }
 
   void _setAvailability(_AvailabilityFilter value) {
+    if (_busy) return;
     setState(() {
       _availability = value;
       _offset = 0;
+      _clearSelection();
     });
   }
 
@@ -89,23 +174,27 @@ final class _ProductManagementScreenState
   }
 
   void _onSearchChanged(String value) {
+    setState(_clearSelection);
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 140), () {
       if (mounted) {
         setState(() {
           _query = value.trim();
           _offset = 0;
+          _clearSelection();
         });
       }
     });
   }
 
   Future<void> _edit([CatalogItem? item]) async {
+    if (_busy) return;
     await showDialog<bool>(
       context: context,
       builder: (context) => ProductEditorDialog(existing: item),
     );
     if (mounted) {
+      setState(_clearSelection);
       _focusSearch();
     }
   }
@@ -122,6 +211,7 @@ final class _ProductManagementScreenState
       final commands = await ref.read(catalogCommandsProvider.future);
       await commands.archiveProduct(item);
       if (mounted) {
+        setState(_clearSelection);
         _notify(l10n.productDeleted);
       }
     } on CatalogException catch (error) {
@@ -129,6 +219,8 @@ final class _ProductManagementScreenState
         _notify(
           error.code == CatalogErrorCode.staleRecord
               ? l10n.archiveStaleRecord
+              : error.code == CatalogErrorCode.stockReserved
+              ? l10n.stockReserved
               : l10n.archiveActionFailed,
         );
       }
@@ -187,6 +279,7 @@ final class _ProductManagementScreenState
   }
 
   Future<void> _chooseCategory(List<ProductCategory> categories) async {
+    if (_busy) return;
     final selected = await showDialog<CategorySelection>(
       context: context,
       builder: (context) => CategoryPickerDialog(
@@ -199,6 +292,7 @@ final class _ProductManagementScreenState
       setState(() {
         _categoryId = selected.categoryId;
         _offset = 0;
+        _clearSelection();
       });
       _focusSearch();
     }
@@ -218,6 +312,7 @@ final class _ProductManagementScreenState
         _AvailabilityFilter.all => CatalogPageScope.live,
         _AvailabilityFilter.active => CatalogPageScope.active,
         _AvailabilityFilter.inactive => CatalogPageScope.inactive,
+        _AvailabilityFilter.outOfStock => CatalogPageScope.outOfStock,
         _AvailabilityFilter.deleted => CatalogPageScope.archived,
       },
       search: _query,
@@ -299,6 +394,7 @@ final class _ProductManagementScreenState
                 TextField(
                   key: const Key('manage-search'),
                   controller: _search,
+                  enabled: !_busy,
                   focusNode: _searchFocus,
                   onChanged: _onSearchChanged,
                   onSubmitted: (value) {
@@ -306,6 +402,7 @@ final class _ProductManagementScreenState
                     setState(() {
                       _query = value.trim();
                       _offset = 0;
+                      _clearSelection();
                     });
                   },
                   decoration: InputDecoration(
@@ -321,6 +418,7 @@ final class _ProductManagementScreenState
                               setState(() {
                                 _query = '';
                                 _offset = 0;
+                                _clearSelection();
                               });
                               _focusSearch();
                             },
@@ -328,76 +426,99 @@ final class _ProductManagementScreenState
                           ),
                   ),
                 ),
-                const SizedBox(height: 15),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 280),
-                        child: OutlinedButton.icon(
-                          key: const Key('manage-category-filter'),
-                          onPressed: () => _chooseCategory(categories),
-                          icon: const Icon(Icons.filter_list_rounded),
-                          label: Text(
-                            categories
-                                    .where(
-                                      (category) => category.id == _categoryId,
-                                    )
-                                    .isEmpty
-                                ? l10n.allCategories
-                                : categories
-                                      .firstWhere(
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _FilterChip(
+                          label: l10n.allProducts,
+                          selected: _availability == _AvailabilityFilter.all,
+                          onTap: () =>
+                              _setAvailability(_AvailabilityFilter.all),
+                        ),
+                        _FilterChip(
+                          label: l10n.activeProducts,
+                          selected: _availability == _AvailabilityFilter.active,
+                          onTap: () =>
+                              _setAvailability(_AvailabilityFilter.active),
+                        ),
+                        _FilterChip(
+                          label: l10n.inactiveProducts,
+                          selected:
+                              _availability == _AvailabilityFilter.inactive,
+                          onTap: () =>
+                              _setAvailability(_AvailabilityFilter.inactive),
+                        ),
+                        _FilterChip(
+                          label: l10n.outOfStock,
+                          selected:
+                              _availability == _AvailabilityFilter.outOfStock,
+                          onTap: () =>
+                              _setAvailability(_AvailabilityFilter.outOfStock),
+                        ),
+                        _FilterChip(
+                          label: l10n.deletedProducts,
+                          selected:
+                              _availability == _AvailabilityFilter.deleted,
+                          onTap: () =>
+                              _setAvailability(_AvailabilityFilter.deleted),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: OutlinedButton.icon(
+                            key: const Key('manage-category-filter'),
+                            onPressed: () => _chooseCategory(categories),
+                            icon: const Icon(Icons.filter_list_rounded),
+                            label: Text(
+                              categories
+                                      .where(
                                         (category) =>
                                             category.id == _categoryId,
                                       )
-                                      .name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                                      .isEmpty
+                                  ? l10n.productAllCategories
+                                  : categories
+                                        .firstWhere(
+                                          (category) =>
+                                              category.id == _categoryId,
+                                        )
+                                        .name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
-                      ),
-                      TextButton.icon(
-                        key: const Key('manage-categories'),
-                        onPressed: () => setState(() => _showCategories = true),
-                        icon: const Icon(Icons.tune_rounded),
-                        label: Text(l10n.categoryManagement),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _FilterChip(
-                      label: l10n.allProducts,
-                      selected: _availability == _AvailabilityFilter.all,
-                      onTap: () => _setAvailability(_AvailabilityFilter.all),
-                    ),
-                    _FilterChip(
-                      label: l10n.activeProducts,
-                      selected: _availability == _AvailabilityFilter.active,
-                      onTap: () => _setAvailability(_AvailabilityFilter.active),
-                    ),
-                    _FilterChip(
-                      label: l10n.inactiveProducts,
-                      selected: _availability == _AvailabilityFilter.inactive,
-                      onTap: () =>
-                          _setAvailability(_AvailabilityFilter.inactive),
-                    ),
-                    _FilterChip(
-                      label: l10n.deletedProducts,
-                      selected: _availability == _AvailabilityFilter.deleted,
-                      onTap: () =>
-                          _setAvailability(_AvailabilityFilter.deleted),
+                        TextButton.icon(
+                          key: const Key('manage-categories'),
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                  _clearSelection();
+                                  _showCategories = true;
+                                }),
+                          icon: const Icon(Icons.tune_rounded),
+                          label: Text(l10n.categoryManagement),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 Expanded(
                   child: productsState.when(
                     loading: () =>
@@ -413,12 +534,12 @@ final class _ProductManagementScreenState
                       if (page.items.isEmpty && _offset > 0) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted && _offset == pageQuery.offset) {
-                            setState(
-                              () => _offset = (page.total == 0
+                            setState(() {
+                              _clearSelection();
+                              _offset = page.total == 0
                                   ? 0
-                                  : ((page.total - 1) ~/ _pageSize) *
-                                        _pageSize),
-                            );
+                                  : ((page.total - 1) ~/ _pageSize) * _pageSize;
+                            });
                           }
                         });
                       }
@@ -429,6 +550,7 @@ final class _ProductManagementScreenState
                         return Center(child: Text(l10n.noDeletedProducts));
                       }
                       if (page.total == 0 &&
+                          _availability == _AvailabilityFilter.all &&
                           _query.isEmpty &&
                           _categoryId == null) {
                         return _ManagementNotice(
@@ -451,6 +573,7 @@ final class _ProductManagementScreenState
                               _categoryId = null;
                               _availability = _AvailabilityFilter.all;
                               _offset = 0;
+                              _clearSelection();
                             });
                           },
                         );
@@ -458,6 +581,49 @@ final class _ProductManagementScreenState
                       final names = {for (final c in categories) c.id: c.name};
                       return Column(
                         children: [
+                          if (_availability != _AvailabilityFilter.deleted)
+                            ProductSelectionBar(
+                              page: page,
+                              selectedCount: _allRevision != null
+                                  ? _allCount
+                                  : _selected.length,
+                              allSelected: _allRevision != null,
+                              pageSelected:
+                                  page.items.isNotEmpty &&
+                                  page.items.every(
+                                    (item) => _selected.containsKey(item.id),
+                                  ),
+                              busy: _busy || _search.text.trim() != _query,
+                              onTogglePage: () => setState(() {
+                                final selected =
+                                    _allRevision != null ||
+                                    page.items.every(
+                                      (item) => _selected.containsKey(item.id),
+                                    );
+                                _clearSelection();
+                                if (!selected) {
+                                  _selected.addEntries(
+                                    page.items.map(
+                                      (item) => MapEntry(item.id, item),
+                                    ),
+                                  );
+                                }
+                              }),
+                              onSelectAll: () => setState(() {
+                                _selected.clear();
+                                _allRevision = page.revision;
+                                _allCount = page.total;
+                              }),
+                              onClear: () => setState(_clearSelection),
+                              onDelete: () =>
+                                  _archiveSelection(pageQuery, page),
+                            )
+                          else
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(l10n.productResultCount(page.total)),
+                            ),
+                          const SizedBox(height: 8),
                           Expanded(
                             child: ListView.separated(
                               key: const Key('manage-product-list'),
@@ -473,6 +639,18 @@ final class _ProductManagementScreenState
                                       ? l10n.emptyCategory
                                       : names[item.categoryId] ??
                                             l10n.archivedCategoryReference,
+                                  selected:
+                                      _allRevision != null ||
+                                      _selected.containsKey(item.id),
+                                  onSelect: _allRevision != null
+                                      ? null
+                                      : () => setState(() {
+                                          if (_selected.containsKey(item.id)) {
+                                            _selected.remove(item.id);
+                                          } else {
+                                            _selected[item.id] = item;
+                                          }
+                                        }),
                                   onEdit: () => _edit(item),
                                   onDelete: () => _archive(item),
                                   onRestore: () => _restore(item),
@@ -510,6 +688,8 @@ final class _ProductManagementRow extends StatelessWidget {
     required this.item,
     required this.category,
     required this.onEdit,
+    required this.selected,
+    required this.onSelect,
     required this.onDelete,
     required this.onRestore,
     required this.archived,
@@ -520,6 +700,8 @@ final class _ProductManagementRow extends StatelessWidget {
   final CatalogItem item;
   final String category;
   final VoidCallback onEdit;
+  final bool selected;
+  final VoidCallback? onSelect;
   final VoidCallback onDelete;
   final VoidCallback onRestore;
   final bool archived;
@@ -548,6 +730,17 @@ final class _ProductManagementRow extends StatelessWidget {
               final identity = Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!archived)
+                    Semantics(
+                      label: item.name,
+                      child: Checkbox(
+                        key: Key('select-product-${item.id}'),
+                        value: selected,
+                        onChanged: busy || onSelect == null
+                            ? null
+                            : (_) => onSelect!(),
+                      ),
+                    ),
                   ProductImageView(
                     key: Key('manage-product-image-${item.id}'),
                     imagePath: item.imagePath,
@@ -580,6 +773,24 @@ final class _ProductManagementRow extends StatelessWidget {
                                 .onSurfaceVariant,
                           ),
                         ),
+                        if (!archived) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            item.availableSteps <= 0
+                                ? l10n.outOfStock
+                                : '${l10n.productStock}: ${StockQuantity.decimal(item.availableSteps, item.unit).replaceAll('.', MoneyDisplay.of(context).decimalSeparator)}${item.unit == QuantityUnit.each ? '' : ' ${item.unit.symbol}'}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: item.availableSteps <= 0
+                                  ? theme.colorScheme.error
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (item.reservedSteps > 0)
+                            Text(
+                              l10n.stockReserved,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                        ],
                         if (archived || !item.isActive) ...[
                           const SizedBox(height: 5),
                           Text(
@@ -679,7 +890,15 @@ final class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label),
+    label: Text(
+      label,
+      style: TextStyle(
+        color: selected
+            ? PosPalette.ink
+            : Theme.of(context).colorScheme.onSurface,
+      ),
+    ),
+    selectedColor: PosPalette.accent,
     selected: selected,
     onSelected: (_) => onTap(),
     showCheckmark: false,

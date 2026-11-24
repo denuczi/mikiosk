@@ -78,7 +78,7 @@
   "subtotal": "Subtotal",
   "clearCart": "Clear cart",
   "checkoutUnavailable": "Checkout not available yet",
-  "checkoutNotice": "Payments are recorded locally; no stock movement or fiscal receipt is issued.",
+  "checkoutNotice": "Sales and stock are recorded locally. No fiscal receipts are issued.",
   "increaseQuantity": "Increase quantity",
   "decreaseQuantity": "Decrease quantity",
   "showCart": "View cart",
@@ -118,7 +118,7 @@
   "productsManagementHint": "Manage your catalog and prices away from checkout.",
   "manageProducts": "Go to Products",
   "allProducts": "All products",
-  "activeProducts": "Available",
+  "activeProducts": "Active",
   "inactiveProducts": "Inactive",
   "clearFilters": "Reset filters",
   "noSellableProducts": "No products are currently available for sale.",
@@ -425,7 +425,7 @@
   "savedCartDeleteTitle": "Delete cart",
   "savedCartDeleteAction": "Delete",
   "checkoutStart": "Checkout",
-  "checkoutLocalNotice": "Records sales locally. No payment processing, fiscal receipt or stock movement.",
+  "checkoutLocalNotice": "Records sales and stock locally. No payment processing or fiscal receipt.",
   "checkoutPlanHint": "Continue before collecting payment.",
   "checkoutPrepare": "Continue to payment",
   "checkoutConfirmHint": "Check that the payment was received before confirming.",
@@ -486,5 +486,84 @@
   "checkoutConfirmAndRegister": "Confirm and register sale",
   "checkoutPaymentConfirmed": "Received",
   "checkoutPaymentPending": "Pending",
-  "paymentExactReceived": "Exact payment"
+  "paymentExactReceived": "Exact payment",
+  "productStock": "Stock",
+  "outOfStock": "Out of stock",
+  "invalidStock": "Enter a valid non-negative stock quantity for this unit.",
+  "stockUnitChange": "Set stock to zero before changing the selling unit.",
+  "stockReserved": "Stock reserved for a pending checkout. Resolve it first.",
+  "insufficientStock": "Not enough stock. Review the product quantities before collecting payment.",
+  "productResultCount": "{count} products",
+  "selectProductPage": "Select products on this page",
+  "selectAllProducts": "Select all {count} matching products",
+  "selectedProductCount": "{count, plural, =1{1 product selected} other{{count} products selected}}",
+  "clearProductSelection": "Clear selection",
+  "productAllCategories": "All categories",
+  "deleteSelectedProducts": "Delete products",
+  "bulkArchiveConfirm": "Delete {count} selected products? They will move to Deleted and can be restored. Sales history is preserved.",
+  "bulkArchived": "{count} products deleted",
+  "@productResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@selectAllProducts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@selectedProductCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@bulkArchiveConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@bulkArchived": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customersTitle": "Customers",
+  "customersSubtitle": "Manage customer details and outstanding balances.",
+  "customerAdd": "Add customer",
+  "customerEdit": "Edit customer",
+  "customerName": "Name (required)",
+  "customerOptionalDetails": "Optional details",
+  "customerIdentification": "Identification",
+  "customerAddress": "Address",
+  "customerPhone": "Phone",
+  "customerEmail": "Email",
+  "customerInvalidDetails": "Check the name and optional details.",
+  "customerSaveFailed": "Could not save. Reopen the customer record before trying again.",
+  "customerSave": "Save",
+  "customerAddDebt": "Add outstanding amount",
+  "customerRecordRepayment": "Record repayment",
+  "customerOutstanding": "Outstanding balance",
+  "customerAmount": "Amount",
+  "customerNote": "Note (optional)",
+  "customerAccountNotice": "This updates the customer balance only. It does not record a sale or a cash movement.",
+  "customerInvalidAmount": "Enter a valid positive amount. Repayments cannot exceed the balance.",
+  "customerHistory": "Account history",
+  "customerNoHistory": "No account entries yet.",
+  "customerDebtEntry": "Debt added",
+  "customerRepaymentEntry": "Repayment",
+  "customerSearch": "Search by name, ID, phone or email",
+  "customerLoadFailed": "Could not load customers.",
+  "customerEmpty": "No customers yet.",
+  "customerCount": "{count, plural, =1{1 customer} other{{count} customers}}",
+  "@customerCount": {"placeholders": {"count": {"type": "int"}}}
 }
