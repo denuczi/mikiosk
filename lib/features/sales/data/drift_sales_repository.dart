@@ -473,8 +473,15 @@ final class DriftSalesRepository
   Future<void> _changeStock(
     SaleQuote quote,
     int now,
-    _StockOperation operation,
-  ) async {
+    _StockOperation operation, {
+    String? saleId,
+  }) async {
+    final deducting =
+        operation == _StockOperation.sell ||
+        operation == _StockOperation.consumeReservation;
+    if (deducting != (saleId != null)) {
+      throw StateError('Stock deduction requires a sale identifier');
+    }
     for (final line in quote.lines) {
       final quantity = line.quantity;
       final changes = switch (operation) {
@@ -489,6 +496,28 @@ final class DriftSalesRepository
         _StockOperation.release ||
         _StockOperation.consumeReservation => 'reserved_steps >= ?',
       };
+      if (saleId != null) {
+        // The sale header already exists in this transaction. Record the
+        // physical balance before changing it; the stock trigger recognizes
+        // this exact revision and does not append a duplicate adjustment.
+        await _db.customStatement(
+          'INSERT INTO inventory_movements '
+          '(product_id, product_name, unit_code, previous_steps, resulting_steps, '
+          'kind, recorded_at, device_id, product_version, sale_id) '
+          "SELECT id, name, unit_code, stock_steps, stock_steps - ?, 'sale', "
+          '?, ?, row_version + 1, ? FROM catalog_products '
+          'WHERE id = ? AND unit_code = ? AND $condition',
+          [
+            quantity,
+            now,
+            quote.header.deviceId,
+            saleId,
+            line.productId,
+            line.unit.code,
+            quantity,
+          ],
+        );
+      }
       final changed = await _db.customUpdate(
         'UPDATE catalog_products SET $changes, row_version = row_version + 1, '
         'updated_at = ?, device_id = ? WHERE id = ? AND unit_code = ? AND $condition',
@@ -521,11 +550,6 @@ final class DriftSalesRepository
     SaleCustomer? customer,
   }) async {
     final header = current.header;
-    await _changeStock(
-      current,
-      now,
-      reserved ? _StockOperation.consumeReservation : _StockOperation.sell,
-    );
     await _db
         .into(_db.saleRecords)
         .insert(
@@ -535,6 +559,12 @@ final class DriftSalesRepository
             creditMinor: Value(customer?.credit.minorUnits),
           ),
         );
+    await _changeStock(
+      current,
+      now,
+      reserved ? _StockOperation.consumeReservation : _StockOperation.sell,
+      saleId: id,
+    );
     if (customer != null && customer.credit.minorUnits > 0) {
       await _postSaleDebt(id, header, customer, now);
     }

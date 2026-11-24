@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import 'app_storage.dart';
+import 'inventory_ledger_schema.dart';
+import 'inventory_adjustment_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -367,7 +369,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -384,11 +386,13 @@ final class AppDatabase extends _$AppDatabase {
       await _createCustomerCreditGuards();
       await _createCostGuards();
       await _createPriceGuards();
+      await createInventoryLedger(this, migrating: false);
+      await createInventoryAdjustmentDetails(this);
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 13 || from < 1 || from >= to) {
+      if (to != 15 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -499,10 +503,11 @@ final class AppDatabase extends _$AppDatabase {
         await migrator.createTable(productCostRecords);
         await _createCostGuards();
       }
-      await migrator.createTable(productPriceRecords);
-      // The original price-change dates are unknown. Record only the price
-      // observed at migration, including archived products.
-      await customStatement('''
+      if (from < 13) {
+        await migrator.createTable(productPriceRecords);
+        // The original price-change dates are unknown. Record only the price
+        // observed at migration, including archived products.
+        await customStatement('''
 INSERT INTO product_price_records
  (product_id, price_minor, currency_code, currency_fraction_digits,
  unit_code, recorded_at, is_baseline, device_id)
@@ -510,7 +515,12 @@ INSERT INTO product_price_records
  unit_code, CAST(strftime('%s', 'now') AS INTEGER) * 1000, 1, device_id
  FROM catalog_products
 ''');
-      await _createPriceGuards();
+        await _createPriceGuards();
+      }
+      if (from < 14) {
+        await createInventoryLedger(this, migrating: true);
+      }
+      await createInventoryAdjustmentDetails(this);
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

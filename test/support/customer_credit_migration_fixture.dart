@@ -57,6 +57,7 @@ void removeV12Costs(Database db) {
 
 /// Recreate the v12 layout without the selling-price ledger.
 void removeV13Prices(Database db) {
+  removeV14Inventory(db);
   for (final trigger in [
     'product_price_history_insert',
     'product_price_history_update',
@@ -66,4 +67,12 @@ void removeV13Prices(Database db) {
     db.execute('DROP TRIGGER $trigger');
   }
   db.execute('DROP TABLE product_price_records');
+}
+
+/// Restore a v13 fixture without the inventory ledger (tests only).
+void removeV14Inventory(Database db) {
+  db.execute('DROP TABLE inventory_adjustment_details');
+  db.execute('DROP TRIGGER inventory_opening');
+  db.execute('DROP TRIGGER inventory_adjustment');
+  db.execute('DROP TABLE inventory_movements');
 }

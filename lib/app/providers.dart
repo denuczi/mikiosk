@@ -14,6 +14,10 @@ import '../features/catalog/domain/catalog_repository.dart';
 import '../features/catalog/domain/product_image_picker.dart';
 import '../features/customers/data/drift_customer_repository.dart';
 import '../features/customers/domain/customer.dart';
+import '../features/inventory/data/drift_inventory_history_repository.dart';
+import '../features/inventory/data/drift_inventory_stock_repository.dart';
+import '../features/inventory/domain/inventory_history.dart';
+import '../features/inventory/domain/inventory_stock.dart';
 import '../features/regional/domain/country_pack.dart';
 import '../features/regional/domain/country_pack_catalog.dart';
 import '../features/sales/data/drift_draft_repository.dart';
@@ -128,6 +132,14 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
     ref.watch(appDatabaseProvider),
     const UuidV7Generator(),
   ),
+);
+
+final inventoryHistoryRepositoryProvider = Provider<InventoryHistoryRepository>(
+  (ref) => DriftInventoryHistoryRepository(ref.watch(appDatabaseProvider)),
+);
+
+final inventoryStockRepositoryProvider = Provider<InventoryStockRepository>(
+  (ref) => DriftInventoryStockRepository(ref.watch(appDatabaseProvider)),
 );
 
 /// One indexed lookup for validating cart quantity increases. No subscription

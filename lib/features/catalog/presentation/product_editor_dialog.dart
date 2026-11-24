@@ -242,7 +242,7 @@ final class _ProductEditorDialogState
         isActive: _active,
         unit: _unit,
         imagePath: desiredImage,
-        stock: _stock.text,
+        stock: widget.existing == null ? _stock.text : null,
       );
       final commands = await ref.read(catalogCommandsProvider.future);
       if (!mounted) return;
@@ -354,6 +354,7 @@ final class _ProductEditorDialogState
                               cost: _cost,
                               barcode: _barcode,
                               stock: _stock,
+                              stockEditable: widget.existing == null,
                               priceFocus: _priceFocus,
                               unit: _unit,
                               categoryLabel:
@@ -472,6 +473,7 @@ final class _EditorFields extends StatelessWidget {
     required this.cost,
     required this.barcode,
     required this.stock,
+    required this.stockEditable,
     required this.priceFocus,
     required this.unit,
     required this.categoryLabel,
@@ -489,6 +491,7 @@ final class _EditorFields extends StatelessWidget {
   final TextEditingController cost;
   final TextEditingController barcode;
   final TextEditingController stock;
+  final bool stockEditable;
   final FocusNode priceFocus;
   final QuantityUnit unit;
   final String categoryLabel;
@@ -613,11 +616,14 @@ final class _EditorFields extends StatelessWidget {
           key: const Key('product-stock'),
           controller: stock,
           enabled: enabled,
+          readOnly: !stockEditable,
           keyboardType: TextInputType.numberWithOptions(
             decimal: unit != QuantityUnit.each,
           ),
           decoration: InputDecoration(
             labelText: l10n.productStock,
+            helperText: stockEditable ? null : l10n.inventoryEditStockHint,
+            helperMaxLines: 2,
             suffixText: switch (unit) {
               QuantityUnit.each => l10n.unitEach,
               QuantityUnit.kilogram => 'kg',

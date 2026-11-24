@@ -12,6 +12,8 @@ import 'package:mikiosk/core/domain/quantity.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/customers/data/drift_customer_repository.dart';
 import 'package:mikiosk/features/customers/domain/customer.dart';
+import 'package:mikiosk/features/inventory/data/drift_inventory_history_repository.dart';
+import 'package:mikiosk/features/inventory/domain/inventory_history.dart';
 import 'package:mikiosk/features/promotions/data/drift_promotion_repository.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
@@ -336,14 +338,78 @@ void main() {
     expect(recovered.quote.lines.single.unitCost, isNull);
     expect(SaleProfitability.of(recovered.quote).grossProfit, isNull);
     expect(await balance(), (stock: 9250, reserved: 0));
-    expect(db.schemaVersion, 13);
+    expect(db.schemaVersion, 15);
     expect(
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      15,
     );
   });
+
+  test('inventory records one deduction for a recovered checkout', () async {
+    final history = DriftInventoryHistoryRepository(db);
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final attempt = await sales.begin(quote, cash(quote));
+    expect(await balance(), (stock: 10000, reserved: 375));
+    expect(
+      (await history.history()).single.kind,
+      InventoryMovementKind.opening,
+    );
+    await sales.confirmPayment(storeId, attempt.id, 0);
+    await db.close();
+    open();
+    final sale = await sales.complete(storeId, attempt.id);
+    expect((await sales.complete(storeId, attempt.id)).id, sale.id);
+    final entries = await DriftInventoryHistoryRepository(db).history();
+    expect(entries, hasLength(2));
+    expect(entries.first.kind, InventoryMovementKind.sale);
+    expect(entries.first.saleId, sale.id);
+    expect(entries.first.previousSteps, 10000);
+    expect(entries.first.resultingSteps, 9625);
+    expect(entries.first.deltaSteps, -375);
+    expect(entries.first.unit, QuantityUnit.kilogram);
+  });
+
+  test('unpaid checkout abandonment does not create a movement', () async {
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final attempt = await sales.begin(quote, cash(quote));
+    await sales.abandonUnpaid(storeId, attempt.id);
+    expect(await balance(), (stock: 10000, reserved: 0));
+    expect(await DriftInventoryHistoryRepository(db).history(), hasLength(1));
+  });
+
+  test(
+    'v13 upgrade records observed stock and preserves reservations',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final attempt = await sales.begin(quote, cash(quote));
+      await sales.confirmPayment(storeId, attempt.id, 0);
+      await db.close();
+      final legacy = sqlite3.open(file.path);
+      try {
+        removeV14Inventory(legacy);
+        legacy.execute('PRAGMA user_version = 13');
+      } finally {
+        legacy.close();
+        open();
+      }
+      final history = DriftInventoryHistoryRepository(db);
+      final baseline = (await history.history()).single;
+      expect(baseline.kind, InventoryMovementKind.baseline);
+      expect(baseline.resultingSteps, 10000);
+      expect(await balance(), (stock: 10000, reserved: 375));
+      final sale = await sales.complete(storeId, attempt.id);
+      final entries = await history.history();
+      expect(entries, hasLength(2));
+      expect(entries.first.saleId, sale.id);
+      expect(entries.first.resultingSteps, 9625);
+      expect(await balance(), (stock: 9625, reserved: 0));
+    },
+  );
 
   test('sale snapshots and change survive restart and replay', () async {
     await makeDraft();
@@ -394,6 +460,12 @@ void main() {
       throwsA(isA<CheckoutException>()),
     );
     expect(await sales.history(storeId), hasLength(1));
+    final movements = await DriftInventoryHistoryRepository(db).history();
+    expect(movements, hasLength(2));
+    expect(movements.first.kind, InventoryMovementKind.sale);
+    expect(movements.first.saleId, first.id);
+    expect(movements.first.productName, 'Coffee');
+    expect(movements.first.deltaSteps, -375);
     expect(await sales.find('another-store', first.id), isNull);
   });
 
@@ -525,6 +597,8 @@ void main() {
     );
     expect(await sales.history(storeId), isEmpty);
     expect(await db.select(db.saleLineRecords).get(), isEmpty);
+    expect(await balance(), (stock: 10000, reserved: 0));
+    expect(await DriftInventoryHistoryRepository(db).history(), hasLength(1));
     expect((await drafts.loadActive(storeId, currency))!.id, draft.id);
     await db.customStatement('DROP TRIGGER reject_payment');
     expect(
@@ -1036,7 +1110,7 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 13);
+    expect(db.schemaVersion, 15);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -1089,6 +1163,6 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 13);
+    expect(db.schemaVersion, 15);
   });
 }
