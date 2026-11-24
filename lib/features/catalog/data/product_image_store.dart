@@ -66,7 +66,7 @@ final class ProductImageStore {
   Future<String> importFile(String sourcePath) async {
     final bytes = await _readBounded(File(sourcePath));
     final header = _inspect(bytes);
-    if (header.width * header.height > ProductImagePolicy.maxPixelCount) {
+    if (header.width > ProductImagePolicy.maxPixelCount ~/ header.height) {
       throw const ProductImageException(ProductImageErrorCode.imageTooLarge);
     }
     await _validateWithDecoder(bytes);
@@ -107,21 +107,6 @@ final class ProductImageStore {
     await _deleteQuietly(file);
   }
 
-  /// Removes partially written files left by an interrupted import.
-  Future<void> sweepTemporaryFiles() async {
-    final directory = imagesDirectory;
-    if (!await directory.exists()) return;
-    try {
-      await for (final entity in directory.list(followLinks: false)) {
-        if (entity is File && entity.path.endsWith('.tmp')) {
-          await _deleteQuietly(entity);
-        }
-      }
-    } on FileSystemException {
-      // Recovery is best effort; the catalog must remain usable.
-    }
-  }
-
   /// Deletes old, unreferenced generated images and temporary files.
   ///
   /// [referencedPaths] must include archived products: their images stay valid
@@ -144,7 +129,10 @@ final class ProductImageStore {
         if (entity is! File) continue;
         final name = p.basename(entity.path);
         final isTemporary = name.endsWith('.tmp');
-        if (!isTemporary && !_isManagedFilename(name)) continue;
+        final managedName = isTemporary
+            ? name.substring(0, name.length - 4)
+            : name;
+        if (!_isManagedFilename(managedName)) continue;
         if (!isTemporary && referencedNames.contains(name)) continue;
         try {
           final stat = await entity.stat();
@@ -221,6 +209,8 @@ final class ProductImageStore {
       final type = _ascii(bytes, offset + 4, 4);
       final dataEnd = offset + 8 + length;
       if (dataEnd + 4 > bytes.length) return false;
+      // APNG may be decoded as a still image by some platform codecs.
+      if (type == 'acTL' || type == 'fcTL' || type == 'fdAT') return false;
       if (type == 'IDAT') sawImageData = true;
       if (type == 'IEND') return sawImageData && length == 0;
       offset = dataEnd + 4;
@@ -299,7 +289,7 @@ final class ProductImageStore {
       int height;
       switch (chunk) {
         case 'VP8X':
-          if (size < 10) {
+          if (size < 10 || (bytes[dataStart] & 0x02) != 0) {
             throw const ProductImageException(
               ProductImageErrorCode.invalidImage,
             );
@@ -351,7 +341,7 @@ final class ProductImageStore {
       if (width <= 0 || height <= 0) {
         throw const ProductImageException(ProductImageErrorCode.invalidImage);
       }
-      if (width * height > ProductImagePolicy.maxPixelCount) {
+      if (width > ProductImagePolicy.maxPixelCount ~/ height) {
         throw const ProductImageException(ProductImageErrorCode.imageTooLarge);
       }
       final maxDimension = width > height ? width : height;
@@ -366,6 +356,9 @@ final class ProductImageStore {
         targetWidth: targetWidth,
         targetHeight: targetHeight,
       );
+      if (codec.frameCount != 1) {
+        throw const ProductImageException(ProductImageErrorCode.invalidImage);
+      }
       frame = await codec.getNextFrame();
       if (frame.image.width <= 0 || frame.image.height <= 0) {
         throw const ProductImageException(ProductImageErrorCode.invalidImage);
@@ -384,8 +377,8 @@ final class ProductImageStore {
 
   String? _managedFilename(String? relativePath) {
     if (relativePath == null) return null;
-    final normalized = p.posix.normalize(relativePath);
-    final segments = p.posix.split(normalized);
+    // Validate the original reference, not a normalized traversal alias.
+    final segments = relativePath.split('/');
     if (segments.length != 2 ||
         segments.first != ProductImagePolicy.directoryName) {
       return null;

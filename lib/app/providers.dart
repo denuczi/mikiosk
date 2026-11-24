@@ -54,11 +54,10 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 final productImageStoreProvider = FutureProvider<ProductImageStore>((
   ref,
 ) async {
+  final database = ref.watch(appDatabaseProvider);
   final baseDirectory = await resolveAppStorageDirectory();
   final store = ProductImageStore(baseDirectory: baseDirectory);
-  await store.sweepTemporaryFiles();
   try {
-    final database = ref.watch(appDatabaseProvider);
     // Only portable references are needed for recovery; avoid loading every
     // product field into memory on startup.
     final rows = await database

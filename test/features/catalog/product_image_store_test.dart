@@ -165,6 +165,17 @@ void main() {
     },
   );
 
+  test('rejects dimensions that could overflow a signed pixel count', () async {
+    final source = await sourceFile(
+      'overflow.png',
+      _pngWithDeclaredSize(0xFFFFFFFF, 0xFFFFFFFF),
+    );
+    await expectLater(
+      store.importFile(source.path),
+      throwsImageError(ProductImageErrorCode.imageTooLarge),
+    );
+  });
+
   test('rejects truncated and structurally damaged images', () async {
     final truncatedPng = await sourceFile(
       'truncated.png',
@@ -198,6 +209,27 @@ void main() {
     );
   });
 
+  test('rejects animated PNG and WebP headers before decoding', () async {
+    final png = BytesBuilder(copy: false)..add(_validPng.sublist(0, 33));
+    _addChunk(png, 'acTL', const <int>[0, 0, 0, 2, 0, 0, 0, 0]);
+    png.add(_validPng.sublist(33));
+    final animatedPng = await sourceFile('animated.png', png.takeBytes());
+    final webp = BytesBuilder(copy: false)
+      ..add(ascii.encode('RIFF'))
+      ..add(const <int>[22, 0, 0, 0])
+      ..add(ascii.encode('WEBPVP8X'))
+      ..add(const <int>[10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    final animatedWebp = await sourceFile('animated.webp', webp.takeBytes());
+    await expectLater(
+      store.importFile(animatedPng.path),
+      throwsImageError(ProductImageErrorCode.invalidImage),
+    );
+    await expectLater(
+      store.importFile(animatedWebp.path),
+      throwsImageError(ProductImageErrorCode.invalidImage),
+    );
+  });
+
   test('reports missing and unreadable source files', () async {
     await expectLater(
       store.importFile('${sandbox.path}/missing.png'),
@@ -210,6 +242,9 @@ void main() {
     expect(store.fileFor('image.png'), isNull);
     expect(store.fileFor('other/image.png'), isNull);
     expect(store.fileFor('product-images/../secret.png'), isNull);
+    expect(store.fileFor('product-images/../product-images/photo.png'), isNull);
+    expect(store.fileFor('product-images/./photo.png'), isNull);
+    expect(store.fileFor('product-images//photo.png'), isNull);
     expect(store.fileFor('/etc/passwd'), isNull);
     expect(store.fileFor('product-images/notes.txt'), isNull);
     expect(store.fileFor('product-images/photo.png'), isNotNull);
@@ -239,7 +274,10 @@ void main() {
     final complete = File('${directory.path}/kept.png');
     await complete.writeAsBytes(_validPng);
 
-    await store.sweepTemporaryFiles();
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await store.sweepOrphans({
+      'product-images/kept.png',
+    }, minimumAge: Duration.zero);
 
     expect(await temporary.exists(), isFalse);
     expect(await complete.exists(), isTrue);
@@ -252,7 +290,14 @@ void main() {
     final orphan = File('${directory.path}/orphan.png');
     final foreign = File('${directory.path}/notes.txt');
     final temporary = File('${directory.path}/interrupted.png.tmp');
-    for (final file in [referenced, orphan, foreign, temporary]) {
+    final foreignTemporary = File('${directory.path}/notes.txt.tmp');
+    for (final file in [
+      referenced,
+      orphan,
+      foreign,
+      temporary,
+      foreignTemporary,
+    ]) {
       await file.writeAsBytes(_validPng);
     }
 
@@ -265,6 +310,7 @@ void main() {
     expect(await orphan.exists(), isFalse);
     expect(await temporary.exists(), isFalse);
     expect(await foreign.exists(), isTrue);
+    expect(await foreignTemporary.exists(), isTrue);
   });
 
   test('orphan sweep respects the minimum age for in-flight imports', () async {
@@ -272,6 +318,8 @@ void main() {
     await directory.create(recursive: true);
     final fresh = File('${directory.path}/fresh.png');
     await fresh.writeAsBytes(_validPng);
+    final temporary = File('${directory.path}/fresh.png.tmp');
+    await temporary.writeAsBytes(_validPng);
 
     await store.sweepOrphans(
       const <String>{},
@@ -279,6 +327,7 @@ void main() {
     );
 
     expect(await fresh.exists(), isTrue);
+    expect(await temporary.exists(), isTrue);
   });
 }
 

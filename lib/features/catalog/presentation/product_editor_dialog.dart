@@ -221,7 +221,11 @@ final class _ProductEditorDialogState
       } else {
         await commands.create(input);
       }
-      await _commitImageChange(desiredImage);
+      // The committed image is no longer an editor-owned temporary asset.
+      // Superseded saved files are reclaimed by the reference-aware sweep,
+      // not by the UI, which cannot know whether another product uses them.
+      _pendingImagePath = null;
+      _removeSavedImage = false;
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on CatalogException catch (error) {
@@ -234,29 +238,6 @@ final class _ProductEditorDialogState
       if (mounted) setState(() => _error = strings.catalogSaveFailed);
     } finally {
       if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  /// Clears the pending reference only after the database commit, then removes
-  /// the previous file. A cleanup failure leaves an orphan for the sweep; it
-  /// never turns a successful product save into an error.
-  Future<void> _commitImageChange(String? desiredImage) async {
-    final previousImage = widget.existing?.imagePath;
-    _pendingImagePath = null;
-    _removeSavedImage = false;
-    if (previousImage == null || previousImage == desiredImage) return;
-    try {
-      final discard =
-          _discardImage ??
-          (mounted
-              ? (await ref.read(productImageStoreProvider.future)).discard
-              : null);
-      _discardImage = discard;
-      if (discard != null) {
-        await discard(previousImage);
-      }
-    } catch (_) {
-      // Recovery removes unreferenced files later.
     }
   }
 

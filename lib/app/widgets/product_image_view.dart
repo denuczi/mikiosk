@@ -18,6 +18,7 @@ final class ProductImageView extends ConsumerWidget {
     this.fit = BoxFit.cover,
     this.placeholderIcon = Icons.image_outlined,
     this.semanticLabel,
+    this.showPlaceholder = true,
     super.key,
   });
 
@@ -28,39 +29,50 @@ final class ProductImageView extends ConsumerWidget {
   final BoxFit fit;
   final IconData placeholderIcon;
   final String? semanticLabel;
+  final bool showPlaceholder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final placeholder = _ProductImagePlaceholder(
-      width: width,
-      height: height,
-      borderRadius: borderRadius,
-      icon: placeholderIcon,
-    );
+    final Widget placeholder = !showPlaceholder
+        ? SizedBox(width: width, height: height)
+        : _ProductImagePlaceholder(
+            width: width,
+            height: height,
+            borderRadius: borderRadius,
+            icon: placeholderIcon,
+          );
     final path = imagePath;
     if (path == null) return placeholder;
     final store = ref.watch(productImageStoreProvider).value;
     final file = store?.fileFor(path);
     if (file == null) return placeholder;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final edge = _cacheEdge(width > height ? width : height, pixelRatio);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: Image(
-        image: ResizeImage(
-          FileImage(file),
-          width: edge,
-          height: edge,
-          policy: ResizeImagePolicy.fit,
+    // Contain the image in a loose box before clipping so the rounded corners
+    // follow the painted photograph, not the surrounding letterbox space.
+    final contain = fit == BoxFit.contain;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: Image(
+            image: ResizeImage(
+              FileImage(file),
+              width: _cacheEdge(width, pixelRatio),
+              height: _cacheEdge(height, pixelRatio),
+              policy: ResizeImagePolicy.fit,
+            ),
+            width: contain ? null : width,
+            height: contain ? null : height,
+            fit: fit,
+            filterQuality: FilterQuality.low,
+            gaplessPlayback: false,
+            semanticLabel: semanticLabel,
+            excludeFromSemantics: semanticLabel == null,
+            errorBuilder: (context, error, stackTrace) => placeholder,
+          ),
         ),
-        width: width,
-        height: height,
-        fit: fit,
-        filterQuality: FilterQuality.low,
-        gaplessPlayback: true,
-        semanticLabel: semanticLabel,
-        excludeFromSemantics: semanticLabel == null,
-        errorBuilder: (context, error, stackTrace) => placeholder,
       ),
     );
   }
