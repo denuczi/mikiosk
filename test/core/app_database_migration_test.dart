@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v6 retains the store and creates catalog tables',
+    'migrating v1 to v7 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,7 +84,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 6);
+        expect(version.read<int>('user_version'), 7);
       } finally {
         await database.close();
       }
@@ -92,7 +92,7 @@ void main() {
   );
 
   test(
-    'migrating v5 to v6 adds image_path without rewriting products',
+    'migrating v5 to v7 adds image_path without rewriting products',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -149,7 +149,7 @@ INSERT INTO catalog_products VALUES (
       expect(existing.read<String>('unit_code'), 'each');
       expect(existing.readNullable<String>('image_path'), isNull);
       expect(existing.read<int>('row_version'), 3);
-      expect(database.schemaVersion, 6);
+      expect(database.schemaVersion, 7);
     },
   );
 }

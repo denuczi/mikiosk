@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 
-/// Previous installations need only additive schema changes to v6.
+/// Previous installations need only additive schema changes to v7.
 void main() {
   for (final version in [1, 2]) {
     test('upgrading schema v$version retains existing store and adds promotions', () async {
@@ -43,7 +43,7 @@ VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1,
         ),
       );
       addTearDown(db.close);
-      expect(db.schemaVersion, 6);
+      expect(db.schemaVersion, 7);
       final store = await db
           .customSelect('SELECT business_name FROM store_profiles')
           .getSingle();
@@ -57,7 +57,7 @@ VALUES ('a', 'primary', 'Existing shop', 'generic', 1, 'USD', 'en', 'dev', 1, 1,
       final userVersion = await db
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(userVersion.read<int>('user_version'), 6);
+      expect(userVersion.read<int>('user_version'), 7);
     });
   }
 }

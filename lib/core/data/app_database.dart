@@ -149,6 +149,77 @@ class SavedDraftRecords extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Append-only financial snapshots. Draft IDs are unique consumption keys,
+/// deliberately not foreign keys: the consumed draft is removed atomically.
+class SaleRecords extends Table {
+  TextColumn get id => text().withLength(min: 36, max: 36)();
+  TextColumn get draftId => text().unique()();
+  IntColumn get draftVersion => integer()();
+  TextColumn get storeId =>
+      text().references(StoreProfiles, #id, onDelete: KeyAction.restrict)();
+  TextColumn get deviceId => text()();
+  IntColumn get finalizedAt => integer()();
+  TextColumn get packId => text()();
+  IntColumn get packVersion => integer()();
+  TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
+  IntColumn get currencyFractionDigits => integer()();
+  IntColumn get orderDiscountBasisPoints => integer()();
+  IntColumn get subtotalMinor => integer()();
+  IntColumn get lineDiscountMinor => integer()();
+  IntColumn get orderDiscountMinor => integer()();
+  IntColumn get promotionDiscountMinor => integer()();
+  IntColumn get includedTaxMinor => integer()();
+  IntColumn get addedTaxMinor => integer()();
+  IntColumn get totalMinor => integer()();
+  TextColumn get promotionId => text().nullable()();
+  TextColumn get promotionName => text().nullable()();
+  TextColumn get couponCode => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// No foreign key to editable catalog or tax records: history owns its values.
+class SaleLineRecords extends Table {
+  TextColumn get saleId =>
+      text().references(SaleRecords, #id, onDelete: KeyAction.restrict)();
+  IntColumn get position => integer()();
+  TextColumn get productId => text()();
+  TextColumn get name => text()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get unitCode => text()();
+  IntColumn get quantity => integer()();
+  IntColumn get unitPriceMinor => integer()();
+  IntColumn get grossMinor => integer()();
+  IntColumn get lineDiscountBasisPoints => integer()();
+  IntColumn get lineDiscountMinor => integer()();
+  IntColumn get orderDiscountMinor => integer()();
+  IntColumn get promotionDiscountMinor => integer()();
+  TextColumn get taxId => text().nullable()();
+  TextColumn get taxName => text().nullable()();
+  TextColumn get taxMode => text().nullable()();
+  IntColumn get taxRateBasisPoints => integer().nullable()();
+  IntColumn get taxMinor => integer()();
+  IntColumn get totalMinor => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {saleId, position};
+}
+
+class SalePaymentRecords extends Table {
+  TextColumn get saleId =>
+      text().references(SaleRecords, #id, onDelete: KeyAction.restrict)();
+  IntColumn get position => integer()();
+  TextColumn get kind => text()();
+  IntColumn get appliedMinor => integer()();
+  IntColumn get receivedMinor => integer()();
+  IntColumn get changeMinor => integer()();
+  TextColumn get reference => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {saleId, position};
+}
+
 @DriftDatabase(
   tables: [
     StoreProfiles,
@@ -158,6 +229,9 @@ class SavedDraftRecords extends Table {
     DiscountRules,
     TaxRuleRecords,
     SavedDraftRecords,
+    SaleRecords,
+    SaleLineRecords,
+    SalePaymentRecords,
   ],
 )
 final class AppDatabase extends _$AppDatabase {
@@ -173,7 +247,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -183,11 +257,12 @@ final class AppDatabase extends _$AppDatabase {
       await _createDiscountIndexes();
       await _createTaxIndexes();
       await _createDraftIndexes();
+      await _createSaleIndexes();
     },
-    onUpgrade: (migrator, from, to) async {
+    onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 6 || from < 1 || from >= to) {
+      if (to != 7 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -219,12 +294,23 @@ final class AppDatabase extends _$AppDatabase {
       if (version < 6 && from >= 2) {
         await migrator.addColumn(catalogProducts, catalogProducts.imagePath);
       }
-    },
+      await migrator.createTable(saleRecords);
+      await migrator.createTable(saleLineRecords);
+      await migrator.createTable(salePaymentRecords);
+      await _createSaleIndexes();
+    }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA busy_timeout = 5000');
     },
   );
+
+  Future<void> _createSaleIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_sales_history '
+      'ON sale_records (store_id, finalized_at DESC, id DESC)',
+    );
+  }
 
   Future<void> _createDraftIndexes() async {
     await customStatement(

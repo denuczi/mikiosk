@@ -20,6 +20,14 @@ final class DriftTaxRepository implements TaxRepository {
     rowVersion: row.rowVersion,
   );
 
+  /// A fresh database read for transactional checkout, not a stream cache.
+  Future<List<TaxRule>> readRules() async {
+    final rows = await (_db.select(
+      _db.taxRuleRecords,
+    )..where((row) => row.deletedAt.isNull())).get();
+    return List.unmodifiable(rows.map(_map));
+  }
+
   @override
   Stream<List<TaxRule>> watchRules() =>
       (_db.select(_db.taxRuleRecords)

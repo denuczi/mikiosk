@@ -26,6 +26,14 @@ final class DriftPromotionRepository implements PromotionRepository {
     rowVersion: row.rowVersion,
   );
 
+  /// A fresh database read for transactional checkout, not a stream cache.
+  Future<List<PromotionRule>> readRules() async {
+    final rows = await (_db.select(
+      _db.discountRules,
+    )..where((row) => row.deletedAt.isNull())).get();
+    return List.unmodifiable(rows.map(_map));
+  }
+
   @override
   Stream<List<PromotionRule>> watchRules() =>
       (_db.select(_db.discountRules)

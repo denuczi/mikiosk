@@ -21,6 +21,16 @@ final class TaxPreviewLine {
   final Money amount;
 }
 
+/// Exact allocations used by both the draft preview and the sale snapshot.
+/// Included tax is already part of the amount after discounts.
+typedef TaxLineAllocation = ({
+  DraftCartLine line,
+  Money orderDiscount,
+  Money promotionDiscount,
+  TaxRule? rule,
+  Money tax,
+});
+
 /// A read-only quote, not a fiscal receipt or a committed sale.
 /// Included taxes are disclosed, but only added taxes increase the total.
 final class TaxPreviewQuote {
@@ -29,12 +39,14 @@ final class TaxPreviewQuote {
     required this.added,
     required this.total,
     required this.lines,
+    required this.allocations,
   });
 
   final Money included;
   final Money added;
   final Money total;
   final List<TaxPreviewLine> lines;
+  final List<TaxLineAllocation> allocations;
 
   bool get hasRules => lines.isNotEmpty;
 }
@@ -107,9 +119,17 @@ abstract final class TaxPreviewEngine {
     var included = Money(0, currency);
     var added = Money(0, currency);
     final totals = <String, TaxPreviewLine>{};
+    final allocations = <TaxLineAllocation>[];
     for (var index = 0; index < lines.length; index++) {
       final rule = _resolve(activeRules, lines[index]);
       if (rule == null) {
+        allocations.add((
+          line: lines[index],
+          orderDiscount: Money(orderAdjustments[index], currency),
+          promotionDiscount: Money(promotionAdjustments[index], currency),
+          rule: null,
+          tax: Money(0, currency),
+        ));
         continue;
       }
       final treatment = rule.mode == TaxMode.included
@@ -120,6 +140,13 @@ abstract final class TaxPreviewEngine {
         rateBasisPoints: rule.rateBasisPoints,
         treatment: treatment,
       ).tax;
+      allocations.add((
+        line: lines[index],
+        orderDiscount: Money(orderAdjustments[index], currency),
+        promotionDiscount: Money(promotionAdjustments[index], currency),
+        rule: rule,
+        tax: tax,
+      ));
       if (rule.mode == TaxMode.included) {
         included = included + tax;
       } else {
@@ -138,6 +165,7 @@ abstract final class TaxPreviewEngine {
       added: added,
       total: promotion.total + added,
       lines: List.unmodifiable(breakdown),
+      allocations: List.unmodifiable(allocations),
     );
   }
 
