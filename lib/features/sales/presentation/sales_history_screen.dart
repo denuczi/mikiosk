@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/providers.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/sale_history_filter.dart';
 import '../domain/sales_repository.dart';
+import 'widgets/sales_history_filters.dart';
 import 'widgets/sale_detail_dialog.dart';
 
 const _pageSize = 50;
@@ -29,6 +31,7 @@ final class SalesHistoryScreen extends ConsumerStatefulWidget {
 final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   final _previous = <SaleHistoryCursor?>[];
   SaleHistoryCursor? _before;
+  SaleHistoryFilter _filter = const SaleHistoryFilter();
   late Future<List<SaleHistoryEntry>> _page = _load();
 
   Future<List<SaleHistoryEntry>> _load() => ref
@@ -36,6 +39,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
       .history(
         widget.storeId,
         customerId: widget.customerId,
+        filter: _filter,
         before: _before,
         limit: _pageSize + 1,
       );
@@ -45,6 +49,11 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     _before = null;
     _page = _load();
   });
+
+  void _applyFilter(SaleHistoryFilter filter) {
+    _filter = filter;
+    _refresh();
+  }
 
   void _next(SaleHistoryEntry last) => setState(() {
     _previous.add(_before);
@@ -110,7 +119,9 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          SalesHistoryFilters(onChanged: _applyFilter),
+          const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<SaleHistoryEntry>>(
               future: _page,
@@ -139,7 +150,14 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                   children: [
                     Expanded(
                       child: visible.isEmpty
-                          ? Center(child: Text(l10n.salesHistoryEmpty))
+                          ? Center(
+                              child: Text(
+                                _filter.isFiltered
+                                    ? l10n.salesNoMatches
+                                    : l10n.salesHistoryEmpty,
+                                textAlign: TextAlign.center,
+                              ),
+                            )
                           : ListView.separated(
                               key: ValueKey(_before),
                               itemCount: visible.length,

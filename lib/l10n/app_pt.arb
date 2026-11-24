@@ -560,5 +560,16 @@
   "customerViewPurchases": "Ver compras",
   "customerPurchases": "Compras do cliente",
   "salesTaxIncluded": "Impostos incluídos no preço",
-  "salesTaxAdded": "Impostos adicionados ao preço"
+  "salesTaxAdded": "Impostos adicionados ao preço",
+  "salesSearchId": "Buscar pelo ID da venda ou seu início",
+  "salesInvalidId": "Informe um ID de venda válido ou seu início.",
+  "salesDateFilter": "Período",
+  "salesAllDates": "Todas as datas",
+  "salesToday": "Hoje",
+  "salesThisWeek": "Esta semana",
+  "salesLastWeek": "Semana anterior",
+  "salesThisMonth": "Este mês",
+  "salesLastMonth": "Mês anterior",
+  "salesCustomDates": "Datas personalizadas",
+  "salesNoMatches": "Nenhuma venda corresponde aos filtros."
 }

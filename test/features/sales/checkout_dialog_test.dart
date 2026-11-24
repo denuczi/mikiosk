@@ -6,6 +6,7 @@ import 'package:mikiosk/features/sales/domain/checkout_attempt.dart';
 import 'package:mikiosk/features/sales/domain/sale_payments.dart';
 import 'package:mikiosk/features/sales/domain/sale_quote.dart';
 import 'package:mikiosk/features/sales/domain/sales_repository.dart';
+import 'package:mikiosk/features/sales/domain/sale_history_filter.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/checkout_dialog.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/sale_detail_dialog.dart';
 import 'package:mikiosk/l10n/generated/app_localizations.dart';
@@ -141,6 +142,7 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
     String? customerId,
+    SaleHistoryFilter filter = const SaleHistoryFilter(),
     SaleHistoryCursor? before,
     int limit = 50,
   }) async => [];

@@ -14,6 +14,7 @@ import '../../customers/domain/customer.dart';
 import '../domain/sale_payments.dart';
 import '../domain/sale_quote.dart';
 import '../domain/sales_repository.dart';
+import '../domain/sale_history_filter.dart';
 import 'checkout_attempt_codec.dart';
 import 'drift_draft_repository.dart';
 import 'sale_record_mapper.dart';
@@ -626,17 +627,38 @@ final class DriftSalesRepository
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
     String? customerId,
+    SaleHistoryFilter filter = const SaleHistoryFilter(),
     SaleHistoryCursor? before,
     int limit = 50,
   }) async {
     if (limit < 1 || limit > 100) {
       throw const CheckoutException(CheckoutFailure.invalidPage);
     }
+    final from = filter.fromUtcMs;
+    final until = filter.untilUtcMs;
+    if (from != null && until != null && from >= until) {
+      throw const CheckoutException(CheckoutFailure.invalidPage);
+    }
+    if (!filter.hasValidPrefix) return const [];
+    final prefix = filter.normalizedPrefix;
     final query = _db.select(_db.saleRecords)
       ..where((row) {
-        final scope = customerId == null
+        var scope = customerId == null
             ? row.storeId.equals(storeId)
             : row.storeId.equals(storeId) & row.customerId.equals(customerId);
+        if (prefix.isNotEmpty) {
+          scope =
+              scope &
+              (prefix.length == 36
+                  ? row.id.equals(prefix)
+                  : row.id.like('$prefix%'));
+        }
+        if (from != null) {
+          scope = scope & row.finalizedAt.isBiggerOrEqualValue(from);
+        }
+        if (until != null) {
+          scope = scope & row.finalizedAt.isSmallerThanValue(until);
+        }
         if (before == null) return scope;
         return scope &
             (row.finalizedAt.isSmallerThanValue(before.finalizedAtUtcMs) |

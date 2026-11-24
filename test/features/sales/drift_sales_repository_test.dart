@@ -17,6 +17,7 @@ import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
 import 'package:mikiosk/features/sales/data/drift_sales_repository.dart';
 import 'package:mikiosk/features/sales/domain/draft_cart.dart';
 import 'package:mikiosk/features/sales/domain/price_calculation.dart';
+import 'package:mikiosk/features/sales/domain/sale_history_filter.dart';
 import 'package:mikiosk/features/sales/domain/sale_payments.dart';
 import 'package:mikiosk/features/sales/domain/sale_quote.dart';
 import 'package:mikiosk/features/sales/domain/saved_draft.dart';
@@ -383,6 +384,71 @@ void main() {
     expect(first.map((row) => row.id), isNot(contains(next.single.id)));
     expect(await sales.history('another-store'), isEmpty);
   });
+
+  test(
+    'history filters by ID, date bounds, and store before pagination',
+    () async {
+      for (var i = 0; i < 3; i++) {
+        await makeDraft();
+        final quote = await sales.prepare(storeId);
+        await sales.finalize(quote, cash(quote));
+      }
+      final all = await sales.history(storeId);
+      final chosen = all.last;
+      final exact = SaleHistoryFilter(idPrefix: ' ${chosen.id.toUpperCase()} ');
+      expect(
+        (await sales.history(storeId, filter: exact, limit: 1)).single.id,
+        chosen.id,
+      );
+      expect(await sales.history('another-store', filter: exact), isEmpty);
+      expect(
+        await sales.history(storeId, filter: exact, customerId: 'other'),
+        isEmpty,
+      );
+      expect(
+        await sales.history(
+          storeId,
+          filter: const SaleHistoryFilter(idPrefix: '%'),
+        ),
+        isEmpty,
+      );
+      final time = chosen.finalizedAtUtcMs;
+      final within = SaleHistoryFilter(fromUtcMs: time, untilUtcMs: time + 1);
+      final first = await sales.history(storeId, filter: within, limit: 2);
+      final next = await sales.history(
+        storeId,
+        filter: within,
+        limit: 2,
+        before: (
+          finalizedAtUtcMs: first.last.finalizedAtUtcMs,
+          id: first.last.id,
+        ),
+      );
+      expect(first, hasLength(2));
+      expect(next.single.id, chosen.id);
+      expect(
+        await sales.history(
+          storeId,
+          filter: SaleHistoryFilter(untilUtcMs: time),
+        ),
+        isEmpty,
+      );
+      expect(
+        await sales.history(
+          storeId,
+          filter: SaleHistoryFilter(fromUtcMs: time + 1),
+        ),
+        isEmpty,
+      );
+      expect(
+        await sales.history(
+          storeId,
+          filter: SaleHistoryFilter(idPrefix: chosen.id.substring(0, 12)),
+        ),
+        contains(chosen),
+      );
+    },
+  );
 
   test('checkout plan survives restart and blocks draft edits', () async {
     final draft = await makeDraft();

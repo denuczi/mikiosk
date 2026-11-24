@@ -2,6 +2,7 @@ import '../../../core/domain/money.dart';
 import 'sale_payments.dart';
 import 'sale_customer.dart';
 import 'sale_quote.dart';
+import 'sale_history_filter.dart';
 
 /// Stable keyset cursor; history never loads the entire sales ledger.
 typedef SaleHistoryCursor = ({int finalizedAtUtcMs, String id});
@@ -62,6 +63,7 @@ abstract interface class SalesRepository {
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
     String? customerId,
+    SaleHistoryFilter filter = const SaleHistoryFilter(),
     SaleHistoryCursor? before,
     int limit = 50,
   });

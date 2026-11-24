@@ -609,5 +609,16 @@
   "customerViewPurchases": "View purchases",
   "customerPurchases": "Customer purchases",
   "salesTaxIncluded": "Tax included in price",
-  "salesTaxAdded": "Tax added to price"
+  "salesTaxAdded": "Tax added to price",
+  "salesSearchId": "Search by sale ID or its prefix",
+  "salesInvalidId": "Enter a valid sale ID or prefix.",
+  "salesDateFilter": "Date range",
+  "salesAllDates": "All dates",
+  "salesToday": "Today",
+  "salesThisWeek": "This week",
+  "salesLastWeek": "Last week",
+  "salesThisMonth": "This month",
+  "salesLastMonth": "Last month",
+  "salesCustomDates": "Custom dates",
+  "salesNoMatches": "No sales match the selected filters."
 }
