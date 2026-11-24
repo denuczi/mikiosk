@@ -51,6 +51,10 @@ class CatalogProducts extends Table {
   IntColumn get priceMinor => integer().named('price_minor')();
   TextColumn get currencyCode => text().withLength(min: 3, max: 3)();
   TextColumn get unitCode => text().withDefault(const Constant('each'))();
+
+  /// Portable reference to an application-managed image file. Null means the
+  /// product has no primary image; archived products keep their reference.
+  TextColumn get imagePath => text().named('image_path').nullable()();
   IntColumn get currencyFractionDigits =>
       integer().named('currency_fraction_digits')();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
@@ -169,7 +173,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -181,30 +185,40 @@ final class AppDatabase extends _$AppDatabase {
       await _createDraftIndexes();
     },
     onUpgrade: (migrator, from, to) async {
-      // v5 extends all supported installations without touching merchant data.
-      if (to == 5 && from >= 1 && from <= 4) {
-        if (from == 1) {
-          await migrator.createTable(catalogCategories);
-          await migrator.createTable(catalogProducts);
-          await migrator.createTable(catalogBarcodes);
-          await _createCatalogIndexes();
-        }
-        if (from <= 2) {
-          await migrator.createTable(discountRules);
-          await _createDiscountIndexes();
-        }
-        if (from <= 3) {
-          await migrator.createTable(taxRuleRecords);
-          await _createTaxIndexes();
-        }
+      // Each step is additive and preserves merchant data. A fresh catalog
+      // table from v1 already carries the columns introduced by later steps.
+      if (to != 6 || from < 1 || from >= to) {
+        throw StateError('Unsupported database migration $from → $to');
+      }
+      var version = from;
+      if (version < 2) {
+        await migrator.createTable(catalogCategories);
+        await migrator.createTable(catalogProducts);
+        await migrator.createTable(catalogBarcodes);
+        await _createCatalogIndexes();
+        version = 2;
+      }
+      if (version < 3) {
+        await migrator.createTable(discountRules);
+        await _createDiscountIndexes();
+        version = 3;
+      }
+      if (version < 4) {
+        await migrator.createTable(taxRuleRecords);
+        await _createTaxIndexes();
+        version = 4;
+      }
+      if (version < 5) {
         if (from >= 2) {
           await migrator.addColumn(catalogProducts, catalogProducts.unitCode);
         }
         await migrator.createTable(savedDraftRecords);
         await _createDraftIndexes();
-        return;
+        version = 5;
       }
-      throw StateError('Unsupported database migration $from → $to');
+      if (version < 6 && from >= 2) {
+        await migrator.addColumn(catalogProducts, catalogProducts.imagePath);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

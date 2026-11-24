@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v5 retains the store and creates catalog tables',
+    'migrating v1 to v6 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,10 +84,72 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 5);
+        expect(version.read<int>('user_version'), 6);
       } finally {
         await database.close();
       }
+    },
+  );
+
+  test(
+    'migrating v5 to v6 adds image_path without rewriting products',
+    () async {
+      final database = AppDatabase(
+        NativeDatabase.memory(
+          setup: (sqlite) {
+            sqlite.execute('''
+CREATE TABLE store_profiles (
+  id TEXT NOT NULL PRIMARY KEY,
+  slot TEXT NOT NULL UNIQUE,
+  business_name TEXT NOT NULL,
+  country_pack_id TEXT NOT NULL,
+  country_pack_version INTEGER NOT NULL,
+  currency_code TEXT NOT NULL,
+  locale TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  row_version INTEGER NOT NULL
+)''');
+            sqlite.execute('''
+CREATE TABLE catalog_products (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  category_id TEXT,
+  price_minor INTEGER NOT NULL,
+  currency_code TEXT NOT NULL,
+  currency_fraction_digits INTEGER NOT NULL,
+  unit_code TEXT NOT NULL DEFAULT 'each',
+  is_active INTEGER NOT NULL,
+  device_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  row_version INTEGER NOT NULL
+)''');
+            sqlite.execute('''
+INSERT INTO catalog_products VALUES (
+  'product-1', 'Existing coffee', NULL, 1250, 'USD', 2, 'each', 1, 'device',
+  1000, 1000, NULL, 3
+)''');
+            sqlite.execute('PRAGMA user_version = 5');
+          },
+        ),
+      );
+      addTearDown(database.close);
+      final existing = await database
+          .customSelect(
+            'SELECT name, price_minor, unit_code, image_path, row_version '
+            "FROM catalog_products WHERE id = 'product-1'",
+          )
+          .getSingle();
+      expect(existing.read<String>('name'), 'Existing coffee');
+      expect(existing.read<int>('price_minor'), 1250);
+      expect(existing.read<String>('unit_code'), 'each');
+      expect(existing.readNullable<String>('image_path'), isNull);
+      expect(existing.read<int>('row_version'), 3);
+      expect(database.schemaVersion, 6);
     },
   );
 }

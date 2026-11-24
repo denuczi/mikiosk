@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 
 void main() {
-  test('schema v3 upgrades to v5 with no loss of the existing store', () async {
+  test('schema v3 upgrades to v6 with no loss of the existing store', () async {
     final database = AppDatabase(
       NativeDatabase.memory(
         setup: (sqlite) {
@@ -32,7 +32,7 @@ INSERT INTO store_profiles VALUES
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 6);
     final taxTable = await database
         .customSelect(
           "SELECT name FROM sqlite_master WHERE type='table' AND name='tax_rule_records'",

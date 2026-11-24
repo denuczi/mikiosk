@@ -1304,6 +1304,17 @@ class $CatalogProductsTable extends CatalogProducts
     requiredDuringInsert: false,
     defaultValue: const Constant('each'),
   );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _currencyFractionDigitsMeta =
       const VerificationMeta('currencyFractionDigits');
   @override
@@ -1396,6 +1407,7 @@ class $CatalogProductsTable extends CatalogProducts
     priceMinor,
     currencyCode,
     unitCode,
+    imagePath,
     currencyFractionDigits,
     isActive,
     deviceId,
@@ -1458,6 +1470,12 @@ class $CatalogProductsTable extends CatalogProducts
       context.handle(
         _unitCodeMeta,
         unitCode.isAcceptableOrUnknown(data['unit_code']!, _unitCodeMeta),
+      );
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
       );
     }
     if (data.containsKey('currency_fraction_digits')) {
@@ -1548,6 +1566,10 @@ class $CatalogProductsTable extends CatalogProducts
         DriftSqlType.string,
         data['${effectivePrefix}unit_code'],
       )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      ),
       currencyFractionDigits: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}currency_fraction_digits'],
@@ -1592,6 +1614,10 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
   final int priceMinor;
   final String currencyCode;
   final String unitCode;
+
+  /// Portable reference to an application-managed image file. Null means the
+  /// product has no primary image; archived products keep their reference.
+  final String? imagePath;
   final int currencyFractionDigits;
   final bool isActive;
   final String deviceId;
@@ -1606,6 +1632,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     required this.priceMinor,
     required this.currencyCode,
     required this.unitCode,
+    this.imagePath,
     required this.currencyFractionDigits,
     required this.isActive,
     required this.deviceId,
@@ -1625,6 +1652,9 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     map['price_minor'] = Variable<int>(priceMinor);
     map['currency_code'] = Variable<String>(currencyCode);
     map['unit_code'] = Variable<String>(unitCode);
+    if (!nullToAbsent || imagePath != null) {
+      map['image_path'] = Variable<String>(imagePath);
+    }
     map['currency_fraction_digits'] = Variable<int>(currencyFractionDigits);
     map['is_active'] = Variable<bool>(isActive);
     map['device_id'] = Variable<String>(deviceId);
@@ -1647,6 +1677,9 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       priceMinor: Value(priceMinor),
       currencyCode: Value(currencyCode),
       unitCode: Value(unitCode),
+      imagePath: imagePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagePath),
       currencyFractionDigits: Value(currencyFractionDigits),
       isActive: Value(isActive),
       deviceId: Value(deviceId),
@@ -1671,6 +1704,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       priceMinor: serializer.fromJson<int>(json['priceMinor']),
       currencyCode: serializer.fromJson<String>(json['currencyCode']),
       unitCode: serializer.fromJson<String>(json['unitCode']),
+      imagePath: serializer.fromJson<String?>(json['imagePath']),
       currencyFractionDigits: serializer.fromJson<int>(
         json['currencyFractionDigits'],
       ),
@@ -1692,6 +1726,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
       'priceMinor': serializer.toJson<int>(priceMinor),
       'currencyCode': serializer.toJson<String>(currencyCode),
       'unitCode': serializer.toJson<String>(unitCode),
+      'imagePath': serializer.toJson<String?>(imagePath),
       'currencyFractionDigits': serializer.toJson<int>(currencyFractionDigits),
       'isActive': serializer.toJson<bool>(isActive),
       'deviceId': serializer.toJson<String>(deviceId),
@@ -1709,6 +1744,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     int? priceMinor,
     String? currencyCode,
     String? unitCode,
+    Value<String?> imagePath = const Value.absent(),
     int? currencyFractionDigits,
     bool? isActive,
     String? deviceId,
@@ -1723,6 +1759,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     priceMinor: priceMinor ?? this.priceMinor,
     currencyCode: currencyCode ?? this.currencyCode,
     unitCode: unitCode ?? this.unitCode,
+    imagePath: imagePath.present ? imagePath.value : this.imagePath,
     currencyFractionDigits:
         currencyFractionDigits ?? this.currencyFractionDigits,
     isActive: isActive ?? this.isActive,
@@ -1746,6 +1783,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ? data.currencyCode.value
           : this.currencyCode,
       unitCode: data.unitCode.present ? data.unitCode.value : this.unitCode,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
       currencyFractionDigits: data.currencyFractionDigits.present
           ? data.currencyFractionDigits.value
           : this.currencyFractionDigits,
@@ -1769,6 +1807,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           ..write('priceMinor: $priceMinor, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('unitCode: $unitCode, ')
+          ..write('imagePath: $imagePath, ')
           ..write('currencyFractionDigits: $currencyFractionDigits, ')
           ..write('isActive: $isActive, ')
           ..write('deviceId: $deviceId, ')
@@ -1788,6 +1827,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
     priceMinor,
     currencyCode,
     unitCode,
+    imagePath,
     currencyFractionDigits,
     isActive,
     deviceId,
@@ -1806,6 +1846,7 @@ class CatalogProduct extends DataClass implements Insertable<CatalogProduct> {
           other.priceMinor == this.priceMinor &&
           other.currencyCode == this.currencyCode &&
           other.unitCode == this.unitCode &&
+          other.imagePath == this.imagePath &&
           other.currencyFractionDigits == this.currencyFractionDigits &&
           other.isActive == this.isActive &&
           other.deviceId == this.deviceId &&
@@ -1822,6 +1863,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
   final Value<int> priceMinor;
   final Value<String> currencyCode;
   final Value<String> unitCode;
+  final Value<String?> imagePath;
   final Value<int> currencyFractionDigits;
   final Value<bool> isActive;
   final Value<String> deviceId;
@@ -1837,6 +1879,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     this.priceMinor = const Value.absent(),
     this.currencyCode = const Value.absent(),
     this.unitCode = const Value.absent(),
+    this.imagePath = const Value.absent(),
     this.currencyFractionDigits = const Value.absent(),
     this.isActive = const Value.absent(),
     this.deviceId = const Value.absent(),
@@ -1853,6 +1896,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     required int priceMinor,
     required String currencyCode,
     this.unitCode = const Value.absent(),
+    this.imagePath = const Value.absent(),
     required int currencyFractionDigits,
     this.isActive = const Value.absent(),
     required String deviceId,
@@ -1877,6 +1921,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Expression<int>? priceMinor,
     Expression<String>? currencyCode,
     Expression<String>? unitCode,
+    Expression<String>? imagePath,
     Expression<int>? currencyFractionDigits,
     Expression<bool>? isActive,
     Expression<String>? deviceId,
@@ -1893,6 +1938,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       if (priceMinor != null) 'price_minor': priceMinor,
       if (currencyCode != null) 'currency_code': currencyCode,
       if (unitCode != null) 'unit_code': unitCode,
+      if (imagePath != null) 'image_path': imagePath,
       if (currencyFractionDigits != null)
         'currency_fraction_digits': currencyFractionDigits,
       if (isActive != null) 'is_active': isActive,
@@ -1912,6 +1958,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     Value<int>? priceMinor,
     Value<String>? currencyCode,
     Value<String>? unitCode,
+    Value<String?>? imagePath,
     Value<int>? currencyFractionDigits,
     Value<bool>? isActive,
     Value<String>? deviceId,
@@ -1928,6 +1975,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
       priceMinor: priceMinor ?? this.priceMinor,
       currencyCode: currencyCode ?? this.currencyCode,
       unitCode: unitCode ?? this.unitCode,
+      imagePath: imagePath ?? this.imagePath,
       currencyFractionDigits:
           currencyFractionDigits ?? this.currencyFractionDigits,
       isActive: isActive ?? this.isActive,
@@ -1960,6 +2008,9 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
     }
     if (unitCode.present) {
       map['unit_code'] = Variable<String>(unitCode.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
     }
     if (currencyFractionDigits.present) {
       map['currency_fraction_digits'] = Variable<int>(
@@ -1999,6 +2050,7 @@ class CatalogProductsCompanion extends UpdateCompanion<CatalogProduct> {
           ..write('priceMinor: $priceMinor, ')
           ..write('currencyCode: $currencyCode, ')
           ..write('unitCode: $unitCode, ')
+          ..write('imagePath: $imagePath, ')
           ..write('currencyFractionDigits: $currencyFractionDigits, ')
           ..write('isActive: $isActive, ')
           ..write('deviceId: $deviceId, ')
@@ -5766,6 +5818,7 @@ typedef $$CatalogProductsTableCreateCompanionBuilder =
       required int priceMinor,
       required String currencyCode,
       Value<String> unitCode,
+      Value<String?> imagePath,
       required int currencyFractionDigits,
       Value<bool> isActive,
       required String deviceId,
@@ -5783,6 +5836,7 @@ typedef $$CatalogProductsTableUpdateCompanionBuilder =
       Value<int> priceMinor,
       Value<String> currencyCode,
       Value<String> unitCode,
+      Value<String?> imagePath,
       Value<int> currencyFractionDigits,
       Value<bool> isActive,
       Value<String> deviceId,
@@ -5872,6 +5926,11 @@ class $$CatalogProductsTableFilterComposer
 
   ColumnFilters<String> get unitCode => $composableBuilder(
     column: $table.unitCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5993,6 +6052,11 @@ class $$CatalogProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get currencyFractionDigits => $composableBuilder(
     column: $table.currencyFractionDigits,
     builder: (column) => ColumnOrderings(column),
@@ -6079,6 +6143,9 @@ class $$CatalogProductsTableAnnotationComposer
 
   GeneratedColumn<String> get unitCode =>
       $composableBuilder(column: $table.unitCode, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
 
   GeneratedColumn<int> get currencyFractionDigits => $composableBuilder(
     column: $table.currencyFractionDigits,
@@ -6191,6 +6258,7 @@ class $$CatalogProductsTableTableManager
                 Value<int> priceMinor = const Value.absent(),
                 Value<String> currencyCode = const Value.absent(),
                 Value<String> unitCode = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
                 Value<int> currencyFractionDigits = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String> deviceId = const Value.absent(),
@@ -6206,6 +6274,7 @@ class $$CatalogProductsTableTableManager
                 priceMinor: priceMinor,
                 currencyCode: currencyCode,
                 unitCode: unitCode,
+                imagePath: imagePath,
                 currencyFractionDigits: currencyFractionDigits,
                 isActive: isActive,
                 deviceId: deviceId,
@@ -6223,6 +6292,7 @@ class $$CatalogProductsTableTableManager
                 required int priceMinor,
                 required String currencyCode,
                 Value<String> unitCode = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
                 required int currencyFractionDigits,
                 Value<bool> isActive = const Value.absent(),
                 required String deviceId,
@@ -6238,6 +6308,7 @@ class $$CatalogProductsTableTableManager
                 priceMinor: priceMinor,
                 currencyCode: currencyCode,
                 unitCode: unitCode,
+                imagePath: imagePath,
                 currencyFractionDigits: currencyFractionDigits,
                 isActive: isActive,
                 deviceId: deviceId,

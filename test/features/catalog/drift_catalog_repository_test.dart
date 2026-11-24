@@ -13,7 +13,12 @@ void main() {
   const device = 'b88a5525-974b-478c-a2dd-9b1b3b322777';
   const time = 1795305600000;
 
-  CatalogItem item(String id, String? barcode, {int rowVersion = 1}) {
+  CatalogItem item(
+    String id,
+    String? barcode, {
+    int rowVersion = 1,
+    String? imagePath,
+  }) {
     return CatalogItem(
       id: id,
       name: 'Test product',
@@ -22,6 +27,7 @@ void main() {
       barcode: barcode,
       isActive: true,
       rowVersion: rowVersion,
+      imagePath: imagePath,
     );
   }
 
@@ -33,9 +39,9 @@ void main() {
   tearDown(() async => database.close());
 
   test(
-    'v5 schema retains catalog tables and unique active barcode index',
+    'v6 schema retains catalog tables and unique active barcode index',
     () async {
-      expect(database.schemaVersion, 5);
+      expect(database.schemaVersion, 6);
       final rows = await database
           .customSelect("SELECT name FROM sqlite_master WHERE type='table'")
           .get();
@@ -64,8 +70,83 @@ void main() {
       expect(items.single.name, 'Test product');
       expect(items.single.price.minorUnits, 375);
       expect(items.single.barcode, isNull);
+      expect(items.single.imagePath, isNull);
     },
   );
+
+  test('product image reference persists, updates and clears', () async {
+    const productId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const firstImage = 'product-images/first.png';
+    const secondImage = 'product-images/second.webp';
+    await repository.insertItem(
+      item(productId, '4006381333931', imagePath: firstImage),
+      deviceId: device,
+      timestampUtcMs: time,
+    );
+    var current = (await repository.watchItems().first).single;
+    expect(current.imagePath, firstImage);
+    expect(
+      (await repository
+              .watchPage(const CatalogPageQuery(scope: CatalogPageScope.active))
+              .first)
+          .items
+          .single
+          .imagePath,
+      firstImage,
+    );
+
+    await repository.updateItem(
+      CatalogItem(
+        id: current.id,
+        name: current.name,
+        price: current.price,
+        categoryId: current.categoryId,
+        barcode: current.barcode,
+        isActive: current.isActive,
+        rowVersion: current.rowVersion,
+        imagePath: secondImage,
+      ),
+      deviceId: device,
+      timestampUtcMs: time + 1,
+    );
+    current = (await repository.watchItems().first).single;
+    expect(current.imagePath, secondImage);
+
+    await repository.updateItem(
+      CatalogItem(
+        id: current.id,
+        name: current.name,
+        price: current.price,
+        categoryId: current.categoryId,
+        barcode: current.barcode,
+        isActive: current.isActive,
+        rowVersion: current.rowVersion,
+        imagePath: null,
+      ),
+      deviceId: device,
+      timestampUtcMs: time + 2,
+    );
+    expect((await repository.watchItems().first).single.imagePath, isNull);
+  });
+
+  test('archived products keep their image reference', () async {
+    const productId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const imagePath = 'product-images/archived.jpg';
+    await repository.insertItem(
+      item(productId, null, imagePath: imagePath),
+      deviceId: device,
+      timestampUtcMs: time,
+    );
+    final current = (await repository.watchItems().first).single;
+    expect(current.imagePath, imagePath);
+    await repository.archiveItem(
+      current,
+      deviceId: device,
+      timestampUtcMs: time + 1,
+    );
+    final archived = (await repository.watchArchivedItems().first).single;
+    expect(archived.imagePath, imagePath);
+  });
 
   test('duplicate barcode rolls back the second product atomically', () async {
     await repository.insertItem(

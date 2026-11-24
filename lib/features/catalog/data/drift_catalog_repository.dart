@@ -41,8 +41,8 @@ final class DriftCatalogRepository implements CatalogRepository {
       final rows = await _database
           .customSelect(
             'SELECT p.id, p.name, p.category_id, p.price_minor, '
-            'p.currency_code, p.currency_fraction_digits, p.unit_code, p.is_active, '
-            'p.row_version, b.value AS barcode '
+            'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+            'p.image_path, p.is_active, p.row_version, b.value AS barcode '
             'FROM catalog_products p '
             'LEFT JOIN catalog_barcodes b ON $barcodeJoin '
             'WHERE ${predicate.sql} '
@@ -71,8 +71,8 @@ final class DriftCatalogRepository implements CatalogRepository {
     final rows = await _database
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, '
-          'p.currency_code, p.currency_fraction_digits, p.unit_code, p.is_active, '
-          'p.row_version, b.value AS barcode '
+          'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+          'p.image_path, p.is_active, p.row_version, b.value AS barcode '
           'FROM catalog_barcodes b '
           'JOIN catalog_products p ON p.id = b.product_id '
           'WHERE b.value = ? AND b.deleted_at IS NULL '
@@ -90,7 +90,7 @@ final class DriftCatalogRepository implements CatalogRepository {
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, '
           'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-          'p.is_active, p.row_version, b.value AS barcode '
+          'p.image_path, p.is_active, p.row_version, b.value AS barcode '
           'FROM catalog_products p '
           'LEFT JOIN catalog_barcodes b ON b.product_id = p.id '
           'AND b.deleted_at IS NULL '
@@ -163,6 +163,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     isActive: row.read<bool>('is_active'),
     rowVersion: row.read<int>('row_version'),
     unit: QuantityUnit.fromCode(row.read<String>('unit_code')),
+    imagePath: row.readNullable<String>('image_path'),
   );
 
   @override
@@ -211,6 +212,7 @@ final class DriftCatalogRepository implements CatalogRepository {
             isActive: product.isActive,
             rowVersion: product.rowVersion,
             unit: QuantityUnit.fromCode(product.unitCode),
+            imagePath: product.imagePath,
           ),
         );
       }
@@ -545,6 +547,7 @@ final class DriftCatalogRepository implements CatalogRepository {
               currencyCode: item.price.currency.code,
               currencyFractionDigits: item.price.currency.fractionDigits,
               unitCode: Value(item.unit.code),
+              imagePath: Value(item.imagePath),
               isActive: Value(item.isActive),
               deviceId: deviceId,
               createdAt: timestampUtcMs,
@@ -587,6 +590,7 @@ final class DriftCatalogRepository implements CatalogRepository {
                     item.price.currency.fractionDigits,
                   ),
                   unitCode: Value(item.unit.code),
+                  imagePath: Value(item.imagePath),
                   isActive: Value(item.isActive),
                   deviceId: Value(deviceId),
                   updatedAt: Value(timestampUtcMs),

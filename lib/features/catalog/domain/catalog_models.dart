@@ -13,6 +13,7 @@ final class CatalogItem {
     required this.isActive,
     required this.rowVersion,
     this.unit = QuantityUnit.each,
+    this.imagePath,
   });
 
   final String id;
@@ -23,6 +24,11 @@ final class CatalogItem {
   final bool isActive;
   final int rowVersion;
   final QuantityUnit unit;
+
+  /// Portable, application-managed relative reference to the primary image
+  /// (e.g. `product-images/<id>.jpg`). Null when the product has no image.
+  /// The original source file is never stored here.
+  final String? imagePath;
 }
 
 final class ProductCategory {
@@ -46,6 +52,7 @@ final class ProductInput {
     this.barcode,
     this.isActive = true,
     this.unit,
+    this.imagePath,
   });
 
   final String name;
@@ -56,6 +63,10 @@ final class ProductInput {
 
   /// Null preserves the existing selling unit on an update; creates use pieces.
   final QuantityUnit? unit;
+
+  /// Desired primary-image reference after the save. Null removes any image.
+  /// The caller imports the file into managed storage before submitting.
+  final String? imagePath;
 }
 
 enum CatalogErrorCode {

@@ -153,6 +153,7 @@ final class CatalogCommands {
       isActive: input.isActive,
       rowVersion: rowVersion,
       unit: input.unit ?? fallbackUnit ?? QuantityUnit.each,
+      imagePath: input.imagePath,
     );
   }
 
