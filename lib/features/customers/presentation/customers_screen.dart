@@ -14,7 +14,14 @@ import 'customer_editor_dialog.dart';
 /// The customer directory is mounted only while its navigation section is
 /// active. Its bounded query and transient search state are disposed on exit.
 final class CustomersScreen extends ConsumerStatefulWidget {
-  const CustomersScreen({super.key});
+  const CustomersScreen({
+    required this.onOpenSale,
+    required this.onOpenPurchases,
+    super.key,
+  });
+
+  final Future<void> Function(BuildContext, String) onOpenSale;
+  final Future<void> Function(BuildContext, Customer) onOpenPurchases;
 
   @override
   ConsumerState<CustomersScreen> createState() => _CustomersScreenState();
@@ -26,6 +33,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   String _query = '';
   int _offset = 0;
   bool _dialogOpen = false;
+  bool _archived = false;
 
   @override
   void dispose() {
@@ -55,13 +63,101 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
         barrierDismissible: false,
         builder: (context) => customer == null
             ? const CustomerEditorDialog()
-            : CustomerDetailDialog(customer: customer),
+            : CustomerDetailDialog(
+                customer: customer,
+                onOpenSale: widget.onOpenSale,
+                onOpenPurchases: widget.onOpenPurchases,
+              ),
       );
       if (mounted) {
-        ref.invalidate(customerPageProvider((search: _query, offset: _offset)));
+        ref.invalidate(
+          customerPageProvider((
+            search: _query,
+            offset: _offset,
+            archived: _archived,
+          )),
+        );
       }
     } finally {
       if (mounted) setState(() => _dialogOpen = false);
+    }
+  }
+
+  Future<void> _archive(CustomerPage page, {Customer? customer}) async {
+    if (_dialogOpen || _search.text.trim() != _query) return;
+    final l10n = AppLocalizations.of(context)!;
+    final search = _query;
+    final archived = _archived;
+    setState(() => _dialogOpen = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            archived
+                ? l10n.customerRestore
+                : customer == null
+                ? l10n.customerArchiveAll
+                : l10n.customerArchive,
+          ),
+          content: Text(
+            archived
+                ? customer!.details.name
+                : '${customer?.details.name ?? l10n.customerCount(page.total)}\n\n${l10n.customerArchiveNotice}${customer == null ? '\n\n${l10n.customerArchiveAtomic}' : ''}',
+          ),
+          scrollable: true,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                archived
+                    ? l10n.customerRestore
+                    : customer == null
+                    ? l10n.customerArchiveAll
+                    : l10n.customerArchive,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final repository = ref.read(customerRepositoryProvider);
+      if (customer != null) {
+        await repository.setArchived(customer, archived: !archived);
+      } else {
+        await repository.archiveAll(search, page.total, page.revision);
+      }
+      if (mounted) setState(() => _offset = 0);
+    } on CustomerArchiveException catch (error) {
+      if (mounted) {
+        final message = switch (error.reason) {
+          CustomerArchiveFailure.outstandingBalance =>
+            customer == null
+                ? l10n.customerArchiveBulkDebt
+                : l10n.customerArchiveDebt,
+          CustomerArchiveFailure.pendingCheckout =>
+            customer == null
+                ? l10n.customerArchiveBulkCheckout
+                : l10n.customerArchiveCheckout,
+          CustomerArchiveFailure.staleSelection => l10n.customerArchiveStale,
+        };
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.customerArchiveFailed)));
+      }
+    } finally {
+      if (mounted) {
+        ref.invalidate(customerPageProvider);
+        setState(() => _dialogOpen = false);
+      }
     }
   }
 
@@ -69,7 +165,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final query = (search: _query, offset: _offset);
+    final query = (search: _query, offset: _offset, archived: _archived);
     final state = ref.watch(customerPageProvider(query));
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
@@ -98,7 +194,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               );
               final action = FilledButton.icon(
                 key: const Key('add-customer'),
-                onPressed: _dialogOpen ? null : _open,
+                onPressed: _dialogOpen || _archived ? null : _open,
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: Text(l10n.customerAdd),
               );
@@ -133,7 +229,35 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               hintText: l10n.customerSearch,
               counterText: '',
             ),
+            enabled: !_dialogOpen,
             onChanged: _searchChanged,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(l10n.customerActive),
+                selected: !_archived,
+                onSelected: _dialogOpen
+                    ? null
+                    : (_) => setState(() {
+                        _archived = false;
+                        _offset = 0;
+                      }),
+              ),
+              ChoiceChip(
+                label: Text(l10n.customerArchived),
+                selected: _archived,
+                onSelected: _dialogOpen
+                    ? null
+                    : (_) => setState(() {
+                        _archived = true;
+                        _offset = 0;
+                      }),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -165,9 +289,28 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          l10n.customerCount(page.total),
-                          style: theme.textTheme.bodySmall,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.customerCount(page.total),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                            if (!_archived)
+                              TextButton.icon(
+                                key: const Key('archive-all-customers'),
+                                onPressed: _dialogOpen
+                                    ? null
+                                    : () => _archive(page),
+                                icon: const Icon(Icons.archive_outlined),
+                                label: Text(
+                                  _query.isEmpty
+                                      ? l10n.customerArchiveEveryone
+                                      : l10n.customerArchiveAll,
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         Expanded(
@@ -178,7 +321,15 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                                 const SizedBox(height: 8),
                             itemBuilder: (context, index) => _CustomerRow(
                               customer: page.items[index],
-                              onTap: () => _open(page.items[index]),
+                              onTap: _dialogOpen
+                                  ? null
+                                  : () => _open(page.items[index]),
+                              onArchive: _dialogOpen
+                                  ? null
+                                  : () => _archive(
+                                      page,
+                                      customer: page.items[index],
+                                    ),
                             ),
                           ),
                         ),
@@ -202,9 +353,14 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
 }
 
 final class _CustomerRow extends StatelessWidget {
-  const _CustomerRow({required this.customer, required this.onTap});
+  const _CustomerRow({
+    required this.customer,
+    required this.onTap,
+    required this.onArchive,
+  });
   final Customer customer;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final VoidCallback? onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -263,23 +419,37 @@ final class _CustomerRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      l10n.customerOutstanding,
+                      customer.balance.minorUnits == 0
+                          ? l10n.customerNoDebt
+                          : l10n.customerOutstanding,
                       style: theme.textTheme.labelSmall,
                       textAlign: TextAlign.end,
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        money.format(customer.balance),
-                        style: theme.textTheme.titleMedium,
+                    if (customer.balance.minorUnits != 0)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          money.format(customer.balance),
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 6),
               const Icon(Icons.chevron_right),
+              IconButton(
+                key: Key('archive-customer-${customer.id}'),
+                tooltip: customer.archived
+                    ? l10n.customerRestore
+                    : l10n.customerArchive,
+                color: theme.colorScheme.onSurfaceVariant,
+                onPressed: onArchive,
+                icon: Icon(
+                  customer.archived ? Icons.restore : Icons.archive_outlined,
+                ),
+              ),
             ],
           ),
         ),

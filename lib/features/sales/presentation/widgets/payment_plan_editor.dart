@@ -15,6 +15,8 @@ final class PaymentPlanEditor extends StatefulWidget {
     required this.busy,
     required this.onPrepare,
     this.allowCash = true,
+    this.onCredit,
+    this.hasCustomer = false,
     this.maxPayments = PaymentEngine.maxPayments,
     super.key,
   });
@@ -23,6 +25,8 @@ final class PaymentPlanEditor extends StatefulWidget {
   final bool busy;
   final ValueChanged<List<PaymentInput>> onPrepare;
   final bool allowCash;
+  final bool hasCustomer;
+  final void Function(List<PaymentInput>, Money)? onCredit;
   final int maxPayments;
 
   @override
@@ -114,6 +118,40 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
     }
   }
 
+  // Credit is an explicit alternative, never an implicit underpayment.
+  ({List<PaymentInput> inputs, Money debt})? _creditPlan() {
+    if (widget.onCredit == null) return null;
+    try {
+      final inputs = <PaymentInput>[];
+      var paid = Money(0, widget.total.currency);
+      for (final row in _rows) {
+        var applied = _applied(row);
+        final received = row.kind == PaymentKind.cash
+            ? _parse(row.received)
+            : null;
+        if (received != null && received.minorUnits < applied.minorUnits) {
+          applied = received;
+        }
+        if (applied.minorUnits == 0) continue;
+        inputs.add(
+          PaymentInput(
+            kind: row.kind,
+            applied: applied,
+            received: received,
+            reference: row.kind == PaymentKind.cash ? null : row.reference,
+          ),
+        );
+        paid = paid + applied;
+      }
+      final debt = widget.total - paid;
+      if (debt.minorUnits <= 0) return null;
+      PaymentEngine.settle(paid, inputs);
+      return (inputs: inputs, debt: debt);
+    } on Object {
+      return null;
+    }
+  }
+
   Money? _remaining() {
     try {
       var value = widget.total;
@@ -183,6 +221,7 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
     final money = MoneyDisplay.of(context);
     final theme = Theme.of(context);
     final remaining = _remaining();
+    final credit = _creditPlan();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -319,6 +358,24 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
             '${money.format(remaining)}',
             style: theme.textTheme.titleMedium,
           ),
+        if (credit != null) ...[
+          const SizedBox(height: 8),
+          Text('${l10n.checkoutCreditDue}: ${money.format(credit.debt)}'),
+          OutlinedButton.icon(
+            key: const Key('checkout-credit'),
+            onPressed: widget.busy
+                ? null
+                : () => widget.onCredit!(credit.inputs, credit.debt),
+            icon: const Icon(Icons.person_outline),
+            label: Text(
+              !widget.hasCustomer
+                  ? l10n.checkoutChooseCreditCustomer
+                  : credit.inputs.isEmpty
+                  ? l10n.checkoutRegisterCredit
+                  : l10n.checkoutCreditAction,
+            ),
+          ),
+        ],
         if (_invalid) ...[
           const SizedBox(height: 8),
           Text(
@@ -331,7 +388,7 @@ final class _PaymentPlanEditorState extends State<PaymentPlanEditor> {
         const SizedBox(height: 12),
         FilledButton(
           key: const Key('checkout-prepare'),
-          onPressed: widget.busy ? null : _prepare,
+          onPressed: widget.busy || credit != null ? null : _prepare,
           child: Text(l10n.checkoutPrepare),
         ),
       ],

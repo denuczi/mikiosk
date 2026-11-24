@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../customers/domain/customer.dart';
 import '../../domain/checkout_attempt.dart';
+import 'checkout_customer_picker.dart';
 import '../../domain/sale_payments.dart';
 import '../../domain/sale_quote.dart';
 import '../../domain/sales_repository.dart';
@@ -19,12 +21,14 @@ final class CheckoutDialog extends StatefulWidget {
     required this.storeId,
     required this.sales,
     required this.checkout,
+    this.customers,
     super.key,
   });
 
   final String storeId;
   final SalesRepository sales;
   final CheckoutRepository checkout;
+  final CustomerRepository? customers;
 
   @override
   State<CheckoutDialog> createState() => _CheckoutDialogState();
@@ -39,6 +43,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   bool _failed = false;
   bool _stockFailed = false;
   bool _replacing = false;
+  Customer? _customer;
 
   @override
   void initState() {
@@ -106,11 +111,35 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     }
   }
 
-  void _prepare(List<PaymentInput> payments) {
+  Future<void> _chooseCustomer() async {
+    final repository = widget.customers;
+    if (_busy || repository == null) return;
+    final customer = await showDialog<Customer>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => CheckoutCustomerPicker(repository: repository),
+    );
+    if (mounted && customer != null) setState(() => _customer = customer);
+  }
+
+  void _prepareCredit(List<PaymentInput> payments, Money credit) {
+    if (_customer == null) {
+      unawaited(_chooseCustomer());
+      return;
+    }
+    _prepare(payments, credit: credit);
+  }
+
+  void _prepare(List<PaymentInput> payments, {Money? credit}) {
     if (_busy || _failed || _quote == null) return;
     unawaited(
       _run(() async {
-        final attempt = await widget.checkout.begin(_quote!, payments);
+        final attempt = await widget.checkout.begin(
+          _quote!,
+          payments,
+          customerId: _customer?.id,
+          credit: credit,
+        );
         if (!mounted) return;
         _attempt = attempt;
         _recovering = false;
@@ -122,7 +151,9 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
 
   void _confirm() {
     final attempt = _attempt;
-    if (_busy || _failed || attempt == null || attempt.isFullyConfirmed) return;
+    if (_busy || _failed || attempt == null || attempt.isFullyConfirmed) {
+      return;
+    }
     unawaited(
       _run(() async {
         final updated = await widget.checkout.confirmPayment(
@@ -145,7 +176,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   }
 
   Money _unconfirmedTotal(CheckoutAttempt attempt) {
-    var remaining = attempt.quote.header.total;
+    var remaining = attempt.payable;
     for (final payment in attempt.payments.take(attempt.confirmedCount)) {
       remaining = remaining - payment.applied;
     }
@@ -234,6 +265,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     final theme = Theme.of(context);
     final attempt = _attempt;
     final quote = attempt?.quote ?? _quote;
+    final linkedCustomer = attempt?.customer;
     return PopScope<bool>(
       canPop: !_busy,
       child: AlertDialog(
@@ -273,6 +305,14 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                 ),
                 const SizedBox(height: 20),
                 const Divider(),
+                const SizedBox(height: 12),
+              ],
+              if (linkedCustomer != null) ...[
+                Text('${l10n.checkoutCustomer}: ${linkedCustomer.name}'),
+                if (linkedCustomer.credit.minorUnits > 0)
+                  Text(
+                    '${l10n.checkoutCreditDue}: ${money.format(linkedCustomer.credit)}',
+                  ),
                 const SizedBox(height: 12),
               ],
               if (_busy) const LinearProgressIndicator(),
@@ -372,13 +412,43 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                     onPressed: _busy ? null : _abandon,
                     child: Text(l10n.checkoutAbandon),
                   ),
-              ] else if (quote != null)
+              ] else if (quote != null) ...[
+                if (widget.customers != null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _chooseCustomer,
+                          icon: const Icon(Icons.person_outline),
+                          label: Text(
+                            _customer?.details.name ??
+                                l10n.checkoutChooseCustomer,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      if (_customer != null)
+                        IconButton(
+                          tooltip: l10n.checkoutRemoveCustomer,
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() => _customer = null),
+                          icon: const Icon(Icons.close),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 PaymentPlanEditor(
                   key: ObjectKey(quote),
                   total: quote.header.total,
                   busy: _busy,
                   onPrepare: _prepare,
+                  onCredit: widget.customers == null ? null : _prepareCredit,
+                  hasCustomer: _customer != null,
                 ),
+              ],
             ],
           ),
         ),

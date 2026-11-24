@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/domain/money.dart';
 import '../domain/checkout_attempt.dart';
 import '../domain/sale_payments.dart';
 import '../domain/sale_quote.dart';
@@ -97,6 +98,13 @@ final class CheckoutAttemptCodec {
       ],
       confirmedCount: row.confirmedCount,
       replacesId: row.replacesId,
+      customer: row.customerId == null
+          ? null
+          : (
+              id: row.customerId!,
+              name: row.customerName!,
+              credit: Money(row.creditMinor!, header.currency),
+            ),
     );
   }
 

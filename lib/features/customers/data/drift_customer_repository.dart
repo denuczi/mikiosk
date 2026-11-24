@@ -28,7 +28,9 @@ final class DriftCustomerRepository implements CustomerRepository {
 
   Customer _map(CustomerRecord row) {
     final currency = Currency(row.currencyCode, row.fractionDigits);
-    if (currency != _currency) throw StateError('Customer currency mismatch');
+    if (currency != _currency) {
+      throw StateError('Customer currency mismatch');
+    }
     return Customer(
       id: row.id,
       details: CustomerInput(
@@ -40,6 +42,7 @@ final class DriftCustomerRepository implements CustomerRepository {
       ),
       balance: Money(row.balanceMinor, currency),
       rowVersion: row.rowVersion,
+      archived: row.archivedAt != null,
     );
   }
 
@@ -47,23 +50,38 @@ final class DriftCustomerRepository implements CustomerRepository {
     _db.customerRecords,
   )..where((t) => t.id.equals(id) & t.storeId.equals(_storeId))).getSingle();
 
+  static String _where(bool archived) =>
+      "store_id = ? AND archived_at IS ${archived ? 'NOT ' : ''}NULL AND (name LIKE ? ESCAPE '!' OR identification LIKE ? ESCAPE '!' OR phone LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!')";
+
+  List<Variable<Object>> _searchArgs(String search) {
+    if (search.length > 254) throw ArgumentError('Invalid search');
+    final literal = search
+        .trim()
+        .replaceAll('!', '!!')
+        .replaceAll('%', '!%')
+        .replaceAll('_', '!_');
+    return [
+      Variable.withString(_storeId),
+      for (var i = 0; i < 4; i++) Variable.withString('%$literal%'),
+    ];
+  }
+
+  Future<int> _revision() async =>
+      (await _db
+              .customSelect('SELECT revision FROM customer_selection_revision')
+              .getSingle())
+          .read<int>('revision');
+
   @override
-  Future<CustomerPage> page(String search, int offset) {
-    if (offset < 0 || search.length > 254) throw ArgumentError('Invalid page');
+  Future<CustomerPage> page(
+    String search,
+    int offset, {
+    bool archived = false,
+  }) {
+    if (offset < 0) throw ArgumentError('Invalid page');
     return _db.transaction(() async {
-      // Escape LIKE metacharacters. Searches never change SQL structure.
-      final literal = search
-          .trim()
-          .replaceAll('!', '!!')
-          .replaceAll('%', '!%')
-          .replaceAll('_', '!_');
-      final pattern = '%$literal%';
-      const where =
-          "store_id = ? AND (name LIKE ? ESCAPE '!' OR identification LIKE ? ESCAPE '!' OR phone LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!')";
-      final args = <Variable<Object>>[
-        Variable.withString(_storeId),
-        for (var i = 0; i < 4; i++) Variable.withString(pattern),
-      ];
+      final where = _where(archived);
+      final args = _searchArgs(search);
       final count = await _db
           .customSelect(
             'SELECT COUNT(*) AS total FROM customer_records WHERE $where',
@@ -84,7 +102,11 @@ final class DriftCustomerRepository implements CustomerRepository {
       for (final row in rows) {
         items.add(_map(_db.customerRecords.map(row.data)));
       }
-      return (items: items, total: count.read<int>('total'));
+      return (
+        items: items,
+        total: count.read<int>('total'),
+        revision: await _revision(),
+      );
     });
   }
 
@@ -119,7 +141,8 @@ final class DriftCustomerRepository implements CustomerRepository {
                   (t) =>
                       t.id.equals(existing.id) &
                       t.storeId.equals(_storeId) &
-                      t.rowVersion.equals(existing.rowVersion),
+                      t.rowVersion.equals(existing.rowVersion) &
+                      t.archivedAt.isNull(),
                 ))
                 .write(
                   CustomerRecordsCompanion(
@@ -144,7 +167,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     String? note,
   }) => _db.transaction(() async {
     final current = _map(await _get(expected.id));
-    if (current.rowVersion != expected.rowVersion) {
+    if (current.archived || current.rowVersion != expected.rowVersion) {
       throw StateError('Customer changed');
     }
     final next = CustomerBalancePolicy.apply(current.balance, amount, kind);
@@ -190,6 +213,119 @@ final class DriftCustomerRepository implements CustomerRepository {
     return _map(await _get(current.id));
   });
 
+  /// Check the precise reason before writing, without removing the SQL guards.
+  /// The checks and the update run in the same transaction.
+  Future<void> _checkArchiveScope(
+    String where,
+    List<Variable<Object>> args,
+  ) async {
+    final blocked = await _db
+        .customSelect(
+          'SELECT 1 FROM customer_records WHERE ($where) AND balance_minor != 0 LIMIT 1',
+          variables: args,
+        )
+        .getSingleOrNull();
+    if (blocked != null) {
+      throw const CustomerArchiveException(
+        CustomerArchiveFailure.outstandingBalance,
+      );
+    }
+    final pending = await _db
+        .customSelect(
+          "SELECT 1 FROM customer_records WHERE ($where) AND EXISTS ("
+          "SELECT 1 FROM checkout_attempt_records c WHERE c.customer_id = customer_records.id "
+          "AND c.store_id = customer_records.store_id AND c.state = 'open') LIMIT 1",
+          variables: args,
+        )
+        .getSingleOrNull();
+    if (pending != null) {
+      throw const CustomerArchiveException(
+        CustomerArchiveFailure.pendingCheckout,
+      );
+    }
+  }
+
+  @override
+  Future<void> setArchived(Customer expected, {required bool archived}) =>
+      _db.transaction(() async {
+        final current = _map(await _get(expected.id));
+        if (current.rowVersion != expected.rowVersion ||
+            current.archived == archived) {
+          throw const CustomerArchiveException(
+            CustomerArchiveFailure.staleSelection,
+          );
+        }
+        if (archived) {
+          await _checkArchiveScope('store_id = ? AND id = ?', [
+            Variable.withString(_storeId),
+            Variable.withString(expected.id),
+          ]);
+        }
+        final now = _clock.nowUtc().millisecondsSinceEpoch;
+        final count =
+            await (_db.update(_db.customerRecords)..where(
+                  (t) =>
+                      t.id.equals(expected.id) &
+                      t.storeId.equals(_storeId) &
+                      t.rowVersion.equals(expected.rowVersion) &
+                      t.balanceMinor.equals(0) &
+                      (archived
+                          ? t.archivedAt.isNull()
+                          : t.archivedAt.isNotNull()),
+                ))
+                .write(
+                  CustomerRecordsCompanion(
+                    archivedAt: Value(archived ? now : null),
+                    updatedAt: Value(now),
+                    rowVersion: Value(expected.rowVersion + 1),
+                  ),
+                );
+        if (count != 1) {
+          throw const CustomerArchiveException(
+            CustomerArchiveFailure.staleSelection,
+          );
+        }
+      });
+
+  @override
+  Future<void> archiveAll(
+    String search,
+    int expectedCount,
+    int expectedRevision,
+  ) => _db.transaction(() async {
+    if (expectedCount <= 0 || await _revision() != expectedRevision) {
+      throw const CustomerArchiveException(
+        CustomerArchiveFailure.staleSelection,
+      );
+    }
+    final where = _where(false);
+    final args = _searchArgs(search);
+    final countBefore = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS total FROM customer_records WHERE $where',
+          variables: args,
+        )
+        .getSingle();
+    if (countBefore.read<int>('total') != expectedCount) {
+      throw const CustomerArchiveException(
+        CustomerArchiveFailure.staleSelection,
+      );
+    }
+    await _checkArchiveScope(where, args);
+    final now = _clock.nowUtc().millisecondsSinceEpoch;
+    // One atomic set-based update; the SQL guards remain the last line of defense.
+    final count = await _db.customUpdate(
+      'UPDATE customer_records SET archived_at = ?, updated_at = ?, row_version = row_version + 1 WHERE $where',
+      variables: [Variable.withInt(now), Variable.withInt(now), ...args],
+      updates: {_db.customerRecords},
+    );
+    if (count != expectedCount) {
+      throw const CustomerArchiveException(
+        CustomerArchiveFailure.staleSelection,
+      );
+    }
+  });
+
   @override
   Future<List<CustomerAccountEntry>> history(
     String customerId,
@@ -217,6 +353,7 @@ final class DriftCustomerRepository implements CustomerRepository {
               isUtc: true,
             ),
             note: row.note,
+            saleId: row.saleId,
           ),
         )
         .toList(growable: false);

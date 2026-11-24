@@ -176,6 +176,13 @@ class SaleRecords extends Table {
   TextColumn get promotionId => text().nullable()();
   TextColumn get promotionName => text().nullable()();
   TextColumn get couponCode => text().nullable()();
+  TextColumn get customerId => text().nullable().references(
+    CustomerRecords,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  TextColumn get customerName => text().nullable()();
+  IntColumn get creditMinor => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -234,6 +241,13 @@ class CheckoutAttemptRecords extends Table {
   )();
   TextColumn get replacesId => text().nullable()();
   TextColumn get payload => text()();
+  TextColumn get customerId => text().nullable().references(
+    CustomerRecords,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  TextColumn get customerName => text().nullable()();
+  IntColumn get creditMinor => integer().nullable()();
   IntColumn get confirmedCount => integer()();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
@@ -259,6 +273,7 @@ class CustomerRecords extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get rowVersion => integer()();
+  IntColumn get archivedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -271,6 +286,11 @@ class CustomerAccountEntries extends Table {
   TextColumn get id => text().withLength(min: 36, max: 36)();
   TextColumn get customerId =>
       text().references(CustomerRecords, #id, onDelete: KeyAction.restrict)();
+  TextColumn get saleId => text().nullable().references(
+    SaleRecords,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
   TextColumn get kind => text().customConstraint(
     "NOT NULL CHECK (kind IN ('debt', 'repayment'))",
   )();
@@ -315,7 +335,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -329,11 +349,12 @@ final class AppDatabase extends _$AppDatabase {
       await _createCheckoutGuards();
       await _createStockGuards();
       await _createCustomerGuards();
+      await _createCustomerCreditGuards();
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 10 || from < 1 || from >= to) {
+      if (to != 11 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -400,10 +421,43 @@ final class AppDatabase extends _$AppDatabase {
         await migrator.createTable(customerAccountEntries);
         await _createCustomerGuards();
       }
+      // Newly created tables already contain the current nullable columns.
+      if (from >= 7) {
+        await migrator.addColumn(saleRecords, saleRecords.customerId);
+        await migrator.addColumn(saleRecords, saleRecords.customerName);
+        await migrator.addColumn(saleRecords, saleRecords.creditMinor);
+      }
+      if (from >= 8) {
+        await migrator.addColumn(
+          checkoutAttemptRecords,
+          checkoutAttemptRecords.customerId,
+        );
+        await migrator.addColumn(
+          checkoutAttemptRecords,
+          checkoutAttemptRecords.customerName,
+        );
+        await migrator.addColumn(
+          checkoutAttemptRecords,
+          checkoutAttemptRecords.creditMinor,
+        );
+      }
+      if (from >= 10) {
+        await migrator.addColumn(customerRecords, customerRecords.archivedAt);
+        await migrator.addColumn(
+          customerAccountEntries,
+          customerAccountEntries.saleId,
+        );
+      }
+      await _createCustomerCreditGuards();
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA busy_timeout = 5000');
+      // Also install this supporting index for existing v11 databases.
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_sales_customer_history '
+        'ON sale_records (store_id, customer_id, finalized_at DESC, id DESC)',
+      );
     },
   );
 
@@ -434,6 +488,52 @@ BEGIN SELECT RAISE(ABORT, 'Invalid customer account entry'); END
 CREATE TRIGGER customer_entry_immutable_${operation.toLowerCase()}
 BEFORE $operation ON customer_account_entries
 BEGIN SELECT RAISE(ABORT, 'Customer account entries are immutable'); END
+''');
+    }
+  }
+
+  Future<void> _createCustomerCreditGuards() async {
+    await customStatement(
+      'CREATE TABLE customer_selection_revision (revision INTEGER NOT NULL)',
+    );
+    await customStatement('INSERT INTO customer_selection_revision VALUES (0)');
+    await customStatement(
+      'CREATE INDEX idx_customer_active_name ON customer_records (store_id, archived_at, name COLLATE NOCASE, id)',
+    );
+    await customStatement(
+      'CREATE UNIQUE INDEX idx_customer_sale_debt ON customer_account_entries (sale_id) WHERE sale_id IS NOT NULL',
+    );
+    for (final operation in ['INSERT', 'UPDATE', 'DELETE']) {
+      await customStatement('''
+CREATE TRIGGER customer_revision_${operation.toLowerCase()}
+AFTER $operation ON customer_records
+BEGIN UPDATE customer_selection_revision SET revision = revision + 1; END
+''');
+    }
+    await customStatement('''
+CREATE TRIGGER customer_archive_guard BEFORE UPDATE ON customer_records
+WHEN NEW.archived_at IS NOT NULL AND NEW.balance_minor != 0
+BEGIN SELECT RAISE(ABORT, 'Customer has outstanding balance'); END
+''');
+    // Freeze the account during a linked checkout, including archival. The
+    // finalizer marks the attempt completed in the same transaction first.
+    await customStatement('''
+CREATE TRIGGER customer_checkout_lock BEFORE UPDATE ON customer_records
+WHEN EXISTS (SELECT 1 FROM checkout_attempt_records
+ WHERE customer_id = OLD.id AND store_id = OLD.store_id AND state = 'open')
+BEGIN SELECT RAISE(ABORT, 'Customer checkout pending'); END
+''');
+    await customStatement('''
+CREATE TRIGGER customer_no_delete BEFORE DELETE ON customer_records
+BEGIN SELECT RAISE(ABORT, 'Archive customers instead'); END
+''');
+    for (final table in ['sale_records', 'checkout_attempt_records']) {
+      await customStatement('''
+CREATE TRIGGER ${table}_customer_bounds BEFORE INSERT ON $table
+WHEN (NEW.customer_id IS NULL AND (NEW.customer_name IS NOT NULL OR NEW.credit_minor IS NOT NULL))
+ OR (NEW.customer_id IS NOT NULL AND (NEW.customer_name IS NULL OR NEW.credit_minor IS NULL OR NEW.credit_minor < 0
+ OR NOT EXISTS (SELECT 1 FROM customer_records WHERE id = NEW.customer_id AND store_id = NEW.store_id AND archived_at IS NULL)))
+BEGIN SELECT RAISE(ABORT, 'Invalid sale customer'); END
 ''');
     }
   }

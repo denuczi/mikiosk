@@ -12,6 +12,8 @@ import 'package:mikiosk/features/settings/data/drift_store_configuration_reposit
 import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../support/customer_credit_migration_fixture.dart';
+
 void main() {
   const storeId = '59f819be-b15b-4717-b4b3-a09af110feba';
   const deviceId = 'e6835951-c39a-4159-b593-c2e17ac6f8df';
@@ -178,6 +180,90 @@ void main() {
     );
   });
 
+  test('archive all is atomic, revision checked, and archived clients can be restored', () async {
+    final first = await repository.save(CustomerInput(name: 'Ana'));
+    final second = await repository.save(CustomerInput(name: 'Bob'));
+    final snapshot = await repository.page('', 0);
+    final owed = await repository.postEntry(
+      second,
+      AccountEntryKind.debt,
+      Money(100, currency),
+    );
+    await expectLater(
+      repository.archiveAll('', snapshot.total, snapshot.revision),
+      throwsA(
+        isA<CustomerArchiveException>().having(
+          (e) => e.reason,
+          'reason',
+          CustomerArchiveFailure.staleSelection,
+        ),
+      ),
+    );
+    final current = await repository.page('', 0);
+    await expectLater(
+      repository.archiveAll('', current.total, current.revision),
+      throwsA(
+        isA<CustomerArchiveException>().having(
+          (e) => e.reason,
+          'reason',
+          CustomerArchiveFailure.outstandingBalance,
+        ),
+      ),
+    );
+    expect((await repository.page('', 0)).total, 2);
+    await expectLater(
+      repository.setArchived(owed, archived: true),
+      throwsA(
+        isA<CustomerArchiveException>().having(
+          (e) => e.reason,
+          'reason',
+          CustomerArchiveFailure.outstandingBalance,
+        ),
+      ),
+    );
+    // The other customer's debt does not block archival of a new zero-balance customer.
+    await repository.setArchived(first, archived: true);
+    expect((await repository.page('', 0)).items.single.id, owed.id);
+    final archived = (await repository.page(
+      '',
+      0,
+      archived: true,
+    )).items.single;
+    await repository.setArchived(archived, archived: false);
+    final paid = await repository.postEntry(
+      owed,
+      AccountEntryKind.repayment,
+      Money(100, currency),
+    );
+    expect(paid.balance.minorUnits, 0);
+    final ready = await repository.page('', 0);
+    await repository.archiveAll('', ready.total, ready.revision);
+    expect((await repository.page('', 0)).total, 0);
+    expect((await repository.page('', 0, archived: true)).total, 2);
+    expect(await repository.history(second.id, 0), hasLength(2));
+  });
+
+  test('v10 migration preserves customers and account history', () async {
+    final customer = await repository.save(CustomerInput(name: 'Ana'));
+    await repository.postEntry(
+      customer,
+      AccountEntryKind.debt,
+      Money(125, currency),
+    );
+    await db.close();
+    final legacy = sqlite3.open(file.path);
+    try {
+      removeV11CustomerCredit(legacy);
+      legacy.execute('PRAGMA user_version = 10');
+    } finally {
+      legacy.close();
+      open();
+    }
+    expect((await repository.page('', 0)).items.single.balance.minorUnits, 125);
+    expect((await repository.history(customer.id, 0)).single.saleId, isNull);
+    expect(db.schemaVersion, 11);
+  });
+
   test(
     'v9 upgrade retains the configured store and existing stock schema',
     () async {
@@ -186,6 +272,7 @@ void main() {
       // current schema to reproduce the v9 boundary.
       final legacy = sqlite3.open(file.path);
       try {
+        removeV11CustomerCredit(legacy);
         legacy.execute('DROP TABLE customer_account_entries');
         legacy.execute('DROP TABLE customer_records');
         legacy.execute('PRAGMA user_version = 9');
@@ -203,7 +290,7 @@ void main() {
         containsAll(['stock_steps', 'reserved_steps']),
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 10);
+      expect(version.read<int>('user_version'), 11);
     },
   );
 }

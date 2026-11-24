@@ -108,4 +108,57 @@ void main() {
     expect(find.byKey(const ValueKey('payment-applied-1')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'cash shortage offers explicit credit without recording unpaid money',
+    (tester) async {
+      final total = Money(1000, Currency('USD', 2));
+      List<PaymentInput>? submitted;
+      Money? outstanding;
+      await tester.binding.setSurfaceSize(const Size(800, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PaymentPlanEditor(
+                total: total,
+                busy: false,
+                hasCustomer: true,
+                onPrepare: (_) =>
+                    fail('Underpayment must not use normal checkout'),
+                onCredit: (inputs, debt) {
+                  submitted = inputs;
+                  outstanding = debt;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = find.byKey(const ValueKey('payment-received-0-0'));
+      final credit = find.byKey(const Key('checkout-credit'));
+      expect(credit, findsNothing);
+      await tester.enterText(field, '3.00');
+      await tester.pump();
+      await tester.ensureVisible(credit);
+      await tester.tap(credit);
+      expect(outstanding, Money(700, total.currency));
+      expect(submitted!.single.applied, Money(300, total.currency));
+      expect(submitted!.single.received, Money(300, total.currency));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, '0');
+      await tester.pump();
+      await tester.ensureVisible(credit);
+      await tester.tap(credit);
+      expect(outstanding, total);
+      expect(submitted, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -4,7 +4,7 @@ import 'package:mikiosk/core/data/app_database.dart';
 
 void main() {
   test(
-    'schema v3 upgrades to v10 with no loss of the existing store',
+    'schema v3 upgrades to v11 with no loss of the existing store',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -39,7 +39,7 @@ INSERT INTO store_profiles VALUES
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 10);
+      expect(version.read<int>('user_version'), 11);
       final taxTable = await database
           .customSelect(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='tax_rule_records'",

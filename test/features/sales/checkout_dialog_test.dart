@@ -7,6 +7,7 @@ import 'package:mikiosk/features/sales/domain/sale_payments.dart';
 import 'package:mikiosk/features/sales/domain/sale_quote.dart';
 import 'package:mikiosk/features/sales/domain/sales_repository.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/checkout_dialog.dart';
+import 'package:mikiosk/features/sales/presentation/widgets/sale_detail_dialog.dart';
 import 'package:mikiosk/l10n/generated/app_localizations.dart';
 
 SaleQuote _quote() {
@@ -77,8 +78,10 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   @override
   Future<CheckoutAttempt> begin(
     SaleQuote expected,
-    List<PaymentInput> inputs,
-  ) async {
+    List<PaymentInput> inputs, {
+    String? customerId,
+    Money? credit,
+  }) async {
     final created = CheckoutAttempt(
       id: 'attempt',
       createdAtUtcMs: 1,
@@ -137,6 +140,7 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   @override
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
+    String? customerId,
     SaleHistoryCursor? before,
     int limit = 50,
   }) async => [];
@@ -293,4 +297,59 @@ void main() {
       expect(find.byType(CheckoutDialog), findsNothing);
     },
   );
+  testWidgets('sale detail renders historical products, cash and credit', (
+    tester,
+  ) async {
+    final repository = _CheckoutFake();
+    final quote = repository.quote;
+    final currency = quote.header.currency;
+    repository.sale = RecordedSale(
+      id: 'sale',
+      finalizedAtUtcMs: 1000,
+      quote: quote,
+      customer: (id: 'customer', name: 'Ana', credit: Money(500, currency)),
+      payments: PaymentEngine.settle(Money(500, currency), [
+        PaymentInput(
+          kind: PaymentKind.cash,
+          applied: Money(500, currency),
+          received: Money(600, currency),
+        ),
+      ]),
+    );
+    await tester.binding.setSurfaceSize(const Size(1000, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: Scaffold(
+          body: Center(
+            child: SaleDetailDialog(
+              repository: repository,
+              storeId: 'store',
+              saleId: 'sale',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+    expect(find.text('Coffee'), findsOneWidget);
+    final list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Product discounts'), findsNothing);
+    expect(find.text('Promotion discount'), findsNothing);
+    expect(find.text('Tax included in price'), findsNothing);
+    expect(find.text('Tax added to price'), findsNothing);
+    expect(find.text('Cash received'), findsOneWidget);
+    expect(find.text('Change'), findsOneWidget);
+    expect(find.text('Original amount on credit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

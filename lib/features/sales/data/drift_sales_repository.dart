@@ -9,6 +9,8 @@ import '../../regional/domain/country_pack.dart';
 import '../../settings/domain/store_configuration_repository.dart';
 import '../../taxes/domain/tax_rule.dart';
 import '../domain/checkout_attempt.dart';
+import '../domain/sale_customer.dart';
+import '../../customers/domain/customer.dart';
 import '../domain/sale_payments.dart';
 import '../domain/sale_quote.dart';
 import '../domain/sales_repository.dart';
@@ -107,7 +109,8 @@ final class DriftSalesRepository
       )..where((row) => row.draftId.equals(header.draftId))).getSingleOrNull();
       if (existing != null) {
         final recorded = await _details(existing);
-        if (!recorded.quote.matches(expected) ||
+        if (recorded.customer != null ||
+            !recorded.quote.matches(expected) ||
             !sameSnapshots(recorded.payments, payments)) {
           throw const CheckoutException(CheckoutFailure.alreadyFinalized);
         }
@@ -151,14 +154,26 @@ final class DriftSalesRepository
   @override
   Future<CheckoutAttempt> begin(
     SaleQuote expected,
-    List<PaymentInput> inputs,
-  ) async {
-    final payments = PaymentEngine.settle(expected.header.total, inputs);
+    List<PaymentInput> inputs, {
+    String? customerId,
+    Money? credit,
+  }) async {
+    if (customerId == null && credit != null) {
+      throw const FormatException('Credit requires a customer');
+    }
+    final debt = credit ?? Money(0, expected.header.currency);
+    final payments = PaymentEngine.settle(
+      payableTotal(expected.header.total, debt),
+      inputs,
+    );
     return _db.transaction(() async {
       final storeId = expected.header.storeId;
       final existing = await pending(storeId);
       if (existing != null) {
         if (existing.quote.matches(expected) &&
+            existing.customer?.id == customerId &&
+            (existing.customer?.credit ?? Money(0, expected.header.currency)) ==
+                debt &&
             sameSnapshots(existing.payments, payments)) {
           return existing;
         }
@@ -169,17 +184,103 @@ final class DriftSalesRepository
       if (!current.matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
+      final customer = customerId == null
+          ? null
+          : await _customerSnapshot(storeId, customerId, debt);
       final attempt = CheckoutAttempt(
         id: _ids.next(),
         createdAtUtcMs: now,
         quote: current,
         payments: payments,
         confirmedCount: 0,
+        customer: customer,
       );
       await _changeStock(current, now, _StockOperation.reserve);
       await _insertAttempt(attempt);
       return attempt;
     });
+  }
+
+  Future<CustomerRecord> _activeCustomer(String storeId, String id) async {
+    final row =
+        await (_db.select(_db.customerRecords)..where(
+              (t) =>
+                  t.id.equals(id) &
+                  t.storeId.equals(storeId) &
+                  t.archivedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (row == null) throw StateError('Customer unavailable');
+    return row;
+  }
+
+  Future<SaleCustomer> _customerSnapshot(
+    String storeId,
+    String id,
+    Money credit,
+  ) async {
+    final row = await _activeCustomer(storeId, id);
+    final currency = Currency(row.currencyCode, row.fractionDigits);
+    if (currency != credit.currency) {
+      throw StateError('Customer currency mismatch');
+    }
+    // Check overflow before any money is received; the open attempt locks the account.
+    if (credit.minorUnits > 0) {
+      CustomerBalancePolicy.apply(
+        Money(row.balanceMinor, currency),
+        credit,
+        AccountEntryKind.debt,
+      );
+    }
+    return (id: row.id, name: row.name, credit: credit);
+  }
+
+  Future<void> _postSaleDebt(
+    String saleId,
+    SaleQuoteHeader header,
+    SaleCustomer customer,
+    int now,
+  ) async {
+    final row = await _activeCustomer(header.storeId, customer.id);
+    final balance = Money(
+      row.balanceMinor,
+      Currency(row.currencyCode, row.fractionDigits),
+    );
+    final next = CustomerBalancePolicy.apply(
+      balance,
+      customer.credit,
+      AccountEntryKind.debt,
+    );
+    final count =
+        await (_db.update(_db.customerRecords)..where(
+              (t) =>
+                  t.id.equals(row.id) &
+                  t.storeId.equals(header.storeId) &
+                  t.rowVersion.equals(row.rowVersion),
+            ))
+            .write(
+              CustomerRecordsCompanion(
+                balanceMinor: Value(next.minorUnits),
+                rowVersion: Value(row.rowVersion + 1),
+                updatedAt: Value(now),
+              ),
+            );
+    if (count != 1) throw StateError('Customer changed');
+    await _db
+        .into(_db.customerAccountEntries)
+        .insert(
+          CustomerAccountEntriesCompanion.insert(
+            id: _ids.next(),
+            customerId: row.id,
+            saleId: Value(saleId),
+            kind: AccountEntryKind.debt.name,
+            amountMinor: customer.credit.minorUnits,
+            balanceAfterMinor: next.minorUnits,
+            sequence: row.rowVersion + 1,
+            deviceId: header.deviceId,
+            createdAt: now,
+          ),
+        );
   }
 
   Future<void> _insertAttempt(CheckoutAttempt attempt) async {
@@ -192,6 +293,9 @@ final class DriftSalesRepository
             draftId: attempt.quote.header.draftId,
             replacesId: Value(attempt.replacesId),
             state: 'open',
+            customerId: Value(attempt.customer?.id),
+            customerName: Value(attempt.customer?.name),
+            creditMinor: Value(attempt.customer?.credit.minorUnits),
             payload: CheckoutAttemptCodec(_db).encode(attempt),
             confirmedCount: attempt.confirmedCount,
             createdAt: attempt.createdAtUtcMs,
@@ -214,7 +318,7 @@ final class DriftSalesRepository
         previous.isFullyConfirmed) {
       throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
     }
-    final combined = PaymentEngine.settle(previous.quote.header.total, [
+    final combined = PaymentEngine.settle(previous.payable, [
       for (final payment in previous.payments.take(expectedConfirmedCount))
         PaymentInput(
           kind: payment.kind,
@@ -242,6 +346,7 @@ final class DriftSalesRepository
       payments: combined,
       confirmedCount: expectedConfirmedCount,
       replacesId: previous.id,
+      customer: previous.customer,
     );
     // Release and reacquire the lock inside the same transaction. Retain the
     // superseded plan for audit; no received payment can be modified.
@@ -304,6 +409,7 @@ final class DriftSalesRepository
       final sale = await find(storeId, attemptId);
       if (sale == null ||
           !sale.quote.matches(attempt.quote) ||
+          sale.customer != attempt.customer ||
           !sameSnapshots(sale.payments, attempt.payments)) {
         throw const FormatException('Completed checkout does not reconcile');
       }
@@ -325,6 +431,7 @@ final class DriftSalesRepository
       attempt.quote,
       attempt.payments,
       reserved: true,
+      customer: attempt.customer,
     );
   });
 
@@ -403,6 +510,7 @@ final class DriftSalesRepository
     SaleQuote current,
     List<RecordedPayment> payments, {
     bool reserved = false,
+    SaleCustomer? customer,
   }) async {
     final header = current.header;
     await _changeStock(
@@ -412,7 +520,16 @@ final class DriftSalesRepository
     );
     await _db
         .into(_db.saleRecords)
-        .insert(SaleRecordMapper.header(id, now, header));
+        .insert(
+          SaleRecordMapper.header(id, now, header).copyWith(
+            customerId: Value(customer?.id),
+            customerName: Value(customer?.name),
+            creditMinor: Value(customer?.credit.minorUnits),
+          ),
+        );
+    if (customer != null && customer.credit.minorUnits > 0) {
+      await _postSaleDebt(id, header, customer, now);
+    }
     await _db.batch((batch) {
       batch.insertAll(_db.saleLineRecords, [
         for (var index = 0; index < current.lines.length; index++)
@@ -442,6 +559,7 @@ final class DriftSalesRepository
       finalizedAtUtcMs: now,
       quote: current,
       payments: payments,
+      customer: customer,
     );
   }
 
@@ -485,6 +603,13 @@ final class DriftSalesRepository
     return RecordedSale(
       id: row.id,
       finalizedAtUtcMs: row.finalizedAt,
+      customer: row.customerId == null
+          ? null
+          : (
+              id: row.customerId!,
+              name: row.customerName!,
+              credit: Money(row.creditMinor!, header.currency),
+            ),
       quote: SaleQuote(
         header: header,
         lines: lines.map(
@@ -500,6 +625,7 @@ final class DriftSalesRepository
   @override
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
+    String? customerId,
     SaleHistoryCursor? before,
     int limit = 50,
   }) async {
@@ -508,7 +634,9 @@ final class DriftSalesRepository
     }
     final query = _db.select(_db.saleRecords)
       ..where((row) {
-        final scope = row.storeId.equals(storeId);
+        final scope = customerId == null
+            ? row.storeId.equals(storeId)
+            : row.storeId.equals(storeId) & row.customerId.equals(customerId);
         if (before == null) return scope;
         return scope &
             (row.finalizedAt.isSmallerThanValue(before.finalizedAtUtcMs) |
@@ -528,6 +656,8 @@ final class DriftSalesRepository
           storeId: row.storeId,
           finalizedAtUtcMs: row.finalizedAt,
           total: Money(row.totalMinor, SaleRecordMapper.currency(row)),
+          customerName: row.customerName,
+          credit: Money(row.creditMinor ?? 0, SaleRecordMapper.currency(row)),
         ),
     ]);
   }

@@ -1,8 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/sales/presentation/pos_workspace_screen.dart';
+import '../features/sales/presentation/sales_history_screen.dart';
 import '../features/catalog/presentation/product_management_screen.dart';
 import '../features/customers/presentation/customers_screen.dart';
+import '../features/customers/domain/customer.dart';
+import '../features/sales/presentation/widgets/sale_detail_dialog.dart';
+import 'providers.dart';
 import '../features/promotions/presentation/promotion_management_screen.dart';
 import '../features/taxes/presentation/tax_management_screen.dart';
 import '../features/settings/domain/store_configuration.dart';
@@ -12,31 +17,81 @@ import 'design/pos_theme.dart';
 
 /// Keeps the draft POS mounted while administrators maintain the catalog.
 /// Switching sections must not dispose the draft cart or trigger checkout.
-final class WorkspaceShell extends StatefulWidget {
+final class WorkspaceShell extends ConsumerStatefulWidget {
   const WorkspaceShell({required this.store, super.key});
 
   final StoreConfiguration store;
 
   @override
-  State<WorkspaceShell> createState() => _WorkspaceShellState();
+  ConsumerState<WorkspaceShell> createState() => _WorkspaceShellState();
 }
 
 enum _WorkspaceSection {
   sale,
   products,
   customers,
+  history,
   promotions,
   taxes,
   appSettings,
 }
 
-final class _WorkspaceShellState extends State<WorkspaceShell> {
+final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
 
   void _select(_WorkspaceSection section) {
     if (_selected == section) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _selected = section);
+  }
+
+  Future<void> _openCustomerSale(BuildContext context, String saleId) async {
+    final repository = ref.read(salesRepositoryProvider);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => SaleDetailDialog(
+        repository: repository,
+        storeId: widget.store.id,
+        saleId: saleId,
+      ),
+    );
+  }
+
+  Future<void> _openCustomerPurchases(
+    BuildContext context,
+    Customer customer,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: SizedBox(
+          width: 760,
+          height: 620,
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 8),
+                  child: IconButton(
+                    tooltip: AppLocalizations.of(dialogContext)!.close,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SalesHistoryScreen(
+                  storeId: widget.store.id,
+                  customerId: customer.id,
+                  customerName: customer.details.name,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,7 +136,14 @@ final class _WorkspaceShellState extends State<WorkspaceShell> {
                             else
                               const SizedBox.shrink(),
                             if (_selected == _WorkspaceSection.customers)
-                              const CustomersScreen()
+                              CustomersScreen(
+                                onOpenSale: _openCustomerSale,
+                                onOpenPurchases: _openCustomerPurchases,
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            if (_selected == _WorkspaceSection.history)
+                              SalesHistoryScreen(storeId: widget.store.id)
                             else
                               const SizedBox.shrink(),
                             // Delay promotion-provider subscription until this section is opened.
@@ -183,6 +245,15 @@ final class _WorkspaceRail extends StatelessWidget {
             expanded: expanded,
             key: const Key('nav-customers'),
             onTap: () => onSelect(_WorkspaceSection.customers),
+          ),
+          const SizedBox(height: 8),
+          _RailDestination(
+            label: l10n.salesHistoryTitle,
+            icon: Icons.history,
+            selected: selected == _WorkspaceSection.history,
+            expanded: expanded,
+            key: const Key('nav-sales-history'),
+            onTap: () => onSelect(_WorkspaceSection.history),
           ),
           const SizedBox(height: 8),
           _RailDestination(
@@ -332,6 +403,14 @@ final class _CompactNavigation extends StatelessWidget {
             isSelected: selected == _WorkspaceSection.customers,
             onPressed: () => onSelect(_WorkspaceSection.customers),
             icon: const Icon(Icons.people_outline),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: const Key('nav-sales-history'),
+            tooltip: l10n.salesHistoryTitle,
+            isSelected: selected == _WorkspaceSection.history,
+            onPressed: () => onSelect(_WorkspaceSection.history),
+            icon: const Icon(Icons.history),
           ),
           const SizedBox(width: 8),
           Expanded(

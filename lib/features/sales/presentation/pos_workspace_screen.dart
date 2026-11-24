@@ -642,6 +642,7 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
               storeId: widget.store.id,
               sales: sales,
               checkout: checkout,
+              customers: ref.read(customerRepositoryProvider),
             ),
           ) ==
           true;

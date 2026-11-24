@@ -9,6 +9,8 @@ import 'package:mikiosk/core/domain/clock.dart';
 import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/core/domain/quantity.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/customers/data/drift_customer_repository.dart';
+import 'package:mikiosk/features/customers/domain/customer.dart';
 import 'package:mikiosk/features/promotions/data/drift_promotion_repository.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
@@ -23,6 +25,8 @@ import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 import 'package:mikiosk/features/taxes/data/drift_tax_repository.dart';
 import 'package:mikiosk/features/taxes/domain/tax_rule.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+import '../../support/customer_credit_migration_fixture.dart';
 
 final class _FixedClock implements Clock {
   const _FixedClock();
@@ -544,6 +548,219 @@ void main() {
     expect(await sales.history(storeId), hasLength(1));
   });
 
+  DriftCustomerRepository customers() => DriftCustomerRepository(
+    db,
+    storeId,
+    deviceId,
+    currency,
+    const _FixedClock(),
+    const UuidV7Generator(),
+  );
+
+  test(
+    'partial cash credit survives restart and posts one linked receivable',
+    () async {
+      final customer = await customers().save(CustomerInput(name: 'Ana'));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final received = Money(100, currency);
+      final credit = quote.header.total - received;
+      final attempt = await sales.begin(
+        quote,
+        [
+          PaymentInput(
+            kind: PaymentKind.cash,
+            applied: received,
+            received: received,
+          ),
+        ],
+        customerId: customer.id,
+        credit: credit,
+      );
+      expect(attempt.customer?.credit, credit);
+      expect(attempt.payments.single.applied, received);
+      expect(
+        (await customers().page('', 0)).items.single.balance.minorUnits,
+        0,
+      );
+      await expectLater(
+        customers().setArchived(customer, archived: true),
+        throwsA(
+          isA<CustomerArchiveException>().having(
+            (e) => e.reason,
+            'reason',
+            CustomerArchiveFailure.pendingCheckout,
+          ),
+        ),
+      );
+      await db.close();
+      open();
+      final recovered = (await sales.pending(storeId))!;
+      expect(recovered.customer, attempt.customer);
+      await sales.confirmPayment(storeId, recovered.id, 0);
+      final sale = await sales.complete(storeId, recovered.id);
+      expect(sale.customer?.name, 'Ana');
+      expect(sale.customer?.credit, credit);
+      expect(sale.payments.single.received, received);
+      expect((await sales.complete(storeId, recovered.id)).id, sale.id);
+      final entries = await customers().history(customer.id, 0);
+      expect(entries, hasLength(1));
+      expect(entries.single.saleId, sale.id);
+      expect(entries.single.amount, credit);
+      final current = (await customers().page('', 0)).items.single;
+      expect(current.balance, credit);
+      final productRow = await db.select(db.catalogProducts).getSingle();
+      expect(productRow.stockSteps, 9625);
+      expect(productRow.reservedSteps, 0);
+      final renamed = await customers().save(
+        CustomerInput(name: 'Ana updated'),
+        existing: current,
+      );
+      final paid = await customers().postEntry(
+        renamed,
+        AccountEntryKind.repayment,
+        credit,
+      );
+      await customers().setArchived(paid, archived: true);
+      expect((await sales.find(storeId, sale.id))!.customer?.name, 'Ana');
+      expect((await sales.history(storeId)).single.credit, credit);
+      expect(
+        (await sales.history(storeId, customerId: customer.id)).single.id,
+        sale.id,
+      );
+      expect(
+        await sales.history(storeId, customerId: 'another-customer'),
+        isEmpty,
+      );
+      expect(
+        await sales.history('another-store', customerId: customer.id),
+        isEmpty,
+      );
+    },
+  );
+
+  test('customer purchase history includes fully paid sales without account entries', () async {
+    final customer = await customers().save(CustomerInput(name: 'Ana'));
+    final other = await customers().save(CustomerInput(name: 'Bob'));
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final attempt = await sales.begin(quote, [
+      PaymentInput(kind: PaymentKind.bankTransfer, applied: quote.header.total),
+    ], customerId: customer.id);
+    await sales.confirmPayment(storeId, attempt.id, 0);
+    final sale = await sales.complete(storeId, attempt.id);
+    expect(await customers().history(customer.id, 0), isEmpty);
+    expect(
+      (await sales.history(storeId, customerId: customer.id)).single.id,
+      sale.id,
+    );
+    expect(await sales.history(storeId, customerId: other.id), isEmpty);
+  });
+
+  test(
+    'full credit has no tender and rolls back debt, stock and sale on failure',
+    () async {
+      final customer = await customers().save(CustomerInput(name: 'Ana'));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final plan = await sales.begin(
+        quote,
+        [],
+        customerId: customer.id,
+        credit: quote.header.total,
+      );
+      expect(plan.isFullyConfirmed, isTrue);
+      await db.customStatement(
+        "CREATE TRIGGER reject_receivable BEFORE INSERT ON customer_account_entries BEGIN SELECT RAISE(ABORT, 'test'); END",
+      );
+      await expectLater(
+        sales.complete(storeId, plan.id),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(await sales.history(storeId), isEmpty);
+      expect((await sales.pending(storeId))!.id, plan.id);
+      expect(
+        (await customers().page('', 0)).items.single.balance.minorUnits,
+        0,
+      );
+      expect(
+        (await db.select(db.catalogProducts).getSingle()).reservedSteps,
+        375,
+      );
+      await db.customStatement('DROP TRIGGER reject_receivable');
+      final sale = await sales.complete(storeId, plan.id);
+      expect(sale.payments, isEmpty);
+      expect(sale.customer?.credit, quote.header.total);
+      expect(
+        (await customers().page('', 0)).items.single.balance,
+        quote.header.total,
+      );
+    },
+  );
+
+  test(
+    'credit requires an active customer; paid sales may link a customer',
+    () async {
+      final customer = await customers().save(CustomerInput(name: 'Ana'));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      await expectLater(
+        sales.begin(quote, [], credit: quote.header.total),
+        throwsFormatException,
+      );
+      await customers().setArchived(customer, archived: true);
+      await expectLater(
+        sales.begin(
+          quote,
+          [],
+          customerId: customer.id,
+          credit: quote.header.total,
+        ),
+        throwsStateError,
+      );
+      final archived = (await customers().page(
+        '',
+        0,
+        archived: true,
+      )).items.single;
+      await customers().setArchived(archived, archived: false);
+      final plan = await sales.begin(
+        quote,
+        cash(quote),
+        customerId: customer.id,
+      );
+      await sales.confirmPayment(storeId, plan.id, 0);
+      final sale = await sales.complete(storeId, plan.id);
+      expect(sale.customer?.credit.minorUnits, 0);
+      expect(await customers().history(customer.id, 0), isEmpty);
+    },
+  );
+
+  test(
+    'v10 pending paid checkout remains recoverable after migration',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final plan = await sales.begin(quote, cash(quote));
+      await sales.confirmPayment(storeId, plan.id, 0);
+      await db.close();
+      final legacy = sqlite3.open(file.path);
+      try {
+        removeV11CustomerCredit(legacy);
+        legacy.execute('PRAGMA user_version = 10');
+      } finally {
+        legacy.close();
+        open();
+      }
+      final recovered = (await sales.pending(storeId))!;
+      expect(recovered.customer, isNull);
+      expect(recovered.isFullyConfirmed, isTrue);
+      final sale = await sales.complete(storeId, recovered.id);
+      expect(sale.customer, isNull);
+      expect(sale.quote.matches(quote), isTrue);
+    },
+  );
+
   test('v7 upgrade retains finalized sales and adds recovery tables', () async {
     await makeDraft();
     final quote = await sales.prepare(storeId);
@@ -551,6 +768,7 @@ void main() {
     await db.close();
     final old = sqlite3.open(file.path);
     try {
+      removeV11CustomerCredit(old);
       for (final trigger in [
         'stock_bounds_insert',
         'stock_bounds_update',
@@ -584,7 +802,7 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 10);
+    expect(db.schemaVersion, 11);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -592,6 +810,7 @@ void main() {
     await db.close();
     final old = sqlite3.open(file.path);
     try {
+      removeV11CustomerCredit(old);
       for (final trigger in [
         'stock_bounds_insert',
         'stock_bounds_update',
@@ -636,6 +855,6 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 10);
+    expect(db.schemaVersion, 11);
   });
 }

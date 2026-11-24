@@ -278,10 +278,10 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
 });
 
 final customerPageProvider = FutureProvider.autoDispose
-    .family<CustomerPage, ({String search, int offset})>(
+    .family<CustomerPage, ({String search, int offset, bool archived})>(
       (ref, query) => ref
           .watch(customerRepositoryProvider)
-          .page(query.search, query.offset),
+          .page(query.search, query.offset, archived: query.archived),
     );
 
 final customerHistoryProvider = FutureProvider.autoDispose

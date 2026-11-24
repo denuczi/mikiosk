@@ -1,5 +1,6 @@
 import '../../../core/domain/money.dart';
 import 'sale_payments.dart';
+import 'sale_customer.dart';
 import 'sale_quote.dart';
 
 /// Stable keyset cursor; history never loads the entire sales ledger.
@@ -10,6 +11,8 @@ typedef SaleHistoryEntry = ({
   String storeId,
   int finalizedAtUtcMs,
   Money total,
+  String? customerName,
+  Money credit,
 });
 
 final class RecordedSale {
@@ -18,16 +21,20 @@ final class RecordedSale {
     required this.finalizedAtUtcMs,
     required this.quote,
     required Iterable<RecordedPayment> payments,
+    this.customer,
   }) : payments = List.unmodifiable(payments) {
-    final checked = PaymentEngine.settle(quote.header.total, [
-      for (final payment in this.payments)
-        PaymentInput(
-          kind: payment.kind,
-          applied: payment.applied,
-          received: payment.received,
-          reference: payment.reference,
-        ),
-    ]);
+    final checked = PaymentEngine.settle(
+      payableTotal(quote.header.total, customer?.credit),
+      [
+        for (final payment in this.payments)
+          PaymentInput(
+            kind: payment.kind,
+            applied: payment.applied,
+            received: payment.received,
+            reference: payment.reference,
+          ),
+      ],
+    );
     if (!sameSnapshots(checked, this.payments)) {
       throw const FormatException('Recorded payments do not reconcile');
     }
@@ -37,6 +44,7 @@ final class RecordedSale {
   final int finalizedAtUtcMs;
   final SaleQuote quote;
   final List<RecordedPayment> payments;
+  final SaleCustomer? customer;
 }
 
 abstract interface class SalesRepository {
@@ -53,6 +61,7 @@ abstract interface class SalesRepository {
 
   Future<List<SaleHistoryEntry>> history(
     String storeId, {
+    String? customerId,
     SaleHistoryCursor? before,
     int limit = 50,
   });

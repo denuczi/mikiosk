@@ -43,12 +43,14 @@ final class Customer {
     required this.details,
     required this.balance,
     required this.rowVersion,
+    this.archived = false,
   });
 
   final String id;
   final CustomerInput details;
   final Money balance;
   final int rowVersion;
+  final bool archived;
 }
 
 enum AccountEntryKind { debt, repayment }
@@ -60,12 +62,14 @@ final class CustomerAccountEntry {
     required this.balanceAfter,
     required this.createdAt,
     this.note,
+    this.saleId,
   });
   final AccountEntryKind kind;
   final Money amount;
   final Money balanceAfter;
   final DateTime createdAt;
   final String? note;
+  final String? saleId;
 }
 
 /// The ledger accepts positive amounts; its type determines the direction.
@@ -87,10 +91,28 @@ abstract final class CustomerBalancePolicy {
   }
 }
 
-typedef CustomerPage = ({List<Customer> items, int total});
+enum CustomerArchiveFailure {
+  outstandingBalance,
+  pendingCheckout,
+  staleSelection,
+}
+
+/// A business-rule refusal, distinct from storage or connectivity failures.
+final class CustomerArchiveException implements Exception {
+  const CustomerArchiveException(this.reason);
+  final CustomerArchiveFailure reason;
+}
+
+typedef CustomerPage = ({List<Customer> items, int total, int revision});
 
 abstract interface class CustomerRepository {
-  Future<CustomerPage> page(String search, int offset);
+  Future<CustomerPage> page(String search, int offset, {bool archived = false});
+  Future<void> setArchived(Customer expected, {required bool archived});
+  Future<void> archiveAll(
+    String search,
+    int expectedCount,
+    int expectedRevision,
+  );
   Future<Customer> save(CustomerInput details, {Customer? existing});
   Future<Customer> postEntry(
     Customer expected,

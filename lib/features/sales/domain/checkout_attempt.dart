@@ -1,3 +1,5 @@
+import '../../../core/domain/money.dart';
+import 'sale_customer.dart';
 import 'sale_payments.dart';
 import 'sale_quote.dart';
 import 'sales_repository.dart';
@@ -13,19 +15,23 @@ final class CheckoutAttempt {
     required Iterable<RecordedPayment> payments,
     required this.confirmedCount,
     this.replacesId,
+    this.customer,
   }) : payments = List.unmodifiable(payments) {
     if (confirmedCount < 0 || confirmedCount > this.payments.length) {
       throw const FormatException('Invalid checkout progress');
     }
-    final checked = PaymentEngine.settle(quote.header.total, [
-      for (final payment in this.payments)
-        PaymentInput(
-          kind: payment.kind,
-          applied: payment.applied,
-          received: payment.received,
-          reference: payment.reference,
-        ),
-    ]);
+    final checked = PaymentEngine.settle(
+      payableTotal(quote.header.total, customer?.credit),
+      [
+        for (final payment in this.payments)
+          PaymentInput(
+            kind: payment.kind,
+            applied: payment.applied,
+            received: payment.received,
+            reference: payment.reference,
+          ),
+      ],
+    );
     if (!sameSnapshots(checked, this.payments)) {
       throw const FormatException('Invalid checkout payment snapshot');
     }
@@ -37,6 +43,9 @@ final class CheckoutAttempt {
   final List<RecordedPayment> payments;
   final int confirmedCount;
   final String? replacesId;
+  final SaleCustomer? customer;
+
+  Money get payable => payableTotal(quote.header.total, customer?.credit);
 
   bool get isFullyConfirmed => confirmedCount == payments.length;
 }
@@ -46,7 +55,12 @@ abstract interface class CheckoutRepository {
   Future<CheckoutAttempt?> pending(String storeId);
 
   /// Persist before receiving money or initiating an external payment.
-  Future<CheckoutAttempt> begin(SaleQuote expected, List<PaymentInput> inputs);
+  Future<CheckoutAttempt> begin(
+    SaleQuote expected,
+    List<PaymentInput> inputs, {
+    String? customerId,
+    Money? credit,
+  });
 
   /// Mark exactly the next planned payment as received; replay is harmless.
   Future<CheckoutAttempt> confirmPayment(
