@@ -9,8 +9,11 @@ The application supports store setup, catalog and category management, a draft
 cart with exact piece/weight/volume quantities, automatically saved and
 parked drafts, explicit line repricing, discounts, coupons, non-fiscal tax
 estimates, and application preferences.
-**Checkout is disabled:** completed sales, payments, inventory movements, cash
-shifts, and receipts are not implemented.
+Local checkout records cash and externally received payments, with split
+settlement, exact change and recovery of interrupted checkout plans. Sales are
+persisted locally. The checkout increment requires SDK and manual acceptance;
+no payment processing, fiscal receipts, inventory movements, or cash shifts are
+implemented yet.
 
 ## Development setup
 

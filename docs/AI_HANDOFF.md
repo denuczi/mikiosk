@@ -74,14 +74,16 @@ parallel architecture or speculative interfaces.
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
 | Draft cart | Exact piece/kg/L quantities, line/order discounts, price snapshots, SQLite autosave, park/resume/discard, coupon recovery, explicit repricing | Not a finalized sale; no stock or payment effects |
 | Promotions | Persisted automatic discounts and coupons, scoped rules and validity dates | One promotion per draft; no redemption ledger or arbitrary stacking |
-| Taxes | Persisted rules and non-fiscal included/added tax estimates in the cart | No fiscal authorization, compound taxes, or finalized-sale tax snapshots |
+| Taxes | Persisted rules and non-fiscal included/added tax estimates in the cart | No fiscal authorization or compound taxes |
 | Preferences | Live theme/language/number-format/currency-display options, reduced effects, JSON persistence, About/version | No arbitrary custom currency-symbol text or before/after position option |
 
-Checkout remains disabled in the UI. The local sales foundation introduces a
-pure payment engine, relational finalized-sale snapshots, and a transactional
-repository. Inventory-ledger, cash-shift, customer-account, durable checkout
-intent, receipt, and outbox tables do not yet exist. A draft estimate is not a
-sale or fiscal receipt. Do not describe the application as ready for operation.
+Local checkout is implemented for the generic non-fiscal pack, pending SDK
+and manual acceptance. It records externally received payments rather than
+processing them. Durable checkout plans freeze the quote, lock the active draft,
+and preserve per-payment confirmation progress. Inventory-ledger, cash-shift,
+customer-account, receipt, and outbox tables do not yet exist. A draft estimate
+is not a sale or fiscal receipt. Do not describe the application as ready for
+operation.
 
 ### Behavior to preserve
 
@@ -133,8 +135,8 @@ sale or fiscal receipt. Do not describe the application as ready for operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v7, with additive migrations from
-versions 1–6. It contains store profiles, categories, products (including their
+`app_database.dart` defines SQLite schema v8, with additive migrations from
+versions 1–7. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
 per store; parked drafts are independent. Restore and park operations use
@@ -224,12 +226,28 @@ storage location. Package identity and MSIX data behavior are not configured.
   Nontrivial cash-rounding packs fail closed pending a separately defined
   settlement policy. Configurable payment-method definitions, country packs,
   denomination suggestions, and accounting/fiscal integrations remain pending.
-- Before wiring checkout into the POS, implement a durable payment-intent and
-  recovery flow for externally received funds. Atomic SQLite commit alone
-  cannot recover a payment that was received before a failed or interrupted
-  local write. The UI must never ask for a second payment on an uncertain
-  outcome. Add a history UI, receipts and inventory/cash movements in separate
-  verified changes. This foundation does not register any sales from the UI.
+- `CheckoutRepository` and `checkout_attempt_records` (v8): persist a
+  versioned snapshot of a validated quote and exact payment plan before money
+  is accepted. A unique open attempt per store and SQLite UPDATE/DELETE guards
+  lock the active draft. Confirmation advances a monotonic payment prefix.
+  Completion writes the frozen sale and consumes the draft atomically; replay
+  returns the same sale. Confirmed payments cannot be abandoned or modified.
+  Changing the unconfirmed remainder requires explicit operator verification;
+  the superseded plan remains stored and the replacement retains the prefix.
+- `CheckoutDialog` and `PaymentPlanEditor`: support all six payment kinds,
+  split payments, exact localized tender input, change/shortfall, zero-total
+  sales, explicit external confirmation and recovery after closing/restarting.
+  Input rejects ambiguous grouping. Pending checkout blocks POS editing until
+  reconciliation. Cash confirmation means money was received and change given.
+  Mikiosk cannot know whether an external payment succeeded before a crash:
+  unconfirmed payments must be checked, not automatically repeated. If actual
+  payment differs from the plan, reconcile externally before recording it;
+  partial refunds and cash discrepancies have no automated workflow yet.
+- Keep the legacy one-shot `finalize` contract for existing callers/tests;
+  the POS uses only `begin`, `confirmPayment` and `complete`. A pending attempt
+  blocks one-shot finalization. No inventory/cash effects or fiscal receipts
+  are issued. History UI, customized methods, region-specific cash rounding,
+  receipts and reversal workflows remain separate verified increments.
 - New source and tests require Drift regeneration with the pinned SDK. Static
   guards alone do not verify this change; run formatting, analyzer, focused
   sales/migration tests, and the entire suite before accepting it.
@@ -313,9 +331,10 @@ criteria. Do not infer completion from an old phase number.
    draft UI, restart restoration, and full v1–v4 schema migration before marking
    accepted. The initial market pack remains generic USD (non-fiscal).
 3. **Local checkout:** the first relational sales and payment foundation is
-   implemented, pending SDK verification. Next add durable payment-intent
-   recovery, configurable payment methods, the checkout and history UI,
-   inventory ledger, cash effects, reversals, and non-fiscal receipts. In-app
+   implemented. Durable checkout recovery and checkout UI are added, pending
+   pinned-SDK verification and manual acceptance. Next add the history UI,
+   configurable payment methods, inventory ledger, cash effects, reversals,
+   and non-fiscal receipts. In-app
    payment processing remains out of scope.
 4. **Data protection:** user-facing backup/export and restore with integrity,
    compatibility, interruption recovery, and round-trip tests before a real-shop
