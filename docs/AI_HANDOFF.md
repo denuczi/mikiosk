@@ -517,3 +517,6 @@ single transaction, release the database before rendering in an isolate, and
 reuse the same bytes for first-page preview, save and print. Explicit scope and
 currency labels are mandatory. See `docs/PDF_EXPORT.md` for operational limits,
 privacy, dependency and regression requirements. Do not claim fiscal validity.
+
+PDF typography uses bundled Noto Sans Regular and Bold with the SIL OFL
+license notice and local glyph metrics. No runtime font downloads.

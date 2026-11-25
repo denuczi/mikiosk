@@ -128,3 +128,6 @@ filtered records or the available full-directory scope when offered. Documents
 include the current store identity, repeat table headings and preserve historical
 currencies. The local preview displays the first page; saving and printing use
 the complete PDF. See [PDF export](docs/PDF_EXPORT.md) for scope and limitations.
+
+PDF typography uses bundled Noto Sans Regular and Bold with the SIL OFL
+license notice and local glyph metrics. No runtime font downloads.

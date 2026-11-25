@@ -25,11 +25,13 @@ access at development/build time. No runtime API or remote font is needed.
 
 A4 portrait or landscape, monochrome print-friendly hierarchy, constrained
 logo, store details, date/scope, repeating headers, wrapped cells, continuation
-rows, page numbers and generation time. Standard Helvetica avoids runtime font
-fetching. Unsupported characters outside its Latin repertoire are explicitly
-represented by Unicode codes rather than silently dropped. Embedded Unicode
-fonts are a possible later enhancement; review the resulting documents before
-release. The preview is intentionally first-page-only; save or print the full
+rows, page numbers and generation time. Noto Sans Regular and Bold are bundled as static TrueType assets, with their
+license notice and provenance in `assets/fonts/pdf/`. The UI loads the assets
+before passing the bytes to the rendering isolate. There is no runtime font
+fetching or dependence on system fonts. Wrapping uses the actual glyph metrics
+for each weight. Unsupported characters (including many emoji and CJK) retain
+explicit Unicode codes; no claim of universal script or shaping support is
+made. Inspect actual generated documents before release. The preview is intentionally first-page-only; save or print the full
 identical bytes to inspect all pages. No fiscal certification is implied.
 
 Each source rejects more than 2,000 logical records instead of truncating.
@@ -51,3 +53,12 @@ not establish visual or printer verification.
 References: Odoo 19 document layouts (https://www.odoo.com/documentation/19.0/applications/studio/pdf_reports.html),
 Square reporting documentation (https://squareup.com/help/), and the package
 APIs at https://pub.dev/packages/pdf and https://pub.dev/packages/printing.
+
+## Export interaction
+
+Choose the export scope explicitly; contacts are opt-in. The first-page preview
+uses a white paper surface, fit-to-width and optional enlargement. A successful
+local save closes the preview and confirms the destination filename on the
+originating screen (or above an existing detail dialog). Cancelling a save,
+declining overwrite, or encountering an error retains the preview and does
+not report success. Printing only confirms submission to the print service.
