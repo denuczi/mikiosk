@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/kiosk_app.dart';
+import 'core/data/app_storage.dart';
 import 'app/providers.dart';
 import 'features/regional/data/bundled_country_pack_loader.dart';
 import 'features/regional/domain/country_pack_catalog.dart';
@@ -17,6 +18,30 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache
     ..maximumSize = 300
     ..maximumSizeBytes = 64 << 20;
+  try {
+    await initializeStorage();
+  } catch (_) {
+    final language =
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    final message = switch (language) {
+      'es' => 'No se pudo abrir el almacenamiento. Cierra otras instancias de Mikiosk y vuelve a iniciar. Si el problema continúa, conserva los archivos de datos.',
+      'pt' => 'Não foi possível abrir o armazenamento. Feche outras instâncias do Mikiosk e reinicie. Se o problema continuar, preserve os arquivos de dados.',
+      _ => 'Storage could not be opened. Close other Mikiosk instances and restart. If the problem persists, preserve your data files.',
+    };
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(message),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   final pack = await const BundledCountryPackLoader().loadGeneric();
   final preferencesStore = const FileAppPreferencesRepository();
   AppPreferences initialPreferences;

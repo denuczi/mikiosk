@@ -5,6 +5,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/widgets/mikiosk_brand.dart';
+import '../../../app/widgets/storage_maintenance.dart';
+import '../../../core/data/app_storage.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/presentation/currency_name.dart';
 import '../../../core/domain/money.dart';
@@ -331,6 +333,14 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                      if (storageMaintenanceAvailable) ...[
+                        _SettingsSection(
+                          title: l10n.backupTitle,
+                          icon: Icons.save_outlined,
+                          children: [StorageMaintenance(enabled: !_saving)],
                         ),
                         const SizedBox(height: 18),
                       ],

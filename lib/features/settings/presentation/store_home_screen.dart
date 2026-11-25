@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/widgets/mikiosk_brand.dart';
+import '../../../app/widgets/storage_maintenance.dart';
+import '../../../core/data/app_storage.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../regional/domain/country_pack.dart';
 import 'currency_name.dart';
@@ -163,6 +165,10 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
                 )
               : Text(strings.createStore),
         ),
+        if (storageMaintenanceAvailable && !_saving) ...[
+          const SizedBox(height: 18),
+          const StorageMaintenance(restoreOnly: true),
+        ],
         const SizedBox(height: 30),
         Text(
           strings.ticketNotice,
