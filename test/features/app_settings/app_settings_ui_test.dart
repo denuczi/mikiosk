@@ -123,6 +123,15 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     }
+    final soundSwitch = find.byKey(const Key('pos-sound-enabled'));
+    await tester.ensureVisible(soundSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(soundSwitch).value, isTrue);
+    await tester.tap(soundSwitch);
+    await tester.pumpAndSettle();
+    expect(controller.value.posSoundEnabled, isFalse);
+    expect(tester.widget<SwitchListTile>(soundSwitch).value, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('money presentation changes without changing minor units', (

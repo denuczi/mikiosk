@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/app/kiosk_app.dart';
 import 'package:mikiosk/app/providers.dart';
 import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/core/presentation/pos_sound.dart';
+import 'package:mikiosk/features/app_settings/presentation/app_preferences_controller.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:mikiosk/features/promotions/domain/promotion_rule.dart';
@@ -53,13 +55,29 @@ void main() {
         isActive: true,
         rowVersion: 1,
       );
+      final drafts = FakeDraftRepository();
+      final preferences = AppPreferencesController();
+      addTearDown(preferences.dispose);
+      var soundRequests = 0;
+      var hasStock = true;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(PosSound.channel, (call) async {
+        expect(call.method, 'play');
+        // Feedback must follow a successful durable draft write.
+        expect(drafts.records.values.single.cart.lines[product.id], isNotNull);
+        soundRequests++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(PosSound.channel, null),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             countryPackProvider.overrideWithValue(pack),
-            draftRepositoryProvider.overrideWith(
-              (ref) => FakeDraftRepository(),
-            ),
+            draftRepositoryProvider.overrideWith((ref) => drafts),
+            appPreferencesControllerProvider.overrideWithValue(preferences),
             cashAccessProvider.overrideWith((ref) async {
               final currency = ref.watch(countryPackProvider).currency;
               return (
@@ -85,7 +103,9 @@ void main() {
             ),
             catalogStockLookupProvider.overrideWith(
               (ref) =>
-                  (id) => fixtureStockLookup([product], id),
+                  (id) => hasStock
+                  ? fixtureStockLookup([product], id)
+                  : Future<CatalogItem?>.value(),
             ),
             catalogCategoriesProvider.overrideWith(
               (ref) => Stream.value(<ProductCategory>[]),
@@ -97,11 +117,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Corner shop'), findsWidgets);
       expect(find.text('Rice without photo'), findsOneWidget);
+      expect(soundRequests, 0);
       // An empty cart intentionally does not render the checkout summary.
       expect(find.byKey(const Key('checkout-open')), findsNothing);
       await tester.tap(find.byKey(const Key('add-product-1')));
       await tester.pumpAndSettle();
       expect(find.text('Rice without photo'), findsNWidgets(2));
+      expect(soundRequests, 1);
       expect(find.text(r'$ 3.49'), findsWidgets);
       // Checkout is available only for a populated and valid draft.
       final cartScrollable = find
@@ -134,6 +156,28 @@ void main() {
         ),
         findsNothing,
       );
+
+      drafts.failWrites = true;
+      await tester.tap(find.byKey(const Key('add-product-1')));
+      await tester.pumpAndSettle();
+      expect(soundRequests, 1);
+      expect(drafts.records.values.single.cart.unitCount, 1);
+
+      drafts.failWrites = false;
+      hasStock = false;
+      await tester.tap(find.byKey(const Key('add-product-1')));
+      await tester.pumpAndSettle();
+      expect(soundRequests, 1);
+      expect(drafts.records.values.single.cart.unitCount, 1);
+
+      hasStock = true;
+      await preferences.update((p) => p.copyWith(posSoundEnabled: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-product-1')));
+      await tester.pumpAndSettle();
+      expect(soundRequests, 1);
+      expect(drafts.records.values.single.cart.unitCount, 2);
+      expect(tester.takeException(), isNull);
     },
   );
 }

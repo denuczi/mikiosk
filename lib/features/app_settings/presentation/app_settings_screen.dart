@@ -105,6 +105,23 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
             ),
           ],
         );
+        final pointOfSale = _SettingsSection(
+          title: l10n.appSettingsPos,
+          icon: Icons.point_of_sale_rounded,
+          children: [
+            SwitchListTile.adaptive(
+              key: const Key('pos-sound-enabled'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.appSettingsPosSound),
+              subtitle: Text(l10n.appSettingsPosSoundHint),
+              value: preferences.posSoundEnabled,
+              onChanged: _saving || controller.readFailure
+                  ? null
+                  : (value) =>
+                        _change((p) => p.copyWith(posSoundEnabled: value)),
+            ),
+          ],
+        );
         final language = _SettingsSection(
           title: l10n.appSettingsLanguage,
           icon: Icons.language_outlined,
@@ -361,7 +378,16 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                               ),
                             ),
                             const SizedBox(width: 18),
-                            Expanded(child: regional),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  regional,
+                                  const SizedBox(height: 18),
+                                  pointOfSale,
+                                ],
+                              ),
+                            ),
                           ],
                         )
                       else ...[
@@ -370,6 +396,8 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                         language,
                         const SizedBox(height: 18),
                         regional,
+                        const SizedBox(height: 18),
+                        pointOfSale,
                         const SizedBox(height: 18),
                         about,
                       ],

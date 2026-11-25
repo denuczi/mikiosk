@@ -473,6 +473,11 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       if (!mounted) return;
       final updated = cart.add(item).withQuantity(item.id, quantity);
       await _persistDraft(updated, _couponCode.value);
+      if (mounted &&
+          widget.active &&
+          ref.read(appPreferencesControllerProvider).value.posSoundEnabled) {
+        unawaited(ref.read(posSoundProvider).play());
+      }
     });
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());

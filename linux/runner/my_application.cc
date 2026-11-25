@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <canberra.h>
+#include <cstring>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -10,6 +12,52 @@ struct _MyApplication {
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// Keep one native sound context for the lifetime of the Flutter view.
+struct PosSoundState {
+  ca_context* context = nullptr;
+  gchar* path = nullptr;
+};
+
+static void destroy_pos_sound(gpointer data) {
+  auto* sound = static_cast<PosSoundState*>(data);
+  if (sound->context != nullptr) {
+    ca_context_destroy(sound->context);
+  }
+  g_free(sound->path);
+  delete sound;
+}
+
+static void pos_sound_call(FlMethodChannel*, FlMethodCall* call,
+                           gpointer data) {
+  auto* sound = static_cast<PosSoundState*>(data);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (std::strcmp(fl_method_call_get_name(call), "play") != 0) {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  } else {
+    int status = CA_ERROR_NOTAVAILABLE;
+    if (sound->path != nullptr) {
+      status = CA_SUCCESS;
+      if (sound->context == nullptr) {
+        status = ca_context_create(&sound->context);
+      }
+      if (status == CA_SUCCESS) {
+        // Restart rather than accumulating overlapping tones on rapid scans.
+        ca_context_cancel(sound->context, 1);
+        status = ca_context_play(sound->context, 1, CA_PROP_MEDIA_FILENAME,
+                                 sound->path, CA_PROP_MEDIA_ROLE, "event",
+                                 static_cast<const char*>(nullptr));
+      }
+    }
+    if (status == CA_SUCCESS) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "audio_unavailable", ca_strerror(status), nullptr));
+    }
+  }
+  fl_method_call_respond(call, response, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -66,6 +114,21 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  auto* sound = new PosSoundState();
+  if (executable != nullptr) {
+    g_autofree gchar* directory = g_path_get_dirname(executable);
+    sound->path = g_build_filename(directory, "data", "flutter_assets",
+                                   "assets", "audio", "pos-add.wav", nullptr);
+  }
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlMethodChannel* sound_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "io.github.denuczi.mikiosk/pos_sound", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(sound_channel, pos_sound_call,
+                                            sound, destroy_pos_sound);
+  g_object_set_data_full(G_OBJECT(view), "mikiosk-pos-sound", sound_channel,
+                         g_object_unref);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

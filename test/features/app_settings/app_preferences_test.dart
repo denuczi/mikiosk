@@ -29,6 +29,7 @@ void main() {
         numbers: AppNumberPreference.decimalComma,
         currencySymbol: AppCurrencySymbolPreference.distinctive,
         reduceEffects: true,
+        posSoundEnabled: false,
       );
       expect(AppPreferences.fromJson(settings.toJson()), settings);
       expect(settings.toJson().containsKey('storeId'), isFalse);
@@ -54,6 +55,25 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test(
+    'legacy preferences default to sound and reject invalid sound values',
+    () {
+      final legacy = const AppPreferences().toJson()..remove('posSoundEnabled');
+      expect(AppPreferences.fromJson(legacy).posSoundEnabled, isTrue);
+      expect(
+        () => AppPreferences.fromJson({...legacy, 'posSoundEnabled': 'yes'}),
+        throwsFormatException,
+      );
+      expect(
+        () => AppPreferences.fromJson({...legacy, 'posSoundEnabled': null}),
+        throwsFormatException,
+      );
+      final muted = const AppPreferences().copyWith(posSoundEnabled: false);
+      expect(muted, isNot(const AppPreferences()));
+      expect(AppPreferences.fromJson(muted.toJson()), muted);
+    },
+  );
 
   test('failed persistence leaves the visible preferences unchanged', () async {
     final storage = _InMemoryRepository()..failWrites = true;

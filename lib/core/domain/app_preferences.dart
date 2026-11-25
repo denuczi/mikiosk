@@ -15,6 +15,7 @@ final class AppPreferences {
     this.numbers = AppNumberPreference.followLanguage,
     this.currencySymbol = AppCurrencySymbolPreference.compact,
     this.reduceEffects = false,
+    this.posSoundEnabled = true,
   });
 
   final AppThemePreference theme;
@@ -22,6 +23,7 @@ final class AppPreferences {
   final AppNumberPreference numbers;
   final AppCurrencySymbolPreference currencySymbol;
   final bool reduceEffects;
+  final bool posSoundEnabled;
 
   AppPreferences copyWith({
     AppThemePreference? theme,
@@ -29,12 +31,14 @@ final class AppPreferences {
     AppNumberPreference? numbers,
     AppCurrencySymbolPreference? currencySymbol,
     bool? reduceEffects,
+    bool? posSoundEnabled,
   }) => AppPreferences(
     theme: theme ?? this.theme,
     language: language ?? this.language,
     numbers: numbers ?? this.numbers,
     currencySymbol: currencySymbol ?? this.currencySymbol,
     reduceEffects: reduceEffects ?? this.reduceEffects,
+    posSoundEnabled: posSoundEnabled ?? this.posSoundEnabled,
   );
 
   Map<String, Object> toJson() => <String, Object>{
@@ -44,6 +48,7 @@ final class AppPreferences {
     'numbers': numbers.name,
     'currencySymbol': currencySymbol.name,
     'reduceEffects': reduceEffects,
+    'posSoundEnabled': posSoundEnabled,
   };
 
   factory AppPreferences.fromJson(Map<String, Object?> value) {
@@ -62,6 +67,13 @@ final class AppPreferences {
     if (effects is! bool) {
       throw const FormatException('Invalid reduced-effects preference');
     }
+    // Older v1 preference files do not contain this optional setting.
+    final sound = value.containsKey('posSoundEnabled')
+        ? value['posSoundEnabled']
+        : true;
+    if (sound is! bool) {
+      throw const FormatException('Invalid POS sound preference');
+    }
     return AppPreferences(
       theme: pick('theme', AppThemePreference.values),
       language: pick('language', AppLanguagePreference.values),
@@ -71,6 +83,7 @@ final class AppPreferences {
         AppCurrencySymbolPreference.values,
       ),
       reduceEffects: effects,
+      posSoundEnabled: sound,
     );
   }
 
@@ -81,9 +94,16 @@ final class AppPreferences {
       language == other.language &&
       numbers == other.numbers &&
       currencySymbol == other.currencySymbol &&
-      reduceEffects == other.reduceEffects;
+      reduceEffects == other.reduceEffects &&
+      posSoundEnabled == other.posSoundEnabled;
 
   @override
-  int get hashCode =>
-      Object.hash(theme, language, numbers, currencySymbol, reduceEffects);
+  int get hashCode => Object.hash(
+    theme,
+    language,
+    numbers,
+    currencySymbol,
+    reduceEffects,
+    posSoundEnabled,
+  );
 }

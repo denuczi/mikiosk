@@ -5,6 +5,7 @@ import '../core/data/app_storage.dart';
 import '../core/data/system_clock.dart';
 import '../core/data/uuid_v7_generator.dart';
 import '../core/domain/money.dart';
+import '../core/presentation/pos_sound.dart';
 import '../features/app_settings/presentation/app_preferences_controller.dart';
 import '../features/catalog/data/drift_catalog_repository.dart';
 import '../features/catalog/data/file_selector_product_image_picker.dart';
@@ -60,6 +61,13 @@ final appPreferencesControllerProvider = Provider<AppPreferencesController>((
   final controller = AppPreferencesController();
   ref.onDispose(controller.dispose);
   return controller;
+});
+
+/// One feedback channel per application, without an audio player per widget.
+final posSoundProvider = Provider<PosSound>((ref) {
+  final sound = PosSound();
+  ref.onDispose(sound.dispose);
+  return sound;
 });
 
 /// Bootstrap retains the legacy generic profile alongside monetary choices.

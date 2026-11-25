@@ -52,6 +52,7 @@ flutter:
   assets:
     - assets/country_packs/generic.v1.json
     - assets/branding/mikiosk-symbol.png
+    - assets/audio/pos-add.wav
     - assets/fonts/pdf/NotoSans-Regular.ttf
     - assets/fonts/pdf/NotoSans-Bold.ttf
     - assets/fonts/pdf/OFL-NOTICE.txt

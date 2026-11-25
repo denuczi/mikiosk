@@ -1,8 +1,25 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <mmsystem.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+// Resolve the bundled asset relative to the executable, not the working dir.
+std::wstring PosSoundPath() {
+  std::wstring path(32768, L'\0');
+  const DWORD capacity = static_cast<DWORD>(path.size());
+  const DWORD length = GetModuleFileNameW(nullptr, path.data(), capacity);
+  if (length == 0 || length >= capacity) return {};
+  path.resize(length);
+  const auto separator = path.find_last_of(L"\\/");
+  if (separator == std::wstring::npos) return {};
+  return path.substr(0, separator + 1) +
+         L"data\\flutter_assets\\assets\\audio\\pos-add.wav";
+}
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +42,25 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  sound_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "io.github.denuczi.mikiosk/pos_sound",
+          &flutter::StandardMethodCodec::GetInstance());
+  sound_channel_->SetMethodCallHandler(
+      [path = PosSoundPath()](const auto& call, auto result) {
+        if (call.method_name() != "play") {
+          result->NotImplemented();
+          return;
+        }
+        if (path.empty() ||
+            !PlaySoundW(path.c_str(), nullptr,
+                        SND_FILENAME | SND_ASYNC | SND_NODEFAULT)) {
+          result->Error("audio_unavailable", "Cannot play POS sound");
+          return;
+        }
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +76,11 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (sound_channel_) {
+    sound_channel_->SetMethodCallHandler(nullptr);
+    sound_channel_.reset();
+    PlaySoundW(nullptr, nullptr, 0);
+  }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
