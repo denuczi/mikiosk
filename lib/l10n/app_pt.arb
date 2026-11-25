@@ -1044,7 +1044,7 @@
   "reportCashDifferenceHint": "Um valor negativo indica falta líquida; um positivo, sobra líquida.",
   "pdfExport": "Exportar PDF",
   "pdfScope": "Escolher o que exportar",
-  "pdfScopeHint": "O documento inclui todos os registros correspondentes, não apenas a página visível.",
+  "pdfScopeHint": "Todos os registros da opção selecionada serão incluídos.",
   "pdfFiltered": "Usar filtros atuais",
   "pdfAllDirectory": "Toda a lista atual (vigente ou arquivada)",
   "pdfAllHistory": "Todas as datas e vendas",
@@ -1079,7 +1079,7 @@
   "pdfTooMany": "Há mais de 2000 registros. Restrinja os filtros e exporte em vários documentos. Nenhum registro foi exportado.",
   "pdfFailed": "Não foi possível criar o PDF. Verifique filtros e valores e tente novamente. Nenhum dado foi alterado.",
   "pdfPreview": "Prévia do PDF",
-  "pdfPreviewHint": "Prévia da primeira página. Salvar ou imprimir inclui todo o documento.",
+  "pdfPreviewHint": "Salvar ou imprimir inclui todas as páginas.",
   "pdfPreviewFailed": "Prévia indisponível neste dispositivo. Você ainda pode salvar o PDF.",
   "pdfReplaceTitle": "Substituir o PDF existente?",
   "pdfReplaceHint": "O arquivo selecionado será substituído. Escolha outro nome para manter ambos os documentos.",
@@ -1090,5 +1090,9 @@
   "pdfPrintSent": "Documento enviado ao serviço de impressão.",
   "pdfPrintFailed": "Não foi possível imprimir. Verifique a impressora ou salve o PDF.",
   "pdfSave": "Salvar PDF",
-  "pdfTrendRecent": "Até os 12 períodos mais recentes; valores completos na tabela"
+  "pdfTrendRecent": "Até os 12 períodos mais recentes; valores completos na tabela",
+  "pdfContinue": "Gerar prévia",
+  "pdfFirstPage": "Primeira página",
+  "pdfZoomIn": "Ampliar prévia",
+  "pdfZoomOut": "Ajustar à largura"
 }

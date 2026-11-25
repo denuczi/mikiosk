@@ -15,6 +15,9 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers.dart';
 import 'document_sources.dart';
 import 'pdf_document.dart';
+import 'pdf_export_dialogs.dart';
+import '../widgets/commerce_editor_dialog.dart';
+import 'pdf_font_assets.dart';
 
 /// Reusable desktop export action. Data is captured in a single read
 /// transaction; rendering, preview and file selection happen afterwards.
@@ -63,42 +66,9 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       if (allLabel != null) {
         final selected = await showDialog<(bool, bool)>(
           context: context,
-          builder: (context) => StatefulBuilder(
-            builder: (context, update) => AlertDialog(
-              title: Text(l.pdfScope),
-              scrollable: true,
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l.pdfScopeHint),
-                  if (widget.customerContacts)
-                    CheckboxListTile(
-                      value: contacts,
-                      onChanged: (value) =>
-                          update(() => contacts = value ?? false),
-                      title: Text(l.pdfIncludeContacts),
-                      subtitle: Text(l.pdfPrivateDocument),
-                    ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context, (false, contacts)),
-                    child: Text(l.pdfFiltered),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context, (true, contacts)),
-                    child: Text(allLabel),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(l.cancel),
-                ),
-              ],
-            ),
+          builder: (_) => PdfScopeDialog(
+            allLabel: allLabel,
+            customerContacts: widget.customerContacts,
           ),
         );
         if (!mounted || selected == null) {
@@ -159,15 +129,37 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
               : '',
         );
       });
-      final bytes = await compute(renderPdf, snapshot);
+      final fonts = await loadPdfFonts();
       if (!mounted) {
         return;
       }
-      await showDialog<void>(
+      final bytes = await compute(renderPdf, PdfRenderRequest(snapshot, fonts));
+      if (!mounted) {
+        return;
+      }
+      final savedPath = await showDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _PdfPreviewDialog(snapshot: snapshot, bytes: bytes),
+        builder: (_) => PdfPreviewDialog(
+          title: snapshot.content.title,
+          raster: () async => (await Printing.raster(
+            bytes,
+            pages: [0],
+            dpi: 120,
+          ).first).toPng(),
+          save: (context) => _savePdf(context, bytes),
+          printDocument: () => Printing.layoutPdf(
+            name: 'Mikiosk.pdf',
+            format: documentFormat(snapshot.content),
+            dynamicLayout: false,
+            onLayout: (_) async => bytes,
+          ),
+        ),
       );
+      if (!mounted || savedPath == null) {
+        return;
+      }
+      await showPdfSavedConfirmation(context, savedPath);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -205,214 +197,66 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
   }
 }
 
-final class _PdfPreviewDialog extends StatefulWidget {
-  const _PdfPreviewDialog({required this.snapshot, required this.bytes});
-  final PdfSnapshot snapshot;
-  final Uint8List bytes;
-  @override
-  State<_PdfPreviewDialog> createState() => _PdfPreviewDialogState();
-}
-
-final class _PdfPreviewDialogState extends State<_PdfPreviewDialog> {
-  bool _busy = false;
-  String? _message;
-  bool _failed = false;
-  late final Future<Uint8List> _preview = _firstPage();
-  Future<Uint8List> _firstPage() async =>
-      (await Printing.raster(widget.bytes, pages: [0], dpi: 96).first).toPng();
-
-  Future<void> _save() async {
-    if (_busy) {
-      return;
-    }
-    final l = AppLocalizations.of(context)!;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    Directory? temporary;
-    try {
-      final selected = await getSaveLocation(
-        suggestedName:
-            'mikiosk-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.pdf',
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'PDF', extensions: ['pdf']),
-        ],
-      );
-      if (selected == null || !mounted) {
-        return;
-      }
-      final path = selected.path.toLowerCase().endsWith('.pdf')
-          ? selected.path
-          : '${selected.path}.pdf';
-      final file = File(path);
-      if (await file.exists()) {
-        if (!mounted) {
-          return;
-        }
-        final replace = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(l.pdfReplaceTitle),
-            content: Text(l.pdfReplaceHint),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l.pdfReplace),
-              ),
-            ],
-          ),
-        );
-        if (!mounted || replace != true) {
-          return;
-        }
-      }
-      // Write and flush next to the destination before renaming. A failed
-      // render or write cannot truncate an existing document.
-      temporary = await file.parent.createTemp('.mikiosk-pdf-');
-      final staged = await File(
-        '${temporary.path}${Platform.pathSeparator}document.pdf',
-      ).writeAsBytes(widget.bytes, flush: true);
-      await staged.rename(file.path);
-      if (mounted) {
-        setState(() {
-          _failed = false;
-          _message = l.pdfSaved;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _failed = true;
-          _message = l.pdfSaveFailed;
-        });
-      }
-    } finally {
-      if (temporary != null) {
-        try {
-          await temporary.delete(recursive: true);
-        } on FileSystemException {
-          /* Best effort cleanup. */
-        }
-      }
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
+/// Saving and printing always use the same bytes that were previewed.
+Future<String?> _savePdf(BuildContext context, Uint8List bytes) async {
+  final l = AppLocalizations.of(context)!;
+  final selected = await getSaveLocation(
+    suggestedName:
+        'mikiosk-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.pdf',
+    acceptedTypeGroups: const [
+      XTypeGroup(label: 'PDF', extensions: ['pdf']),
+    ],
+  );
+  if (selected == null || !context.mounted) {
+    return null;
   }
-
-  Future<void> _print() async {
-    if (_busy) {
-      return;
+  final path = selected.path.toLowerCase().endsWith('.pdf')
+      ? selected.path
+      : '${selected.path}.pdf';
+  final file = File(path);
+  if (await file.exists()) {
+    if (!context.mounted) {
+      return null;
     }
-    final l = AppLocalizations.of(context)!;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      final printed = await Printing.layoutPdf(
-        name: 'Mikiosk.pdf',
-        format: documentFormat(widget.snapshot.content),
-        dynamicLayout: false,
-        onLayout: (_) async => widget.bytes,
-      );
-      if (mounted && printed) {
-        setState(() {
-          _failed = false;
-          _message = l.pdfPrintSent;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _failed = true;
-          _message = l.pdfPrintFailed;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    return PopScope(
-      canPop: !_busy,
-      child: AlertDialog(
-        title: Text(l.pdfPreview),
-        scrollable: true,
-        content: SizedBox(
-          width: 680,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.snapshot.content.title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Text(l.pdfPreviewHint),
-              const SizedBox(height: 12),
-              FutureBuilder<Uint8List>(
-                future: _preview,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const SizedBox(
-                      height: 160,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  final image = snapshot.data;
-                  if (image == null) {
-                    return Text(l.pdfPreviewFailed);
-                  }
-                  return ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 520),
-                    child: Image.memory(
-                      image,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                    ),
-                  );
-                },
-              ),
-              if (_message != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _message!,
-                  style: TextStyle(
-                    color: _failed ? Theme.of(context).colorScheme.error : null,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => CommerceEditorDialog(
+        title: l.pdfReplaceTitle,
+        busy: false,
+        maxWidth: 440,
         actions: [
           TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context),
-            child: Text(l.close),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.cancel),
           ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _print,
-            icon: const Icon(Icons.print_outlined),
-            label: Text(l.pdfPrint),
-          ),
-          FilledButton.icon(
-            onPressed: _busy ? null : _save,
-            icon: const Icon(Icons.save_outlined),
-            label: Text(l.pdfSave),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.pdfReplace),
           ),
         ],
+        children: [Text(l.pdfReplaceHint)],
       ),
     );
+    if (!context.mounted || replace != true) {
+      return null;
+    }
+  }
+  if (!context.mounted) {
+    return null;
+  }
+  final temporary = await file.parent.createTemp('.mikiosk-pdf-');
+  try {
+    // Only report success once the destination has been written and renamed.
+    final staged = await File(
+      '${temporary.path}${Platform.pathSeparator}document.pdf',
+    ).writeAsBytes(bytes, flush: true);
+    await staged.rename(file.path);
+    return file.path;
+  } finally {
+    try {
+      await temporary.delete(recursive: true);
+    } on FileSystemException {
+      // Best effort cleanup; the successful rename is not undone.
+    }
   }
 }

@@ -1100,7 +1100,7 @@
   "reportCashDifferenceHint": "A negative value is a net shortage; a positive value is a net surplus.",
   "pdfExport": "Export PDF",
   "pdfScope": "Choose export scope",
-  "pdfScopeHint": "The document includes every matching record, not just the visible page.",
+  "pdfScopeHint": "All records in the selected scope will be included.",
   "pdfFiltered": "Use current filters",
   "pdfAllDirectory": "All in this active or archived list",
   "pdfAllHistory": "All dates and sale IDs",
@@ -1135,7 +1135,7 @@
   "pdfTooMany": "More than 2,000 records. Narrow the filters and export in separate documents. No records were exported.",
   "pdfFailed": "Could not create the PDF. Check the filters and amounts, then try again. No data was changed.",
   "pdfPreview": "PDF preview",
-  "pdfPreviewHint": "First page preview. Saving or printing includes the entire document.",
+  "pdfPreviewHint": "Saving and printing include every page.",
   "pdfPreviewFailed": "Preview unavailable on this device. You can still save the PDF.",
   "pdfReplaceTitle": "Replace existing PDF?",
   "pdfReplaceHint": "The selected file will be replaced. Choose another name to keep both documents.",
@@ -1146,5 +1146,9 @@
   "pdfPrintSent": "Document sent to the print service.",
   "pdfPrintFailed": "Could not print. Check your printer or save the PDF.",
   "pdfSave": "Save PDF",
-  "pdfTrendRecent": "Up to the 12 most recent periods; full values in the table"
+  "pdfTrendRecent": "Up to the 12 most recent periods; full values in the table",
+  "pdfContinue": "Generate preview",
+  "pdfFirstPage": "First page",
+  "pdfZoomIn": "Enlarge preview",
+  "pdfZoomOut": "Fit preview to width"
 }

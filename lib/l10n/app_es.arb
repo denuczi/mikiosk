@@ -1044,7 +1044,7 @@
   "reportCashDifferenceHint": "Un valor negativo indica un faltante neto; uno positivo, un sobrante neto.",
   "pdfExport": "Exportar PDF",
   "pdfScope": "Elegir qué exportar",
-  "pdfScopeHint": "El documento incluye todos los registros coincidentes, no solo la página visible.",
+  "pdfScopeHint": "Se incluirán todos los registros de la opción seleccionada.",
   "pdfFiltered": "Usar filtros actuales",
   "pdfAllDirectory": "Toda la lista actual (vigente o archivada)",
   "pdfAllHistory": "Todas las fechas y ventas",
@@ -1079,7 +1079,7 @@
   "pdfTooMany": "Hay más de 2000 registros. Reduce los filtros y exporta en varios documentos. No se exportaron registros.",
   "pdfFailed": "No se pudo crear el PDF. Revisa los filtros e importes y vuelve a intentarlo. No se modificaron datos.",
   "pdfPreview": "Vista previa del PDF",
-  "pdfPreviewHint": "Vista previa de la primera página. Al guardar o imprimir se incluye todo el documento.",
+  "pdfPreviewHint": "Al guardar o imprimir se incluyen todas las páginas.",
   "pdfPreviewFailed": "Vista previa no disponible en este dispositivo. Aún puedes guardar el PDF.",
   "pdfReplaceTitle": "¿Reemplazar el PDF existente?",
   "pdfReplaceHint": "Se reemplazará el archivo seleccionado. Elige otro nombre para conservar ambos documentos.",
@@ -1090,5 +1090,9 @@
   "pdfPrintSent": "Documento enviado al servicio de impresión.",
   "pdfPrintFailed": "No se pudo imprimir. Revisa la impresora o guarda el PDF.",
   "pdfSave": "Guardar PDF",
-  "pdfTrendRecent": "Hasta los 12 períodos más recientes; valores completos en la tabla"
+  "pdfTrendRecent": "Hasta los 12 períodos más recientes; valores completos en la tabla",
+  "pdfContinue": "Generar vista previa",
+  "pdfFirstPage": "Primera página",
+  "pdfZoomIn": "Ampliar vista previa",
+  "pdfZoomOut": "Ajustar al ancho"
 }
