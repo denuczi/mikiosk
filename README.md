@@ -16,6 +16,15 @@ no external payment processing or fiscal receipts are implemented. Cash register
 sessions (schema v19) support opening cash, linked sales, manual cash movements,
 and immutable closing reconciliation. Existing stores activate the requirement
 for an open register by explicitly opening their first session.
+Paid business expenses (schema v21) have custom categories, payment methods,
+immutable currency snapshots and full compensating reversals. Cash expenses
+automatically create linked drawer withdrawals; returned cash creates a linked
+deposit. Other payment methods do not affect physical cash.
+The expense workspace has reusable local calendar filters, literal search,
+per-currency exact totals, category management and local FL Chart trends (3/6/12
+months or annual history). Classification is snapshotted per movement; older
+unclassified expenses are not retroactively assigned accounting meaning. No
+chart API, internet connection, account or remote data is used at runtime.
 
 ## Development setup
 
