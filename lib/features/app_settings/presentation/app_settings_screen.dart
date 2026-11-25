@@ -300,6 +300,10 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                 ),
               ],
             ),
+            const Divider(height: 24),
+            Text(l10n.appPrivacyTitle, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Text(l10n.appPrivacyNotice, style: theme.textTheme.bodySmall),
           ],
         );
         return LayoutBuilder(

@@ -1,0 +1,77 @@
+name: Windows Store MSIX
+
+on:
+  workflow_dispatch:
+    inputs:
+      store_version:
+        description: 'Store package version (four components, final component 0)'
+        required: true
+        default: '1.0.0.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  store-msix:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+      - name: Validate Store configuration and packaging tests
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_VERSION: ${{ inputs.store_version }}
+        run: |
+          python -c "import os; from tool.package_msix import manifest; manifest(os.environ['STORE_IDENTITY_NAME'], os.environ['STORE_PUBLISHER'], os.environ['STORE_PUBLISHER_DISPLAY_NAME'], os.environ['STORE_VERSION'])"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tool/tests -v
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - name: Generate Drift code
+        run: dart run build_runner build
+      - name: Configure analyzer
+        run: python tool/configure_analyzer.py
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Check import boundaries
+        run: python tool/check_import_boundaries.py
+      - name: Check localizations
+        run: python tool/check_localizations.py
+      - name: Check neutral Spanish
+        run: python tool/check_neutral_spanish.py
+      - name: Check SDK compatibility
+        run: python tool/check_sdk_compatibility.py
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Test
+        run: flutter test --no-pub
+      - name: Build Windows x64 release
+        run: flutter build windows --release --no-pub
+      - name: Create and validate unsigned MSIX for Partner Center
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          STORE_VERSION: ${{ inputs.store_version }}
+        run: python tool/package_msix.py --version "$env:STORE_VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Mikiosk-Store-x64-${{ inputs.store_version }}
+          path: |
+            build/store/*.msix
+            build/store/*.msix.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

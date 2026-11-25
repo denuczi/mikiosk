@@ -46,6 +46,29 @@ void main() {
     sandbox.deleteSync(recursive: true);
   });
 
+  test('oversized image is rejected without publishing a backup', () async {
+    final image = File('${root.path}/product-images/item.png');
+    final handle = image.openSync(mode: FileMode.write);
+    try {
+      handle.truncateSync(5 * 1024 * 1024 + 1);
+    } finally {
+      handle.closeSync();
+    }
+    final destination = File('${sandbox.path}/oversized.mikiosk-backup');
+    await expectLater(
+      service.create(destination),
+      throwsA(
+        isA<BackupException>().having(
+          (error) => error.issue,
+          'issue',
+          BackupIssue.limit,
+        ),
+      ),
+    );
+    expect(destination.existsSync(), isFalse);
+    expect(db.select('SELECT total FROM sales').single['total'], 12345);
+  });
+
   test(
     'backup includes WAL, images and preferences, restore preserves recovery',
     () async {

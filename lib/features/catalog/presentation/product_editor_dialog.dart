@@ -12,6 +12,7 @@ import '../../../core/domain/quantity.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/presentation/quantity_unit_label.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../domain/barcode_labels.dart';
 import '../domain/catalog_models.dart';
 import '../domain/product_image.dart';
 import '../domain/stock_quantity.dart';
@@ -562,7 +563,20 @@ final class _EditorFields extends StatelessWidget {
       enabled: enabled,
       maxLength: 64,
       buildCounter: _barcodeCounter,
-      decoration: InputDecoration(hintText: l10n.barcodeExample),
+      decoration: InputDecoration(
+        hintText: l10n.barcodeExample,
+        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: barcode,
+          builder: (context, value, child) => IconButton(
+            key: const Key('product-generate-barcode'),
+            tooltip: l10n.labelsGenerateCode,
+            onPressed: enabled && value.text.trim().isEmpty
+                ? () => barcode.text = newInternalBarcode()
+                : null,
+            icon: const Icon(Icons.barcode_reader),
+          ),
+        ),
+      ),
     );
     final priceControl = _FieldLabel(
       label: l10n.sellingPrice,

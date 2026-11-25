@@ -85,7 +85,10 @@ Studio's Desktop development with C++ workload and a Windows SDK. After setup,
 use `flutter run -d windows` and `flutter build windows --release --no-pub`
 instead of the Linux commands. The x64 executable is
 `build/windows/x64/runner/Release/mikiosk.exe`; keep its DLLs and `data/` directory
-beside it. MSIX, installers, signing, and Store distribution are not configured.
+beside it. The manual `Windows Store MSIX` workflow builds an unsigned x64
+Store submission package in GitHub Actions. Configure the exact Partner Center
+identity and follow [Windows Store distribution](docs/WINDOWS_STORE.md). Store
+certification and native desktop QA remain required.
 
 CI runs analysis, tests, and native release builds on both Linux and Windows.
 A passing build does not establish startup, peripheral, or installation behavior;
@@ -96,6 +99,9 @@ those need testing on Windows itself.
 [AI_HANDOFF.md](docs/AI_HANDOFF.md) contains the architecture, implemented
 behavior, storage migration, verification limits, and remaining work. It is the
 technical continuation reference; update it when behavior or constraints change.
+
+The focused stage 15 audit and release gates are in
+[RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 The project is distributed under the [MIT license](LICENSE).
 

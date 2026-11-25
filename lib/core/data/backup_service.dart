@@ -97,12 +97,26 @@ final class BackupService {
     }
   }
 
-  Set<String> _images(Database db) => db
-      .select(
-        'SELECT DISTINCT image_path FROM catalog_products WHERE image_path IS NOT NULL',
-      )
-      .map((row) => row['image_path'] as String)
-      .toSet();
+  Set<String> _images(Database db) {
+    // Every manifest entry needs at least 100 bytes (path, size, SHA-256 and
+    // field names). Reject impossible manifests before materializing all paths.
+    const maxEntries = _maxManifest ~/ 100;
+    if (db
+        .select(
+          'SELECT 1 FROM catalog_products WHERE image_path IS NOT NULL AND length(image_path)>512 LIMIT 1',
+        )
+        .isNotEmpty) {
+      throw const BackupException(BackupIssue.invalid);
+    }
+    final rows = db.select(
+      'SELECT DISTINCT image_path FROM catalog_products WHERE image_path IS NOT NULL LIMIT ?',
+      [maxEntries + 1],
+    );
+    if (rows.length > maxEntries) {
+      throw const BackupException(BackupIssue.limit);
+    }
+    return rows.map((row) => row['image_path'] as String).toSet();
+  }
 
   void _validate(Database db) {
     if (db.select('PRAGMA user_version').single.values.single !=
@@ -112,7 +126,9 @@ final class BackupService {
     final result = db.select('PRAGMA integrity_check');
     if (result.length != 1 ||
         result.single.values.single != 'ok' ||
-        db.select('PRAGMA foreign_key_check').isNotEmpty) {
+        db
+            .select('SELECT 1 FROM pragma_foreign_key_check LIMIT 1')
+            .isNotEmpty) {
       throw const BackupException(BackupIssue.invalid);
     }
   }
@@ -208,6 +224,13 @@ final class BackupService {
   Future<void> _snapshot(Directory directory) async {
     final original = _open(active);
     try {
+      final pages =
+          original.select('PRAGMA page_count').single.values.single as int;
+      final pageSize =
+          original.select('PRAGMA page_size').single.values.single as int;
+      if (pages > _maxBytes ~/ pageSize) {
+        throw const BackupException(BackupIssue.limit);
+      }
       final copy = sqlite3.open(
         _file(directory, StorageGenerations.databaseName).path,
       );
@@ -221,6 +244,7 @@ final class BackupService {
     } finally {
       original.close();
     }
+    var total = _file(directory, StorageGenerations.databaseName).lengthSync();
     final db = _open(directory);
     try {
       for (final name in _images(db)) {
@@ -230,9 +254,11 @@ final class BackupService {
             FileSystemEntityType.directory) {
           throw const BackupException(BackupIssue.invalid);
         }
-        if (image.lengthSync() > _maxImage) {
+        final size = image.lengthSync();
+        if (size > _maxImage || size > _maxBytes - total) {
           throw const BackupException(BackupIssue.limit);
         }
+        total += size;
         final target = _file(directory, name);
         target.parent.createSync(recursive: true);
         image.copySync(target.path);
@@ -243,7 +269,8 @@ final class BackupService {
     final preferences = _file(active, StorageGenerations.preferencesName);
     if (preferences.existsSync()) {
       _regular(preferences);
-      if (preferences.lengthSync() > _maxPreferences) {
+      final size = preferences.lengthSync();
+      if (size > _maxPreferences || size > _maxBytes - total) {
         throw const BackupException(BackupIssue.limit);
       }
       preferences.copySync(

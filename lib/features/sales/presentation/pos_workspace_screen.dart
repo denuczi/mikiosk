@@ -68,6 +68,8 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   bool _draftSaving = false;
   bool _showSavedCarts = false;
   bool _checkoutOpen = false;
+  late final int _startedAt;
+  int? _acknowledgedSession;
 
   void _movePage(int direction) {
     setState(() => _offset += _pageSize * direction);
@@ -76,6 +78,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   @override
   void initState() {
     super.initState();
+    _startedAt = ref.read(applicationStartedAtProvider);
     _cart = ValueNotifier(
       DraftCart(currency: ref.read(countryPackProvider).currency),
     );
@@ -849,6 +852,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         onAction: widget.onOpenCash,
       );
     }
+    final openedAt = access.sessionOpenedAt;
     final categoryState = ref.watch(catalogCategoriesProvider);
     final pageQuery = CatalogPageQuery(
       scope: CatalogPageScope.sellable,
@@ -911,13 +915,24 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                   ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              l10n.posReady,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).hintColor,
-                                  ),
-                            ),
+                            if (openedAt != null &&
+                                openedAt < _startedAt &&
+                                _acknowledgedSession != openedAt)
+                              _RecoveredCashNotice(
+                                openedAt: openedAt,
+                                onReview: widget.onOpenCash,
+                                onContinue: () => setState(
+                                  () => _acknowledgedSession = openedAt,
+                                ),
+                              )
+                            else
+                              Text(
+                                l10n.posReady,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context).hintColor,
+                                    ),
+                              ),
                             const SizedBox(height: 12),
                             if (_showSavedCarts)
                               Expanded(
@@ -1352,4 +1367,63 @@ final class _CatalogNotice extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A recovered financial session is informational, not an automatic closing.
+final class _RecoveredCashNotice extends StatelessWidget {
+  const _RecoveredCashNotice({
+    required this.openedAt,
+    required this.onReview,
+    required this.onContinue,
+  });
+
+  final int openedAt;
+  final VoidCallback? onReview;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final local = DateTime.fromMillisecondsSinceEpoch(openedAt);
+    final material = MaterialLocalizations.of(context);
+    final date = material.formatShortDate(local);
+    final time = material.formatTimeOfDay(TimeOfDay.fromDateTime(local));
+    return DecoratedBox(
+      key: const Key('pos-recovered-cash'),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.cashRecoveredNotice('$date · $time')),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  if (onReview != null)
+                    TextButton(
+                      key: const Key('pos-recovered-cash-review'),
+                      onPressed: onReview,
+                      child: Text(l10n.cashAccessGoToCash),
+                    ),
+                  TextButton(
+                    key: const Key('pos-recovered-cash-continue'),
+                    onPressed: onContinue,
+                    child: Text(l10n.cashRecoveredContinue),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

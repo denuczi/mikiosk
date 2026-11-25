@@ -5,6 +5,7 @@ import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/sales/presentation/sales_history_screen.dart';
 import '../features/catalog/presentation/product_management_screen.dart';
+import '../features/catalog/presentation/barcode_labels_screen.dart';
 import '../features/customers/presentation/customers_screen.dart';
 import '../features/customers/domain/customer.dart';
 import '../features/sales/presentation/widgets/sale_detail_dialog.dart';
@@ -39,6 +40,7 @@ final class WorkspaceShell extends ConsumerStatefulWidget {
 enum _WorkspaceSection {
   sale,
   products,
+  labels,
   inventory,
   customers,
   history,
@@ -230,7 +232,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 ),
                               ),
                               if (_selected == _WorkspaceSection.products)
-                                const ProductManagementScreen(active: true)
+                                ProductManagementScreen(
+                                  active: true,
+                                  onOpenLabels: () =>
+                                      _select(_WorkspaceSection.labels),
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.labels)
+                                BarcodeLabelsScreen(store: widget.store)
                               else
                                 const SizedBox.shrink(),
                               if (_selected == _WorkspaceSection.inventory)
@@ -434,6 +444,15 @@ final class _WorkspaceRailState extends State<_WorkspaceRail> {
                     ),
                     const SizedBox(height: 8),
                     _RailDestination(
+                      label: l10n.labelsTitle,
+                      icon: Icons.barcode_reader,
+                      selected: selected == _WorkspaceSection.labels,
+                      expanded: expanded,
+                      key: const Key('nav-barcode-labels'),
+                      onTap: () => onSelect(_WorkspaceSection.labels),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
                       label: l10n.inventoryTitle,
                       icon: Icons.swap_vert,
                       selected: selected == _WorkspaceSection.inventory,
@@ -631,6 +650,13 @@ final class _CompactNavigation extends StatelessWidget {
       ),
     ];
     final destinations = <Widget>[
+      IconButton(
+        key: const Key('nav-barcode-labels'),
+        tooltip: l10n.labelsTitle,
+        isSelected: selected == _WorkspaceSection.labels,
+        onPressed: () => onSelect(_WorkspaceSection.labels),
+        icon: const Icon(Icons.barcode_reader),
+      ),
       IconButton(
         key: const Key('nav-inventory'),
         tooltip: l10n.inventoryTitle,

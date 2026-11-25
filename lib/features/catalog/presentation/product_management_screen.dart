@@ -27,9 +27,14 @@ import 'widgets/product_cost_history_dialog.dart';
 /// Management-only catalog surface. A saved product becomes available to the
 /// point of sale through Drift streams; this screen never touches draft sales.
 final class ProductManagementScreen extends ConsumerStatefulWidget {
-  const ProductManagementScreen({required this.active, super.key});
+  const ProductManagementScreen({
+    required this.active,
+    this.onOpenLabels,
+    super.key,
+  });
 
   final bool active;
+  final VoidCallback? onOpenLabels;
 
   @override
   ConsumerState<ProductManagementScreen> createState() =>
@@ -373,6 +378,13 @@ final class _ProductManagementScreenState
                         ],
                       ),
                     ),
+                    if (widget.onOpenLabels != null)
+                      IconButton(
+                        key: const Key('manage-open-labels'),
+                        tooltip: l10n.labelsTitle,
+                        onPressed: _busy ? null : widget.onOpenLabels,
+                        icon: const Icon(Icons.barcode_reader),
+                      ),
                     PdfExportButton(
                       compact: true,
                       enabled: !_busy,

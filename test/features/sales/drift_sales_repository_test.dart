@@ -491,11 +491,16 @@ void main() {
         drawer.open(Money(0, currency)),
         throwsA(isA<CashException>()),
       );
-      expect((await drawer.current())!.saleCount, 0);
+      final beforeRestart = (await drawer.current())!;
+      expect(beforeRestart.saleCount, 0);
       await db.close();
       open();
       final restored = await register();
       final active = (await restored.current())!;
+      expect(active.id, beforeRestart.id);
+      expect(active.openedAt, beforeRestart.openedAt);
+      expect(active.isOpen, isTrue);
+      expect(active.counted, isNull);
       expect(active.expected.minorUnits, 500);
       await expectLater(
         restored.move(

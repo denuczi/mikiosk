@@ -64,6 +64,7 @@ void main() {
                 return (
                   baseCurrency: currency,
                   openCurrency: currency,
+                  sessionOpenedAt: null,
                   availableMinor: 100000,
                   pendingReturnSaleId: null,
                   pendingCheckout: false,
@@ -253,6 +254,7 @@ void main() {
             return (
               baseCurrency: currency,
               openCurrency: currency,
+              sessionOpenedAt: null,
               availableMinor: 100000,
               pendingReturnSaleId: null,
               pendingCheckout: false,
@@ -335,6 +337,7 @@ void main() {
             return (
               baseCurrency: currency,
               openCurrency: currency,
+              sessionOpenedAt: null,
               availableMinor: 100000,
               pendingReturnSaleId: null,
               pendingCheckout: false,

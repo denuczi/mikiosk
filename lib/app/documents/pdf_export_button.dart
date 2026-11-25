@@ -145,7 +145,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         if (!mounted) {
           return;
         }
-        final path = await _savePdf(context, bytes, xlsx: true);
+        final path = await savePdfDocument(context, bytes, xlsx: true);
         if (mounted && path != null) {
           await showPdfSavedConfirmation(context, path, title: l.xlsxSaved);
         }
@@ -169,7 +169,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
             pages: [0],
             dpi: 120,
           ).first).toPng(),
-          save: (context) => _savePdf(context, bytes),
+          save: (context) => savePdfDocument(context, bytes),
           printDocument: () => Printing.layoutPdf(
             name: 'Mikiosk.pdf',
             format: documentFormat(snapshot.content),
@@ -238,16 +238,17 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
 }
 
 /// Saving and printing always use the same bytes that were previewed.
-Future<String?> _savePdf(
+Future<String?> savePdfDocument(
   BuildContext context,
   Uint8List bytes, {
   bool xlsx = false,
+  String filenamePrefix = 'mikiosk',
 }) async {
   final extension = xlsx ? "xlsx" : "pdf";
   final l = AppLocalizations.of(context)!;
   final selected = await getSaveLocation(
     suggestedName:
-        'mikiosk-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.$extension',
+        '$filenamePrefix-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.$extension',
     acceptedTypeGroups: [
       XTypeGroup(label: xlsx ? 'Excel' : 'PDF', extensions: [extension]),
     ],

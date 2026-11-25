@@ -11,6 +11,7 @@ import 'core/domain/app_preferences.dart';
 import 'features/app_settings/presentation/app_preferences_controller.dart';
 
 Future<void> main() async {
+  final startedAt = DateTime.now().millisecondsSinceEpoch;
   WidgetsFlutterBinding.ensureInitialized();
   // Product thumbnails are decoded near their display size. Cap the shared
   // image cache so a large catalog cannot retain every image on low-memory
@@ -62,6 +63,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        applicationStartedAtProvider.overrideWithValue(startedAt),
         countryPackCatalogProvider.overrideWithValue(CountryPackCatalog(pack)),
         appPreferencesControllerProvider.overrideWithValue(
           preferencesController,

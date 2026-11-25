@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -157,10 +158,17 @@ final class PdfPreviewDialog extends StatefulWidget {
     required this.raster,
     required this.save,
     required this.printDocument,
+    this.pageCount = 1,
+    this.rasterPage,
+    this.hint,
     super.key,
-  });
+  }) : assert(pageCount > 0),
+       assert(pageCount == 1 || rasterPage != null);
   final String title;
   final Future<Uint8List> Function() raster;
+  final int pageCount;
+  final Future<Uint8List> Function(int page)? rasterPage;
+  final String? hint;
   final Future<String?> Function(BuildContext context) save;
   final Future<bool> Function() printDocument;
 
@@ -173,7 +181,62 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
   bool _failed = false;
   String? _message;
   double _zoom = 1;
-  late final Future<Uint8List> _preview = Future<Uint8List>.sync(widget.raster);
+  int _page = 0;
+  bool _rasterBusy = true;
+  Uint8List? _rasterBytes;
+  late Future<Uint8List?> _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _preview = _loadPage(0);
+  }
+
+  Future<Uint8List?> _loadPage(int page) async {
+    try {
+      final bytes = await Future<Uint8List>.sync(
+        () => widget.rasterPage?.call(page) ?? widget.raster(),
+      );
+      if (mounted) {
+        _rasterBytes = bytes;
+      }
+      return bytes;
+    } catch (_) {
+      // A page can fail before the rebuilt FutureBuilder subscribes to it.
+      // Return its unavailable state instead of an unhandled async error.
+      return null;
+    } finally {
+      if (mounted) {
+        setState(() => _rasterBusy = false);
+      }
+    }
+  }
+
+  void _evictPage() {
+    final bytes = _rasterBytes;
+    _rasterBytes = null;
+    if (bytes != null) {
+      unawaited(MemoryImage(bytes).evict());
+    }
+  }
+
+  void _selectPage(int page) {
+    if (_busy || _rasterBusy || page < 0 || page >= widget.pageCount) {
+      return;
+    }
+    _evictPage();
+    setState(() {
+      _page = page;
+      _rasterBusy = true;
+      _preview = _loadPage(page);
+    });
+  }
+
+  @override
+  void dispose() {
+    _evictPage();
+    super.dispose();
+  }
 
   Future<void> _save() async {
     if (_busy) {
@@ -288,7 +351,39 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    Text(l.pdfFirstPage, style: theme.textTheme.labelMedium),
+                    if (widget.pageCount > 1)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const Key('pdf-preview-previous'),
+                            tooltip: l.catalogPreviousPage,
+                            onPressed: _busy || _rasterBusy || _page == 0
+                                ? null
+                                : () => _selectPage(_page - 1),
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Text(l.catalogPageLabel(_page + 1, widget.pageCount)),
+                          IconButton(
+                            key: const Key('pdf-preview-next'),
+                            tooltip: l.catalogNextPage,
+                            onPressed:
+                                _busy ||
+                                    _rasterBusy ||
+                                    _page + 1 >= widget.pageCount
+                                ? null
+                                : () => _selectPage(_page + 1),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        widget.rasterPage == null
+                            ? l.pdfFirstPage
+                            : l.catalogPageLabel(1, 1),
+                        style: theme.textTheme.labelMedium,
+                      ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -312,7 +407,7 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                FutureBuilder<Uint8List>(
+                FutureBuilder<Uint8List?>(
                   future: _preview,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
@@ -337,7 +432,7 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
                           child: Image.memory(
                             bytes,
                             fit: BoxFit.fitWidth,
-                            gaplessPlayback: true,
+                            gaplessPlayback: false,
                             errorBuilder: (context, error, stack) => Padding(
                               padding: const EdgeInsets.all(16),
                               child: Text(
@@ -367,7 +462,7 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l.pdfPreviewHint,
+            widget.hint ?? l.pdfPreviewHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

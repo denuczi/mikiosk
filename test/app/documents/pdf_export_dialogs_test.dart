@@ -221,6 +221,74 @@ void main() {
     },
   );
 
+  testWidgets('raster failures stay local during navigation and after close', (
+    tester,
+  ) async {
+    final calls = <int>[];
+    final secondPage = Completer<Uint8List>();
+    final thirdPage = Completer<Uint8List>();
+    Future<Uint8List> raster(int page) {
+      calls.add(page);
+      if (page == 0) {
+        throw StateError('Synchronous raster failure');
+      }
+      return page == 1 ? secondPage.future : thirdPage.future;
+    }
+
+    await tester.pumpWidget(
+      _app(
+        (context) => TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => PdfPreviewDialog(
+              title: 'Labels',
+              raster: () => raster(0),
+              rasterPage: raster,
+              pageCount: 3,
+              save: (_) async => null,
+              printDocument: () async => false,
+            ),
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final next = find.byKey(const Key('pdf-preview-next'));
+    final previous = find.byKey(const Key('pdf-preview-previous'));
+    final l = AppLocalizations.of(tester.element(next))!;
+    expect(calls, [0]);
+    expect(find.text(l.pdfPreviewFailed), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pump();
+    expect(calls, [0, 1]);
+    expect(tester.widget<IconButton>(next).onPressed, isNull);
+    expect(tester.widget<IconButton>(previous).onPressed, isNull);
+    secondPage.completeError(StateError('Asynchronous raster failure'));
+    await tester.pumpAndSettle();
+    expect(find.text(l.pdfPreviewFailed), findsOneWidget);
+    expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(previous).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pump();
+    expect(calls, [0, 1, 2]);
+    final close = find.text(l.close);
+    await tester.ensureVisible(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byType(PdfPreviewDialog), findsNothing);
+    thirdPage.completeError(StateError('Raster failed after close'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('nested detail displays confirmation above the detail dialog', (
     tester,
   ) async {

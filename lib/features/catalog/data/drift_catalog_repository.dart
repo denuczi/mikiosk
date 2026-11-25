@@ -5,6 +5,8 @@ import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
+import '../domain/barcode_labels.dart';
+import '../domain/catalog_barcode.dart';
 import '../domain/catalog_models.dart';
 import '../domain/catalog_repository.dart';
 import '../domain/stock_quantity.dart';
@@ -13,7 +15,8 @@ import '../domain/product_cost_history.dart';
 /// Converts domain commands to versioned SQLite writes. Product and barcode
 /// changes share one transaction; a conflicting barcode never creates a
 /// partially persisted product.
-final class DriftCatalogRepository implements CatalogRepository {
+final class DriftCatalogRepository
+    implements CatalogRepository, BarcodeLabelRepository {
   const DriftCatalogRepository(
     this._database,
     this._ids, {
@@ -117,6 +120,106 @@ final class DriftCatalogRepository implements CatalogRepository {
         .getSingleOrNull();
     return row == null ? null : _pageItem(row);
   }
+
+  @override
+  Future<List<CatalogItem>> loadLabelProducts(List<String> ids) =>
+      _database.transaction(() async {
+        _validateLabelIds(ids);
+        await requireCurrencyEpoch(_database, _currencyEpoch);
+        final items = <CatalogItem>[];
+        for (final id in ids) {
+          final item = await findSellableById(id);
+          if (item == null) {
+            throw const CatalogException(CatalogErrorCode.staleRecord);
+          }
+          items.add(item);
+        }
+        return List.unmodifiable(items);
+      });
+
+  void _validateLabelIds(List<String> ids) {
+    if (ids.isEmpty ||
+        ids.length > maxLabelProducts ||
+        ids.toSet().length != ids.length) {
+      throw ArgumentError('Invalid label product selection');
+    }
+  }
+
+  Future<bool> _barcodeWasUsed(String value) async =>
+      await (_database.select(_database.catalogBarcodes)
+            ..where((row) => row.value.equals(value))
+            ..limit(1))
+          .getSingleOrNull() !=
+      null;
+
+  Future<List<String>> _unusedInternalBarcodes(int count) async {
+    final codes = <String>{};
+    for (var attempt = 0; attempt < 32 && codes.length < count; attempt++) {
+      // A bounded IN query checks retired and live codes in one pass without
+      // adding an index that would invalidate existing v23 backup signatures.
+      final candidates = <String>{};
+      for (var index = codes.length; index < count; index++) {
+        candidates.add(newInternalBarcode());
+      }
+      candidates.removeAll(codes);
+      if (candidates.isEmpty) continue;
+      final existing = await _database
+          .customSelect(
+            'SELECT DISTINCT value FROM catalog_barcodes WHERE value IN '
+            '(${List.filled(candidates.length, '?').join(',')})',
+            variables: candidates.map(Variable.withString).toList(),
+            readsFrom: {_database.catalogBarcodes},
+          )
+          .get();
+      candidates.removeAll(existing.map((row) => row.read<String>('value')));
+      codes.addAll(candidates);
+    }
+    if (codes.length != count) {
+      throw const CatalogException(CatalogErrorCode.duplicateBarcode);
+    }
+    return codes.toList(growable: false);
+  }
+
+  @override
+  Future<List<CatalogItem>> generateMissingLabelCodes(
+    List<String> ids, {
+    required String deviceId,
+    required int timestampUtcMs,
+  }) => _database.transaction(() async {
+    final items = await loadLabelProducts(ids);
+    final missing = items.where((item) => item.barcode == null).toList();
+    final codes = await _unusedInternalBarcodes(missing.length);
+    for (var index = 0; index < missing.length; index++) {
+      final item = missing[index];
+      final code = codes[index];
+      final updated =
+          await (_database.update(_database.catalogProducts)..where(
+                (row) =>
+                    row.id.equals(item.id) &
+                    row.rowVersion.equals(item.rowVersion) &
+                    row.deletedAt.isNull() &
+                    row.isActive.equals(true),
+              ))
+              .write(
+                CatalogProductsCompanion(
+                  updatedAt: Value(timestampUtcMs),
+                  deviceId: Value(deviceId),
+                  rowVersion: Value(item.rowVersion + 1),
+                ),
+              );
+      if (updated != 1) {
+        throw const CatalogException(CatalogErrorCode.staleRecord);
+      }
+      await _insertBarcode(
+        item.id,
+        code,
+        deviceId,
+        timestampUtcMs,
+        historicalChecked: true,
+      );
+    }
+    return loadLabelProducts(ids);
+  });
 
   ({String sql, List<Variable<Object>> variables}) _pagePredicate(
     CatalogPageQuery query,
@@ -977,8 +1080,16 @@ final class DriftCatalogRepository implements CatalogRepository {
     String productId,
     String barcode,
     String deviceId,
-    int timestampUtcMs,
-  ) async {
+    int timestampUtcMs, {
+    bool historicalChecked = false,
+  }) async {
+    // Reserve the internal namespace across active and retired labels. A
+    // previously printed internal code must not silently identify another item.
+    if (!historicalChecked &&
+        isInternalBarcode(barcode) &&
+        await _barcodeWasUsed(barcode)) {
+      throw const CatalogException(CatalogErrorCode.duplicateBarcode);
+    }
     await _database
         .into(_database.catalogBarcodes)
         .insert(
@@ -986,12 +1097,7 @@ final class DriftCatalogRepository implements CatalogRepository {
             id: _ids.next(),
             productId: productId,
             value: barcode,
-            symbology: switch (barcode.length) {
-              8 when RegExp(r'^\d+$').hasMatch(barcode) => 'EAN8',
-              12 when RegExp(r'^\d+$').hasMatch(barcode) => 'UPCA',
-              13 when RegExp(r'^\d+$').hasMatch(barcode) => 'EAN13',
-              _ => 'CODE128',
-            },
+            symbology: catalogBarcodeKind(barcode).storageCode,
             deviceId: deviceId,
             createdAt: timestampUtcMs,
             updatedAt: timestampUtcMs,

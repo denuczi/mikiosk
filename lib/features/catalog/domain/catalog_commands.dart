@@ -7,6 +7,7 @@ import '../../../core/domain/clock.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
+import 'catalog_barcode.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
 import 'stock_quantity.dart';
@@ -162,7 +163,9 @@ final class CatalogCommands {
       throw const CatalogException(CatalogErrorCode.invalidCategory);
     }
     final barcode = input.barcode?.trim();
-    if (barcode != null && barcode.isNotEmpty && !_validBarcode(barcode)) {
+    if (barcode != null &&
+        barcode.isNotEmpty &&
+        !isValidCatalogBarcode(barcode)) {
       throw const CatalogException(CatalogErrorCode.invalidBarcode);
     }
     final unit = input.unit ?? fallbackUnit ?? QuantityUnit.each;
@@ -218,24 +221,5 @@ final class CatalogCommands {
       throw const CatalogException(CatalogErrorCode.invalidName);
     }
     return name;
-  }
-
-  /// Numeric EAN-8, UPC-A and EAN-13 use a check digit. Other printable ASCII
-  /// values are accepted as Code 128 (the scanner is responsible for decoding).
-  static bool _validBarcode(String value) {
-    if (value.length > 64 || value.isEmpty) return false;
-    if (!RegExp(r'^[\x20-\x7E]+$').hasMatch(value)) return false;
-    if (!RegExp(r'^\d+$').hasMatch(value)) return true;
-    if (value.length != 8 && value.length != 12 && value.length != 13) {
-      return true; // Store-generated and supplier-specific numeric labels.
-    }
-    var weightedSum = 0;
-    for (var index = value.length - 2; index >= 0; index--) {
-      final digit = int.parse(value[index]);
-      final fromRight = value.length - 2 - index;
-      weightedSum += digit * (fromRight.isEven ? 3 : 1);
-    }
-    final expected = (10 - weightedSum % 10) % 10;
-    return expected == int.parse(value[value.length - 1]);
   }
 }

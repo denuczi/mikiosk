@@ -10,6 +10,7 @@ import '../features/app_settings/presentation/app_preferences_controller.dart';
 import '../features/catalog/data/drift_catalog_repository.dart';
 import '../features/catalog/data/file_selector_product_image_picker.dart';
 import '../features/catalog/data/product_image_store.dart';
+import '../features/catalog/domain/barcode_labels.dart';
 import '../features/catalog/domain/catalog_commands.dart';
 import '../features/catalog/domain/catalog_models.dart';
 import '../features/catalog/domain/catalog_repository.dart';
@@ -105,7 +106,9 @@ final productImageStoreProvider = FutureProvider<ProductImageStore>((
     // Only portable references are needed for recovery; avoid loading every
     // product field into memory on startup.
     final rows = await database
-        .customSelect('SELECT image_path FROM catalog_products')
+        .customSelect(
+          'SELECT DISTINCT image_path FROM catalog_products WHERE image_path IS NOT NULL',
+        )
         .get();
     await store.sweepOrphans(
       rows
@@ -175,6 +178,15 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
     const UuidV7Generator(),
   ),
 );
+
+final barcodeLabelRepositoryProvider =
+    Provider.family<BarcodeLabelRepository, int>(
+      (ref, epoch) => DriftCatalogRepository(
+        ref.watch(appDatabaseProvider),
+        const UuidV7Generator(),
+        currencyEpoch: epoch,
+      ),
+    );
 
 final inventoryHistoryRepositoryProvider = Provider<InventoryHistoryRepository>(
   (ref) => DriftInventoryHistoryRepository(ref.watch(appDatabaseProvider)),
@@ -390,11 +402,17 @@ final saleReturnRepositoryProvider = Provider<SaleReturnRepository>(
   ),
 );
 
+/// Captured at bootstrap, before the database or any cash session is opened.
+final applicationStartedAtProvider = Provider<int>(
+  (ref) => DateTime.now().millisecondsSinceEpoch,
+);
+
 /// Read once when entering a transactional workspace; invalidated on navigation
 /// and after return dialogs. Never subscribe to the product catalog to check cash.
 typedef CashAccess = ({
   Currency baseCurrency,
   Currency? openCurrency,
+  int? sessionOpenedAt,
   int availableMinor,
   String? pendingReturnSaleId,
   bool pendingCheckout,
@@ -409,6 +427,7 @@ final cashAccessProvider = FutureProvider.autoDispose<CashAccess>((ref) async {
   return (
     baseCurrency: currency,
     openCurrency: session?.currency,
+    sessionOpenedAt: session?.openedAt,
     availableMinor: session?.expected.minorUnits ?? 0,
     pendingReturnSaleId: pending,
     pendingCheckout: pending == null && await cash.hasPendingCheckout(),

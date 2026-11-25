@@ -528,3 +528,13 @@ New measured selling units are gram, pound, ounce (mass), milliliter, US gallon,
 ## Stage 14: complete local backup and restore
 
 See [BACKUP_RESTORE.md](BACKUP_RESTORE.md). The database remains schema v23. A separate storage control database selects a validated generation on restart. The backup includes SQLite, referenced product images and preferences. Factory reset is a destructive operation with two localized confirmations; pending checkout and return attempts block replacement. External backups are not deleted. Verify migration/backup tests and actual desktop restart behavior before release.
+
+
+## Stage 15 — release readiness (targeted source pass)
+
+- Preserve accounting cash sessions on process exit; show the previous opening date/time and review/continue actions when POS resumes a pre-start session. Pending checkout/return recovery still takes precedence.
+- Bound preference reads, recover interrupted Windows replacement with a stable recovery file and prevent notifier updates after disposal. Preserve SQLite v23 and dependency pins.
+- Enforce backup size limits during snapshot, limit foreign-key violation materialization and filter distinct image paths for orphan sweep.
+- Fix Windows executable-relative Flutter data loading, COM lifetime, message loop error handling and missing-engine font refresh.
+- Manual GitHub Actions Windows x64 MSIX packaging uses MakeAppx and the exact Partner Center product identity. Store package version is independent of Dart version until a release decision. No signing secret or automatic publication.
+- See `RELEASE_READINESS.md`, `WINDOWS_STORE.md` and the publisher-review `PRIVACY_POLICY.md` draft. Flutter/Windows QA and 4 GB profiling remain release gates.

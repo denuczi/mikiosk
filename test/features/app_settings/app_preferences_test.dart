@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/features/app_settings/domain/app_preferences_repository.dart';
 import 'package:mikiosk/core/domain/app_preferences.dart';
@@ -7,6 +9,7 @@ final class _InMemoryRepository implements AppPreferencesRepository {
   AppPreferences value = const AppPreferences();
   bool failWrites = false;
   int writes = 0;
+  Completer<void>? writeGate;
 
   @override
   Future<AppPreferences> load() async => value;
@@ -15,6 +18,8 @@ final class _InMemoryRepository implements AppPreferencesRepository {
   Future<void> save(AppPreferences preferences) async {
     if (failWrites) throw StateError('Simulated disk failure');
     writes++;
+    final gate = writeGate;
+    if (gate != null) await gate.future;
     value = preferences;
   }
 }
@@ -88,6 +93,25 @@ void main() {
     await controller.update((p) => p.copyWith(theme: AppThemePreference.dark));
     expect(controller.value.theme, AppThemePreference.dark);
     expect(storage.writes, 1);
+  });
+
+  test('an in-flight write does not notify a disposed controller', () async {
+    final gate = Completer<void>();
+    final storage = _InMemoryRepository()..writeGate = gate;
+    final controller = AppPreferencesController(repository: storage);
+    final pending = controller.update(
+      (p) => p.copyWith(theme: AppThemePreference.dark),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(storage.writes, 1);
+    controller.dispose();
+    gate.complete();
+    await pending;
+    expect(storage.value.theme, AppThemePreference.dark);
+    await expectLater(
+      controller.update((p) => p.copyWith(theme: AppThemePreference.light)),
+      throwsStateError,
+    );
   });
 
   test('corrupted preferences remain protected until explicit reset', () async {

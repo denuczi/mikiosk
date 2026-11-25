@@ -35,6 +35,8 @@ void main() {
     double scale = 1,
     List<CatalogItem> items = const [],
     bool Function()? cashOpen,
+    int? sessionOpenedAt,
+    int? startedAt,
     VoidCallback? onOpenCash,
     VoidCallback? onCatalogRead,
     String? pendingReturnSaleId,
@@ -69,12 +71,15 @@ void main() {
       ProviderScope(
         overrides: [
           countryPackProvider.overrideWithValue(pack),
+          if (startedAt != null)
+            applicationStartedAtProvider.overrideWithValue(startedAt),
           draftRepositoryProvider.overrideWith((ref) => drafts),
           cashAccessProvider.overrideWith((ref) async {
             final currency = ref.watch(countryPackProvider).currency;
             return (
               baseCurrency: currency,
               openCurrency: (cashOpen?.call() ?? true) ? currency : null,
+              sessionOpenedAt: sessionOpenedAt,
               availableMinor: 100000,
               pendingReturnSaleId: pendingReturnSaleId,
               pendingCheckout: false,
@@ -128,6 +133,41 @@ void main() {
     await tester.pumpAndSettle();
     return drafts;
   }
+
+  testWidgets('recovered cash session can be reviewed or continued', (
+    tester,
+  ) async {
+    var reviews = 0;
+    await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      sessionOpenedAt: 1795262400000,
+      startedAt: 1795262500000,
+      onOpenCash: () => reviews++,
+    );
+    expect(find.byKey(const Key('pos-recovered-cash')), findsOneWidget);
+    expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pos-recovered-cash-review')));
+    expect(reviews, 1);
+    await tester.tap(find.byKey(const Key('pos-recovered-cash-continue')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pos-recovered-cash')), findsNothing);
+    expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new cash session does not show the recovery notice', (
+    tester,
+  ) async {
+    await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      sessionOpenedAt: 1795262500001,
+      startedAt: 1795262500000,
+    );
+    expect(find.byKey(const Key('pos-recovered-cash')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'closed drawer hides catalog and carts, then restores the draft',

@@ -1,0 +1,11 @@
+# Mikiosk privacy policy — draft for publisher review
+
+This draft must be reviewed by the publisher, dated and published at a publicly accessible HTTPS URL before Store submission. It describes the current local-first application; it does not replace the business operator's obligations concerning customer data.
+
+Mikiosk is a local point-of-sale and retail management application. It does not require a Mikiosk account or a remote Mikiosk server to operate. The application stores business records (including products, inventory, prices, sales, cash, expenses, customer names and contact details, financial records, images and preferences) on the device. It uses these records for the functions the operator chooses. There is no application-level analytics or advertising integration in the reviewed source. Operating system services, Store installation and updates, printers or locations selected by the operator may have their own policies.
+
+Backups and PDF/XLSX exports can include business and personal information. The application does not encrypt them. The operator chooses their storage or sharing location and should restrict access, maintain secure external backups, and avoid sharing customer details unnecessarily. Windows or Linux disk encryption and account protections are separate from the application. A backup integrity hash detects accidental corruption, not malicious modification or authenticity.
+
+The operator can manage records in the application, export data, and reset the application after double confirmation. Reset removes managed local data and internal recovery backups on restart; it does not delete previously exported or independently copied files, nor is it a forensic secure erase. Some accounting records remain historical until a factory reset; applicable retention and deletion requirements remain the operator's responsibility. Removing the application may remove or leave local data depending on the distribution and platform; create and verify an external backup before uninstalling.
+
+For privacy or application support questions, contact info@sanguina.com.ar. The publisher must update this policy if the application begins to transmit data, integrates analytics, adds cloud synchronization, or otherwise changes its processing.

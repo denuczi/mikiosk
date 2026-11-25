@@ -14,16 +14,18 @@ final class AppPreferencesController extends ValueNotifier<AppPreferences> {
   final AppPreferencesRepository? repository;
   bool readFailure;
   Future<void> _pending = Future<void>.value();
+  bool _disposed = false;
 
   Future<void> update(AppPreferences Function(AppPreferences) change) {
     final Future<void> result = _pending.then<void>((_) async {
+      if (_disposed) throw StateError('Preferences controller is disposed');
       if (readFailure) {
         throw StateError('Preferences must be recovered before updating');
       }
       final next = change(value);
       if (next == value) return;
       await repository?.save(next);
-      value = next;
+      if (!_disposed) value = next;
     });
     _pending = result.then(
       (_) {},
@@ -34,15 +36,24 @@ final class AppPreferencesController extends ValueNotifier<AppPreferences> {
 
   Future<void> resetCorruptPreferences() {
     final Future<void> result = _pending.then<void>((_) async {
+      if (_disposed) throw StateError('Preferences controller is disposed');
       const defaults = AppPreferences();
       await repository?.save(defaults);
-      value = defaults;
-      readFailure = false;
+      if (!_disposed) {
+        readFailure = false;
+        value = defaults;
+      }
     });
     _pending = result.then(
       (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );
     return result;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

@@ -1,5 +1,74 @@
 {
   "@@locale": "en",
+  "labelsTitle": "Product labels",
+  "labelsDescription": "Create, manage and print scannable labels for your catalog.",
+  "labelsFindProducts": "Find products",
+  "labelsSelected": "Selected products",
+  "labelsMissingCode": "No barcode",
+  "labelsAdd": "Add to labels",
+  "labelsNoProducts": "No active products match the search.",
+  "labelsEmptySelection": "Select products to prepare a print job.",
+  "labelsClear": "Clear selection",
+  "labelsGenerateMissing": "Generate missing codes",
+  "labelsGenerateCode": "Generate internal barcode",
+  "labelsCodesSaved": "Missing barcodes saved in the catalog.",
+  "labelsCatalogChanged": "Could not read or update the catalog. Refresh the selection and try again.",
+  "labelsLimit": "Maximum 100 products and 1,000 labels per job.",
+  "labelsInvalidLayout": "Check the dimensions, margins, starting position and limit of 200 pages.",
+  "labelsDoesNotFit": "The barcode or content does not fit. Increase the label size or hide optional details:",
+  "labelsPreviewFailed": "Could not prepare the labels. Check the selection and try again.",
+  "labelsMissingNow": "A selected product has no saved barcode. Generate a code before printing:",
+  "labelsPriceFailed": "Could not calculate the regular price. Review the product and tax rules:",
+  "labelsCopies": "Number of labels",
+  "labelsFewer": "Fewer labels",
+  "labelsMore": "More labels",
+  "labelsRemove": "Remove product",
+  "labelsApply": "Apply",
+  "labelsFirstPage": "Return to first page",
+  "labelsPrintSettings": "Print format",
+  "labelsPaper": "Paper",
+  "labelsLetter": "Letter",
+  "labelsRoll": "Label roll (one per page)",
+  "labelsSize": "Label size",
+  "labelsWidth": "Width (mm)",
+  "labelsHeight": "Height (mm)",
+  "labelsMargin": "Horizontal margin (mm)",
+  "labelsGap": "Horizontal gap (mm)",
+  "labelsVerticalMargin": "Vertical margin (mm)",
+  "labelsVerticalGap": "Vertical gap (mm)",
+  "labelsFirstSlot": "First label position",
+  "labelsFirstSlotHint": "Start at 1 for a new sheet. Positions are counted from left to right, top to bottom.",
+  "labelsContent": "Label content",
+  "labelsShowName": "Product name",
+  "labelsShowStore": "Business name",
+  "labelsShowPrice": "Regular price",
+  "labelsShowUnit": "Selling unit",
+  "labelsPriceHint": "Includes applicable tax, without promotions or coupons. Reprint after price changes.",
+  "labelsPrintScale": "Use matching paper and print at actual size (100%). Test one label with your scanner before printing a batch.",
+  "labelsShortened": "Some names were shortened to fit. Codes and prices remain complete.",
+  "labelsUnsupportedGlyphs": "Some characters are shown as Unicode codes because the bundled font does not cover them.",
+  "labelsCount": "{products} products · {copies} labels",
+  "labelsLayoutSummary": "{capacity} per page · {pages} pages",
+  "@labelsCount": {
+    "placeholders": {
+      "products": {
+        "type": "int"
+      },
+      "copies": {
+        "type": "int"
+      }
+    }
+  },
+  "@labelsLayoutSummary": {
+    "placeholders": {
+      "capacity": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
   "appName": "Mikiosk",
   "introTitle": "Create your local store",
   "introCaption": "Your data stays on this computer. No internet connection or account is required.",
@@ -1212,5 +1281,16 @@
   "backupRestoring": "Validating the backup and preparing the restore. Do not close Mikiosk.",
   "backupResetting": "Preparing the reset. Do not close Mikiosk.",
   "backupClosingTitle": "Closing Mikiosk",
-  "backupClosing": "The change is staged. Connections are closing; reopen Mikiosk after it closes."
+  "backupClosing": "The change is staged. Connections are closing; reopen Mikiosk after it closes.",
+  "cashRecoveredNotice": "A cash session opened on {date} is still active. Review it or continue selling.",
+  "cashRecoveredContinue": "Continue selling",
+  "@cashRecoveredNotice": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "appPrivacyTitle": "Privacy and local data",
+  "appPrivacyNotice": "Mikiosk stores business and customer data on this device. The app does not require an account or send these records to a Mikiosk server. Backups and exported documents may contain personal data and are not encrypted by Mikiosk. Protect the files and use Settings to reset local data. External copies must be removed separately."
 }
