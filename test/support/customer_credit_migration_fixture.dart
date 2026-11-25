@@ -123,6 +123,7 @@ void removeV19Cash(Database db) {
 
 /// Remove only v20 objects when constructing historical test fixtures.
 void removeV20Expenses(Database db) {
+  removeV22Returns(db);
   final triggers = db.select(
     "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'expense_*'",
   );
@@ -132,4 +133,24 @@ void removeV20Expenses(Database db) {
   db.execute('DROP TABLE IF EXISTS expense_cash_links');
   db.execute('DROP TABLE IF EXISTS expense_records');
   db.execute('DROP TABLE IF EXISTS expense_categories');
+}
+
+/// Remove v22-only objects before testing older schemas.
+void removeV22Returns(Database db) {
+  final triggers = db.select(
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'return_*'",
+  );
+  for (final row in triggers) {
+    db.execute('DROP TRIGGER "${row['name']}"');
+  }
+  for (final table in [
+    'sale_return_attempts',
+    'sale_return_stock_links',
+    'sale_return_cash_links',
+    'sale_return_payments',
+    'sale_return_lines',
+    'sale_returns',
+  ]) {
+    db.execute('DROP TABLE IF EXISTS $table');
+  }
 }

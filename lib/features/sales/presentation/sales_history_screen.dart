@@ -12,17 +12,23 @@ import 'widgets/sale_detail_dialog.dart';
 
 const _pageSize = 50;
 
+enum _ReturnDestination { cash, settings, pos }
+
 /// The cursor, not the complete ledger, is retained between pages.
 final class SalesHistoryScreen extends ConsumerStatefulWidget {
   const SalesHistoryScreen({
     required this.storeId,
     this.customerId,
     this.customerName,
+    this.onOpenCash,
+    this.onOpenSettings,
+    this.onOpenPos,
     super.key,
   });
   final String storeId;
   final String? customerId;
   final String? customerName;
+  final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
 
   @override
   ConsumerState<SalesHistoryScreen> createState() => _SalesHistoryScreenState();
@@ -33,6 +39,9 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   SaleHistoryCursor? _before;
   SaleHistoryFilter _filter = const SaleHistoryFilter();
   late Future<List<SaleHistoryEntry>> _page = _load();
+  late Future<String?> _pending = ref
+      .read(saleReturnRepositoryProvider)
+      .pendingSaleId();
 
   Future<List<SaleHistoryEntry>> _load() => ref
       .read(salesRepositoryProvider)
@@ -48,6 +57,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     _previous.clear();
     _before = null;
     _page = _load();
+    _pending = ref.read(saleReturnRepositoryProvider).pendingSaleId();
   });
 
   void _applyFilter(SaleHistoryFilter filter) {
@@ -66,16 +76,44 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     _page = _load();
   });
 
-  void _open(SaleHistoryEntry entry) {
+  Future<void> _open(String saleId) async {
     final repository = ref.read(salesRepositoryProvider);
-    showDialog<void>(
+    final returns = ref.read(saleReturnRepositoryProvider);
+    final destination = await showDialog<_ReturnDestination>(
       context: context,
       builder: (context) => SaleDetailDialog(
         repository: repository,
         storeId: widget.storeId,
-        saleId: entry.id,
+        saleId: saleId,
+        returns: returns,
+        onOpenCash: widget.onOpenCash == null
+            ? null
+            : () => Navigator.of(context).pop(_ReturnDestination.cash),
+        onOpenSettings: widget.onOpenSettings == null
+            ? null
+            : () => Navigator.of(context).pop(_ReturnDestination.settings),
+        onOpenPos: widget.onOpenPos == null
+            ? null
+            : () => Navigator.of(context).pop(_ReturnDestination.pos),
       ),
     );
+    if (!mounted) return;
+    if (destination == _ReturnDestination.cash) {
+      widget.onOpenCash?.call();
+      return;
+    }
+    if (destination == _ReturnDestination.pos) {
+      widget.onOpenPos?.call();
+      return;
+    }
+    if (destination == _ReturnDestination.settings) {
+      widget.onOpenSettings?.call();
+      return;
+    }
+    setState(() {
+      _page = _load();
+      _pending = ref.read(saleReturnRepositoryProvider).pendingSaleId();
+    });
   }
 
   @override
@@ -120,6 +158,21 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          FutureBuilder<String?>(
+            future: _pending,
+            builder: (context, snapshot) {
+              final id = snapshot.data;
+              if (id == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: OutlinedButton.icon(
+                  onPressed: () => _open(id),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(l10n.returnResume),
+                ),
+              );
+            },
+          ),
           SalesHistoryFilters(onChanged: _applyFilter),
           const SizedBox(height: 16),
           Expanded(
@@ -165,7 +218,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                                   const SizedBox(height: 8),
                               itemBuilder: (context, index) => _SaleRow(
                                 entry: visible[index],
-                                onTap: () => _open(visible[index]),
+                                onTap: () => _open(visible[index].id),
                               ),
                             ),
                     ),
@@ -249,6 +302,15 @@ final class _SaleRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (entry.hasReturns)
+                      Text(
+                        entry.cancelled
+                            ? l10n.returnCancelled
+                            : entry.fullyReturned
+                            ? l10n.returnComplete
+                            : l10n.returnPartial,
+                        style: theme.textTheme.labelMedium,
+                      ),
                     if (entry.credit.minorUnits > 0)
                       Text(
                         l10n.checkoutCredit,
@@ -269,6 +331,12 @@ final class _SaleRow extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (entry.hasReturns)
+                      Text(
+                        '${l10n.returnRemainingValue}: ${money.formatWithCode(entry.total - entry.refunded)}',
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     if (entry.credit.minorUnits > 0)
                       Text(
                         '${l10n.checkoutCreditDue}: ${money.formatWithCode(entry.credit)}',

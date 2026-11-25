@@ -474,8 +474,11 @@ SELECT s.id,s.currency_code,s.fraction_digits,s.opening_minor+t.cash_sales+t.dep
     final pending =
         await _db
             .customSelect(
-              "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' LIMIT 1",
-              variables: [Variable.withString(_store.id)],
+              "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' UNION ALL SELECT 1 FROM sale_return_attempts WHERE store_id=? AND state='open' LIMIT 1",
+              variables: [
+                Variable.withString(_store.id),
+                Variable.withString(_store.id),
+              ],
             )
             .getSingleOrNull() !=
         null;

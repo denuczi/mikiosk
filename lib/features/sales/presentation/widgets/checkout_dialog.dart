@@ -44,6 +44,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   bool _stockFailed = false;
   bool _cashClosed = false;
   bool _cashCapacity = false;
+  bool _returnPending = false;
   bool _replacing = false;
   Customer? _customer;
 
@@ -95,12 +96,14 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
       _stockFailed = false;
       _cashClosed = false;
       _cashCapacity = false;
+      _returnPending = false;
     });
     try {
       await action();
     } on CheckoutException catch (error) {
       if (mounted) {
         _failed = true;
+        _returnPending = error.reason == CheckoutFailure.pendingReturn;
         _cashClosed = error.reason == CheckoutFailure.cashSessionRequired;
         _cashCapacity = error.reason == CheckoutFailure.cashSessionCapacity;
         _stockFailed =
@@ -325,7 +328,9 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
               if (_failed) ...[
                 const SizedBox(height: 12),
                 Text(
-                  _cashClosed
+                  _returnPending
+                      ? l10n.returnPendingOther
+                      : _cashClosed
                       ? l10n.cashRequiredForSale
                       : _cashCapacity
                       ? l10n.cashCapacity

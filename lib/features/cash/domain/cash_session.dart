@@ -58,6 +58,7 @@ final class CashMovement {
     this.reason,
     this.recordedAt, {
     this.expenseSequence,
+    this.saleReturnId,
   });
   final int id;
   final CashMovementKind kind;
@@ -65,6 +66,7 @@ final class CashMovement {
   final String reason;
   final int recordedAt;
   final int? expenseSequence;
+  final String? saleReturnId;
 }
 
 final class CashSale {

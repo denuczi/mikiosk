@@ -29,28 +29,35 @@ final class DriftInventoryHistoryRepository
     final clauses = <String>['1 = 1'];
     final variables = <Variable<Object>>[];
     if (productId != null) {
-      clauses.add('product_id = ?');
+      clauses.add('m.product_id = ?');
       variables.add(Variable.withString(productId));
     }
     if (kind != null) {
       clauses.add('m.kind = ?');
       variables.add(
         Variable.withString(
-          kind == InventoryMovementKind.receipt ? 'adjustment' : kind.name,
+          kind == InventoryMovementKind.receipt ||
+                  kind == InventoryMovementKind.saleReturn
+              ? 'adjustment'
+              : kind.name,
         ),
       );
       if (kind == InventoryMovementKind.receipt) {
         clauses.add("d.operation = 'receipt'");
+      } else if (kind == InventoryMovementKind.saleReturn) {
+        clauses.add("rl.return_id IS NOT NULL");
       } else if (kind == InventoryMovementKind.adjustment) {
-        clauses.add("(d.operation IS NULL OR d.operation = 'adjustment')");
+        clauses.add(
+          "(d.operation IS NULL OR d.operation = 'adjustment') AND rl.return_id IS NULL",
+        );
       }
     }
     if (fromUtcMs != null) {
-      clauses.add('recorded_at >= ?');
+      clauses.add('m.recorded_at >= ?');
       variables.add(Variable.withInt(fromUtcMs));
     }
     if (untilUtcMs != null) {
-      clauses.add('recorded_at < ?');
+      clauses.add('m.recorded_at < ?');
       variables.add(Variable.withInt(untilUtcMs));
     }
     if (beforeId != null) {
@@ -69,10 +76,10 @@ final class DriftInventoryHistoryRepository
     final rows = await _database
         .customSelect(
           'SELECT m.id, m.product_id, m.product_name, m.unit_code, '
-          'm.previous_steps, m.resulting_steps, m.recorded_at, m.device_id, m.sale_id, d.reason, '
-          "CASE WHEN d.operation = 'receipt' THEN 'receipt' ELSE m.kind END AS effective_kind "
+          'm.previous_steps, m.resulting_steps, m.recorded_at, m.device_id, COALESCE(m.sale_id,r.sale_id) AS sale_id, d.reason, '
+          "CASE WHEN rl.return_id IS NOT NULL THEN 'saleReturn' WHEN d.operation = 'receipt' THEN 'receipt' ELSE m.kind END AS effective_kind "
           'FROM inventory_movements m LEFT JOIN inventory_adjustment_details d '
-          'ON d.movement_id = m.id WHERE ${clauses.join(' AND ')} '
+          'ON d.movement_id = m.id LEFT JOIN sale_return_stock_links rl ON rl.movement_id=m.id LEFT JOIN sale_returns r ON r.id=rl.return_id WHERE ${clauses.join(' AND ')} '
           'ORDER BY m.id DESC LIMIT ?',
           variables: [...variables, Variable.withInt(limit)],
         )

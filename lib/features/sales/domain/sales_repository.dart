@@ -14,6 +14,10 @@ typedef SaleHistoryEntry = ({
   Money total,
   String? customerName,
   Money credit,
+  Money refunded,
+  bool hasReturns,
+  bool fullyReturned,
+  bool cancelled,
 });
 
 final class RecordedSale {

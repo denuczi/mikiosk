@@ -617,6 +617,7 @@ void main() {
     }
     final legacy = sqlite3.open(file.path);
     try {
+      removeV22Returns(legacy);
       legacy.execute('DROP TRIGGER expense_nature_guard');
       legacy.execute('DROP TRIGGER expense_category_no_delete');
       legacy.execute('DROP TRIGGER expense_category_update_guard');

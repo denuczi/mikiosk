@@ -1,6 +1,13 @@
 import '../../../core/domain/quantity.dart';
 
-enum InventoryMovementKind { baseline, opening, adjustment, sale, receipt }
+enum InventoryMovementKind {
+  baseline,
+  opening,
+  adjustment,
+  sale,
+  receipt,
+  saleReturn,
+}
 
 /// A snapshot of physical stock. Baselines observe stock at migration time;
 /// they must not be interpreted as purchases or historical stock additions.

@@ -23,6 +23,8 @@ import 'package:mikiosk/features/settings/data/drift_store_currency_change_repos
 import 'package:mikiosk/features/settings/domain/store_currency_change.dart';
 import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
 import 'package:mikiosk/features/sales/data/drift_sales_repository.dart';
+import 'package:mikiosk/features/sales/data/drift_sale_return_repository.dart';
+import 'package:mikiosk/features/sales/domain/sale_return.dart';
 import 'package:mikiosk/features/sales/domain/draft_cart.dart';
 import 'package:mikiosk/features/sales/domain/price_calculation.dart';
 import 'package:mikiosk/features/sales/domain/sale_history_filter.dart';
@@ -162,6 +164,217 @@ void main() {
     currency,
     const _FixedClock(),
   );
+
+  Future<DriftSaleReturnRepository> returns() async =>
+      DriftSaleReturnRepository(
+        db,
+        sales,
+        (await DriftStoreConfigurationRepository(db).load())!,
+        const _FixedClock(),
+        const UuidV7Generator(),
+      );
+
+  test(
+    'partial returns preserve original sale and split tender, stock and cash',
+    () async {
+      final drawer = await register();
+      await drawer.open(Money(1000, currency));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final sale = await sales.finalize(quote, [
+        PaymentInput(
+          kind: PaymentKind.cash,
+          applied: Money(200, currency),
+          received: Money(500, currency),
+        ),
+        PaymentInput(
+          kind: PaymentKind.debitCard,
+          applied: Money(175, currency),
+        ),
+      ]);
+      final repo = await returns();
+      final first = await repo.preview(sale.id, SaleReturnKind.refund, [
+        (position: 0, quantity: 125, restock: true),
+      ]);
+      expect(first.total, Money(125, currency));
+      expect(first.tenders.single.kind, PaymentKind.cash);
+      final id = repo.newId();
+      await repo.prepare(first, id, 'Returned item');
+      expect(await repo.pendingSaleId(), sale.id);
+      await repo.commit(first, id, 'Returned item', confirmed: true);
+      await repo.commit(first, id, 'Returned item', confirmed: true);
+      expect(await repo.pendingSaleId(), isNull);
+      expect((await balance()).stock, 9750);
+      expect((await drawer.current())!.expected, Money(1075, currency));
+      final second = await repo.preview(sale.id, SaleReturnKind.refund, [
+        (position: 0, quantity: 250, restock: false),
+      ]);
+      expect(second.tenders.map((t) => t.minor), [75, 175]);
+      final secondId = repo.newId();
+      await repo.prepare(second, secondId, 'Damaged return');
+      await repo.commit(second, secondId, 'Damaged return', confirmed: true);
+      expect((await repo.load(sale.id)).complete, isTrue);
+      expect((await repo.load(sale.id)).refundedMinor, 375);
+      expect((await balance()).stock, 9750);
+      expect((await drawer.current())!.expected, Money(1000, currency));
+      expect(
+        (await sales.find(storeId, sale.id))!.quote.matches(quote),
+        isTrue,
+      );
+      final row = (await sales.history(storeId)).single;
+      expect(row.fullyReturned, isTrue);
+      expect(row.refunded, Money(375, currency));
+      expect(
+        (await DriftInventoryHistoryRepository(db)
+                .history(kind: InventoryMovementKind.saleReturn))
+            .single
+            .saleId,
+        sale.id,
+      );
+      expect(
+        (await drawer.movements((await drawer.current())!))
+            .every((m) => m.saleReturnId != null),
+        isTrue,
+      );
+      await expectLater(
+        repo.preview(sale.id, SaleReturnKind.refund, [
+          (position: 0, quantity: 1, restock: false),
+        ]),
+        throwsA(isA<SaleReturnException>()),
+      );
+    },
+  );
+
+  test('prepared cancellation survives restart and a failed finalization without double payout', () async {
+    final drawer = await register();
+    await drawer.open(Money(1000, currency));
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final sale = await sales.finalize(quote, cash(quote));
+    final repo = await returns();
+    final plan = await repo.preview(sale.id, SaleReturnKind.cancellation, [
+      (position: 0, quantity: 375, restock: true),
+    ]);
+    final id = repo.newId();
+    await repo.prepare(plan, id, 'Incorrect sale');
+    await expectLater(
+      drawer.close((await drawer.current())!, Money(1375, currency), ''),
+      throwsA(isA<CashException>()),
+    );
+    await expectLater(
+      sales.prepare(storeId),
+      throwsA(
+        isA<CheckoutException>().having(
+          (e) => e.reason,
+          'reason',
+          CheckoutFailure.pendingReturn,
+        ),
+      ),
+    );
+    await db.close();
+    open();
+    final recovered = await returns();
+    final pending = (await recovered.pending(sale.id))!;
+    expect(pending.id, id);
+    expect(pending.confirmed, isFalse);
+    await db.customStatement(
+      "CREATE TRIGGER fail_return BEFORE INSERT ON sale_returns BEGIN SELECT RAISE(ABORT,'test failure'); END",
+    );
+    await expectLater(
+      recovered.commit(pending.plan, id, pending.reason, confirmed: true),
+      throwsA(anything),
+    );
+    expect((await recovered.pending(sale.id))!.confirmed, isTrue);
+    expect((await recovered.load(sale.id)).count, 0);
+    expect((await balance()).stock, 9625);
+    await expectLater(
+      recovered.abandon(id, noRefundMade: true),
+      throwsA(isA<SaleReturnException>()),
+    );
+    await db.customStatement('DROP TRIGGER fail_return');
+    final retry = (await recovered.pending(sale.id))!;
+    await recovered.commit(retry.plan, id, retry.reason, confirmed: true);
+    expect((await balance()).stock, 10000);
+    expect((await sales.history(storeId)).single.cancelled, isTrue);
+    expect(await recovered.pendingSaleId(), isNull);
+    expect(
+      (await (await register()).current())!.expected,
+      Money(1000, currency),
+    );
+  });
+
+  test('refund of a historical cash sale uses the new session without changing its closed drawer', () async {
+    final drawer = await register();
+    await drawer.open(Money(1000, currency));
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final sale = await sales.finalize(quote, cash(quote));
+    final original = (await drawer.current())!;
+    await drawer.close(original, original.expected, '');
+    final repo = await returns();
+    final selection = [(position: 0, quantity: 375, restock: true)];
+    await expectLater(
+      repo.preview(sale.id, SaleReturnKind.refund, selection),
+      throwsA(
+        isA<SaleReturnException>().having(
+          (e) => e.reason,
+          'reason',
+          SaleReturnFailure.cashRequired,
+        ),
+      ),
+    );
+    await drawer.open(Money(100, currency));
+    await expectLater(
+      repo.preview(sale.id, SaleReturnKind.refund, selection),
+      throwsA(
+        isA<SaleReturnException>().having(
+          (e) => e.reason,
+          'reason',
+          SaleReturnFailure.insufficientCash,
+        ),
+      ),
+    );
+    await drawer.move(
+      (await drawer.current())!,
+      CashMovementKind.deposit,
+      Money(400, currency),
+      'Initial change',
+    );
+    final plan = await repo.preview(sale.id, SaleReturnKind.refund, selection);
+    final id = repo.newId();
+    await repo.prepare(plan, id, 'Returned sale');
+    await repo.commit(plan, id, 'Returned sale', confirmed: true);
+    final closed = (await drawer.history()).firstWhere(
+      (s) => s.id == original.id,
+    );
+    expect(closed.expected, original.expected);
+    expect(closed.counted, original.expected);
+    expect((await drawer.current())!.expected, Money(125, currency));
+  });
+
+  test('v21 migration adds returns without rewriting historical sales or expense schema', () async {
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final sale = await sales.finalize(quote, cash(quote));
+    await db.close();
+    final old = sqlite3.open(file.path);
+    try {
+      removeV22Returns(old);
+      old.execute('PRAGMA user_version=21');
+    } finally {
+      old.close();
+      open();
+    }
+    expect((await (await returns()).load(sale.id)).count, 0);
+    expect((await sales.find(storeId, sale.id))!.quote.matches(quote), isTrue);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      db.schemaVersion,
+    );
+    expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+  });
 
   test(
     'cash register reconciles mixed tender and change exactly once',

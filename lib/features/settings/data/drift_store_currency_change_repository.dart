@@ -53,7 +53,7 @@ final class DriftStoreCurrencyChangeRepository
       throw const CurrencyChangeException(CurrencyChangeFailure.stale);
     }
     if (await _exists(
-          "SELECT 1 FROM checkout_attempt_records WHERE state='open' LIMIT 1",
+          "SELECT 1 FROM checkout_attempt_records WHERE state='open' UNION ALL SELECT 1 FROM sale_return_attempts WHERE state='open' LIMIT 1",
         ) ||
         await _exists(
           'SELECT 1 FROM catalog_products WHERE reserved_steps != 0 LIMIT 1',

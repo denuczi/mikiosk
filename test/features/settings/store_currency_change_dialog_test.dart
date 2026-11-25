@@ -221,6 +221,16 @@ void main() {
             ),
           ),
           storeCurrencyChangeRepositoryProvider.overrideWithValue(repository),
+          cashAccessProvider.overrideWith((ref) async {
+            final currency = ref.watch(countryPackProvider).currency;
+            return (
+              baseCurrency: currency,
+              openCurrency: currency,
+              availableMinor: 100000,
+              pendingReturnSaleId: null,
+              pendingCheckout: false,
+            );
+          }),
           appDatabaseProvider.overrideWith(
             (ref) => throw StateError('Unexpected database access'),
           ),

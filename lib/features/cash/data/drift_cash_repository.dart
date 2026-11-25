@@ -83,8 +83,9 @@ final class DriftCashRepository implements CashRepository {
       (await _db
               .customSelect(
                 '''
-SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id
+SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq,rl.return_id AS return_id FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id
  LEFT JOIN expense_cash_links l ON l.movement_id=m.id LEFT JOIN expense_records e ON e.id=l.expense_id
+ LEFT JOIN sale_return_cash_links rl ON rl.movement_id=m.id
  WHERE s.store_id=? AND s.id=? ${beforeId == null ? '' : 'AND m.id<?'} ORDER BY m.id DESC LIMIT ${pageSize + 1}
 ''',
                 variables: [
@@ -102,6 +103,7 @@ SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq FROM cash_move
               r.read<String>('reason'),
               r.read<int>('recorded_at'),
               expenseSequence: r.readNullable<int>('expense_seq'),
+              saleReturnId: r.readNullable<String>('return_id'),
             ),
           )
           .toList(growable: false);
@@ -110,8 +112,11 @@ SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq FROM cash_move
   Future<bool> hasPendingCheckout() async =>
       (await _db
           .customSelect(
-            "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' LIMIT 1",
-            variables: [Variable.withString(_store.id)],
+            "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' UNION ALL SELECT 1 FROM sale_return_attempts WHERE store_id=? AND state='open' LIMIT 1",
+            variables: [
+              Variable.withString(_store.id),
+              Variable.withString(_store.id),
+            ],
           )
           .getSingleOrNull()) !=
       null;

@@ -57,6 +57,16 @@ void main() {
         overrides: [
           countryPackProvider.overrideWithValue(pack),
           draftRepositoryProvider.overrideWith((ref) => drafts),
+          cashAccessProvider.overrideWith((ref) async {
+            final currency = ref.watch(countryPackProvider).currency;
+            return (
+              baseCurrency: currency,
+              openCurrency: currency,
+              availableMinor: 100000,
+              pendingReturnSaleId: null,
+              pendingCheckout: false,
+            );
+          }),
           appDatabaseProvider.overrideWith(
             (ref) => throw StateError(
               'Saved carts must not open SQLite in a widget test',

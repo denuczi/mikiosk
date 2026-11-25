@@ -12,6 +12,8 @@ import '../../domain/sale_profitability.dart';
 import '../../domain/sale_payments.dart';
 import '../../domain/sales_repository.dart';
 import 'payment_kind_label.dart';
+import '../../domain/sale_return.dart';
+import 'sale_return_section.dart';
 
 /// Loads only the selected immutable sale. Large item lists are built lazily.
 final class SaleDetailDialog extends StatefulWidget {
@@ -19,11 +21,17 @@ final class SaleDetailDialog extends StatefulWidget {
     required this.repository,
     required this.storeId,
     required this.saleId,
+    this.returns,
+    this.onOpenCash,
+    this.onOpenSettings,
+    this.onOpenPos,
     super.key,
   });
   final SalesRepository repository;
   final String storeId;
   final String saleId;
+  final SaleReturnRepository? returns;
+  final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
 
   @override
   State<SaleDetailDialog> createState() => _SaleDetailDialogState();
@@ -70,13 +78,41 @@ final class _SaleDetailDialogState extends State<SaleDetailDialog> {
               );
             }
             return ListView.builder(
-              itemCount: sale.quote.lines.length + 2,
+              itemCount:
+                  sale.quote.lines.length +
+                  2 +
+                  (widget.returns == null ? 0 : 1),
               itemBuilder: (context, index) {
                 if (index == 0) return _SaleHeader(sale: sale);
-                if (index == sale.quote.lines.length + 1) {
+                if (widget.returns != null && index == 1) {
+                  return SaleReturnSection(
+                    repository: widget.returns!,
+                    saleId: sale.id,
+                    onOpenCash: widget.onOpenCash,
+                    onOpenSettings: widget.onOpenSettings,
+                    onOpenPos: widget.onOpenPos,
+                  );
+                }
+                final offset = widget.returns == null ? 1 : 2;
+                if (index == sale.quote.lines.length + offset) {
                   return _Settlement(sale: sale);
                 }
-                return _Line(line: sale.quote.lines[index - 1]);
+                final line = _Line(line: sale.quote.lines[index - offset]);
+                if (index == offset) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.salesItems,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      line,
+                    ],
+                  );
+                }
+                return line;
               },
             );
           },
@@ -120,7 +156,7 @@ final class _SaleHeader extends StatelessWidget {
         Text(sale.customer?.name ?? l10n.salesNoCustomer),
         const SizedBox(height: 12),
         Text(
-          '${l10n.salesTotal} · ${header.currency.code}',
+          '${l10n.returnOriginalTotal} · ${header.currency.code}',
           textAlign: TextAlign.center,
         ),
         Text(
@@ -131,8 +167,6 @@ final class _SaleHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Text(l10n.salesItems, style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -299,7 +333,7 @@ final class _Profitability extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.saleProfitability,
+              l10n.returnOriginalProfit,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),

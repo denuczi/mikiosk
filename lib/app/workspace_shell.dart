@@ -53,6 +53,10 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   void _select(_WorkspaceSection section) {
     if (_selected == section) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    if (section == _WorkspaceSection.sale ||
+        section == _WorkspaceSection.history) {
+      ref.invalidate(cashAccessProvider);
+    }
     setState(() => _selected = section);
   }
 
@@ -145,6 +149,18 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                   storeId: widget.store.id,
                   customerId: customer.id,
                   customerName: customer.details.name,
+                  onOpenCash: () {
+                    Navigator.of(dialogContext).pop();
+                    _select(_WorkspaceSection.cash);
+                  },
+                  onOpenPos: () {
+                    Navigator.of(dialogContext).pop();
+                    _select(_WorkspaceSection.sale);
+                  },
+                  onOpenSettings: () {
+                    Navigator.of(dialogContext).pop();
+                    _select(_WorkspaceSection.appSettings);
+                  },
                 ),
               ),
             ],
@@ -189,6 +205,10 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                   key: _posKey,
                                   store: widget.store,
                                   active: _selected == _WorkspaceSection.sale,
+                                  onOpenCash: () =>
+                                      _select(_WorkspaceSection.cash),
+                                  onOpenHistory: () =>
+                                      _select(_WorkspaceSection.history),
                                   onManageProducts: () =>
                                       _select(_WorkspaceSection.products),
                                 ),
@@ -209,7 +229,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               else
                                 const SizedBox.shrink(),
                               if (_selected == _WorkspaceSection.history)
-                                SalesHistoryScreen(storeId: widget.store.id)
+                                SalesHistoryScreen(
+                                  storeId: widget.store.id,
+                                  onOpenCash: () =>
+                                      _select(_WorkspaceSection.cash),
+                                  onOpenSettings: () =>
+                                      _select(_WorkspaceSection.appSettings),
+                                  onOpenPos: () =>
+                                      _select(_WorkspaceSection.sale),
+                                )
                               else
                                 const SizedBox.shrink(),
                               if (_selected == _WorkspaceSection.cash)

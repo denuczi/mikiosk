@@ -36,4 +36,5 @@ String inventoryKindLabel(AppLocalizations l10n, InventoryMovementKind kind) =>
       InventoryMovementKind.adjustment => l10n.inventoryAdjustment,
       InventoryMovementKind.sale => l10n.inventorySale,
       InventoryMovementKind.receipt => l10n.inventoryReceipt,
+      InventoryMovementKind.saleReturn => l10n.returnInventoryKind,
     };

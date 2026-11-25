@@ -34,6 +34,11 @@ void main() {
     required Size size,
     double scale = 1,
     List<CatalogItem> items = const [],
+    bool Function()? cashOpen,
+    VoidCallback? onOpenCash,
+    VoidCallback? onCatalogRead,
+    String? pendingReturnSaleId,
+    VoidCallback? onOpenHistory,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -65,6 +70,16 @@ void main() {
         overrides: [
           countryPackProvider.overrideWithValue(pack),
           draftRepositoryProvider.overrideWith((ref) => drafts),
+          cashAccessProvider.overrideWith((ref) async {
+            final currency = ref.watch(countryPackProvider).currency;
+            return (
+              baseCurrency: currency,
+              openCurrency: (cashOpen?.call() ?? true) ? currency : null,
+              availableMinor: 100000,
+              pendingReturnSaleId: pendingReturnSaleId,
+              pendingCheckout: false,
+            );
+          }),
           appDatabaseProvider.overrideWith(
             (ref) => throw StateError('POS layout must not open SQLite'),
           ),
@@ -73,9 +88,10 @@ void main() {
             (ref) => Stream.value(<PromotionRule>[]),
           ),
           taxRulesProvider.overrideWith((ref) => Stream.value(<TaxRule>[])),
-          catalogPageProvider.overrideWith(
-            (ref, query) => fixturePage(items, query),
-          ),
+          catalogPageProvider.overrideWith((ref, query) {
+            onCatalogRead?.call();
+            return fixturePage(items, query);
+          }),
           catalogStockLookupProvider.overrideWith(
             (ref) =>
                 (id) => fixtureStockLookup(items, id),
@@ -102,6 +118,8 @@ void main() {
           home: PosWorkspaceScreen(
             store: store,
             onManageProducts: () {},
+            onOpenCash: onOpenCash,
+            onOpenHistory: onOpenHistory,
             active: true,
           ),
         ),
@@ -110,6 +128,82 @@ void main() {
     await tester.pumpAndSettle();
     return drafts;
   }
+
+  testWidgets(
+    'closed drawer hides catalog and carts, then restores the draft',
+    (tester) async {
+      var open = false;
+      var navigation = 0;
+      var reads = 0;
+      final drafts = await pumpPos(
+        tester,
+        size: const Size(460, 760),
+        scale: 1.5,
+        items: [coffee],
+        cashOpen: () => open,
+        onOpenCash: () => navigation++,
+        onCatalogRead: () => reads++,
+      );
+      expect(find.byKey(const Key('pos-cash-closed')), findsOneWidget);
+      expect(find.byKey(const Key('catalog-search')), findsNothing);
+      expect(find.byKey(const Key('show-parked-drafts')), findsNothing);
+      expect(find.byKey(const Key('add-coffee')), findsNothing);
+      expect(reads, 0);
+      await tester.tap(find.byKey(const Key('cash-access-action')));
+      expect(navigation, 1);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(PosWorkspaceScreen)),
+      );
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      open = true;
+      container.invalidate(cashAccessProvider);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+      expect(reads, greaterThan(0));
+      await tester.tap(find.byKey(const Key('add-coffee')));
+      await tester.pumpAndSettle();
+      expect(
+        drafts.records.values.single.cart.lines.containsKey('coffee'),
+        isTrue,
+      );
+      open = false;
+      container.invalidate(cashAccessProvider);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('catalog-search')), findsNothing);
+      expect(find.byKey(const Key('show-parked-drafts')), findsNothing);
+      expect(
+        drafts.records.values.single.cart.lines.containsKey('coffee'),
+        isTrue,
+      );
+      open = true;
+      container.invalidate(cashAccessProvider);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+      expect(
+        drafts.records.values.single.cart.lines.containsKey('coffee'),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('pending return takes precedence over closed drawer', (
+    tester,
+  ) async {
+    var navigation = 0;
+    await pumpPos(
+      tester,
+      size: const Size(460, 760),
+      cashOpen: () => false,
+      pendingReturnSaleId: 'sale-1',
+      onOpenHistory: () => navigation++,
+    );
+    expect(find.text('You have a pending return'), findsOneWidget);
+    expect(find.byKey(const Key('catalog-search')), findsNothing);
+    await tester.tap(find.byKey(const Key('cash-access-action')));
+    expect(navigation, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'search is a primary element and instructional copy is contextual',

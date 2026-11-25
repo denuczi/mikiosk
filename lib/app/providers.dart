@@ -4,6 +4,7 @@ import '../core/data/app_database.dart';
 import '../core/data/app_storage.dart';
 import '../core/data/system_clock.dart';
 import '../core/data/uuid_v7_generator.dart';
+import '../core/domain/money.dart';
 import '../features/app_settings/presentation/app_preferences_controller.dart';
 import '../features/catalog/data/drift_catalog_repository.dart';
 import '../features/catalog/data/file_selector_product_image_picker.dart';
@@ -22,6 +23,8 @@ import '../features/regional/domain/country_pack.dart';
 import '../features/regional/domain/country_pack_catalog.dart';
 import '../features/sales/data/drift_draft_repository.dart';
 import '../features/sales/data/drift_sales_repository.dart';
+import '../features/sales/data/drift_sale_return_repository.dart';
+import '../features/sales/domain/sale_return.dart';
 import '../features/sales/domain/checkout_attempt.dart';
 import '../features/sales/domain/saved_draft.dart';
 import '../features/sales/domain/sales_repository.dart';
@@ -366,3 +369,38 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>(
     const UuidV7Generator(),
   ),
 );
+
+final saleReturnRepositoryProvider = Provider<SaleReturnRepository>(
+  (ref) => DriftSaleReturnRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(salesRepositoryProvider),
+    ref.watch(storeConfigurationProvider).requireValue!,
+    const SystemClock(),
+    const UuidV7Generator(),
+  ),
+);
+
+/// Read once when entering a transactional workspace; invalidated on navigation
+/// and after return dialogs. Never subscribe to the product catalog to check cash.
+typedef CashAccess = ({
+  Currency baseCurrency,
+  Currency? openCurrency,
+  int availableMinor,
+  String? pendingReturnSaleId,
+  bool pendingCheckout,
+});
+
+final cashAccessProvider = FutureProvider.autoDispose<CashAccess>((ref) async {
+  final currency = ref.watch(countryPackProvider).currency;
+  final cash = ref.watch(cashRepositoryProvider);
+  final returns = ref.watch(saleReturnRepositoryProvider);
+  final session = await cash.current();
+  final pending = await returns.pendingSaleId();
+  return (
+    baseCurrency: currency,
+    openCurrency: session?.currency,
+    availableMinor: session?.expected.minorUnits ?? 0,
+    pendingReturnSaleId: pending,
+    pendingCheckout: pending == null && await cash.hasPendingCheckout(),
+  );
+});

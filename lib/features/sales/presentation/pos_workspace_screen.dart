@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/widgets/cash_access_notice.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/data/uuid_v7_generator.dart';
 import '../../../core/domain/quantity.dart';
@@ -35,12 +36,15 @@ final class PosWorkspaceScreen extends ConsumerStatefulWidget {
     required this.store,
     required this.onManageProducts,
     required this.active,
+    this.onOpenCash,
+    this.onOpenHistory,
     super.key,
   });
 
   final StoreConfiguration store;
   final VoidCallback onManageProducts;
   final bool active;
+  final VoidCallback? onOpenCash, onOpenHistory;
 
   @override
   ConsumerState<PosWorkspaceScreen> createState() => PosWorkspaceScreenState();
@@ -641,7 +645,19 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     var registered = false;
     try {
       await _writes;
-      if (!mounted) return;
+      if (!mounted || !widget.active) return;
+      // Existing durable checkouts must be recoverable even if no drawer was
+      // used by an older version. New checkouts always require an open drawer.
+      if (_activeDraft?.checkoutLocked != true) {
+        final access = await ref.refresh(cashAccessProvider.future);
+        if (!mounted ||
+            !widget.active ||
+            access.openCurrency != access.baseCurrency ||
+            access.pendingReturnSaleId != null ||
+            access.pendingCheckout) {
+          return;
+        }
+      }
       final sales = ref.read(salesRepositoryProvider);
       final checkout = ref.read(checkoutRepositoryProvider);
       registered =
@@ -782,6 +798,50 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
             ),
           ),
         ),
+      );
+    }
+    final accessState = ref.watch(cashAccessProvider);
+    if (accessState.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final access = accessState.value;
+    if (accessState.hasError || access == null) {
+      return CashAccessNotice(
+        title: l10n.cashAccessUnavailable,
+        description: l10n.cashAccessUnavailableHelp,
+        actionLabel: l10n.retry,
+        icon: Icons.refresh,
+        onAction: () => ref.invalidate(cashAccessProvider),
+      );
+    }
+    if (access.pendingReturnSaleId != null) {
+      return CashAccessNotice(
+        title: l10n.cashAccessPendingReturn,
+        description: l10n.returnPendingOther,
+        actionLabel: l10n.salesHistoryTitle,
+        icon: Icons.history,
+        onAction: widget.onOpenHistory,
+      );
+    }
+    if (access.pendingCheckout) {
+      return CashAccessNotice(
+        title: l10n.checkoutRecovery,
+        description: l10n.checkoutRecoveryHint,
+        actionLabel: l10n.retry,
+        icon: Icons.receipt_long_outlined,
+        onAction: () {
+          ref.invalidate(cashAccessProvider);
+          unawaited(_loadDrafts());
+        },
+      );
+    }
+    if (access.openCurrency != access.baseCurrency) {
+      return CashAccessNotice(
+        key: const Key('pos-cash-closed'),
+        title: l10n.cashClosed,
+        description: l10n.posCashClosedHelp,
+        actionLabel: l10n.cashAccessGoToCash,
+        onAction: widget.onOpenCash,
       );
     }
     final categoryState = ref.watch(catalogCategoriesProvider);

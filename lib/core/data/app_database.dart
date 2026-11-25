@@ -10,6 +10,7 @@ import 'store_currency_integrity_schema.dart';
 import 'cash_register_schema.dart';
 import 'expense_schema.dart';
 import 'expense_reporting_schema.dart';
+import 'sale_return_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -375,7 +376,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -400,11 +401,12 @@ final class AppDatabase extends _$AppDatabase {
       await createCashRegisterSchema(this);
       await createExpenseSchema(this);
       await createExpenseReportingSchema(this);
+      await createSaleReturnSchema(this);
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 21 || from < 1 || from >= to) {
+      if (to != 22 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -550,7 +552,10 @@ INSERT INTO product_price_records
       if (from < 20) {
         await createExpenseSchema(this);
       }
-      await createExpenseReportingSchema(this);
+      if (from < 21) {
+        await createExpenseReportingSchema(this);
+      }
+      await createSaleReturnSchema(this);
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

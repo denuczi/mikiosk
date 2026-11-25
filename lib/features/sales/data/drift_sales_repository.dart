@@ -53,6 +53,15 @@ final class DriftSalesRepository
 
   Future<SaleQuote> _quote(String storeId, int now) async {
     await requireCurrencyEpoch(_db, _currencyEpoch);
+    if (await _db
+            .customSelect(
+              "SELECT 1 FROM sale_return_attempts WHERE store_id=? AND state='open' LIMIT 1",
+              variables: [Variable.withString(storeId)],
+            )
+            .getSingleOrNull() !=
+        null) {
+      throw const CheckoutException(CheckoutFailure.pendingReturn);
+    }
     final store = await _stores.load();
     if (store == null ||
         store.id != storeId ||
@@ -700,7 +709,7 @@ final class DriftSalesRepository
     SaleHistoryFilter filter = const SaleHistoryFilter(),
     SaleHistoryCursor? before,
     int limit = 50,
-  }) async {
+  }) => _db.transaction(() async {
     if (limit < 1 || limit > 100) {
       throw const CheckoutException(CheckoutFailure.invalidPage);
     }
@@ -741,7 +750,24 @@ final class DriftSalesRepository
       ])
       ..limit(limit);
     final rows = await query.get();
-    return List.unmodifiable([
+    final returns = <String, QueryRow>{};
+    if (rows.isNotEmpty) {
+      final marks = List.filled(rows.length, '?').join(',');
+      final summaries = await _db
+          .customSelect(
+            '''
+SELECT r.sale_id, SUM(r.total_minor) AS refunded, MAX(r.kind='cancellation') AS cancelled,
+ NOT EXISTS (SELECT 1 FROM sale_line_records o WHERE o.sale_id=r.sale_id AND o.quantity>(SELECT COALESCE(SUM(l.quantity),0) FROM sale_return_lines l WHERE l.sale_id=o.sale_id AND l.position=o.position)) AS complete
+FROM sale_returns r WHERE r.sale_id IN ($marks) GROUP BY r.sale_id
+''',
+            variables: [for (final row in rows) Variable.withString(row.id)],
+          )
+          .get();
+      for (final summary in summaries) {
+        returns[summary.read<String>('sale_id')] = summary;
+      }
+    }
+    return List<SaleHistoryEntry>.unmodifiable([
       for (final row in rows)
         (
           id: row.id,
@@ -750,9 +776,16 @@ final class DriftSalesRepository
           total: Money(row.totalMinor, SaleRecordMapper.currency(row)),
           customerName: row.customerName,
           credit: Money(row.creditMinor ?? 0, SaleRecordMapper.currency(row)),
+          refunded: Money(
+            returns[row.id]?.read<int>('refunded') ?? 0,
+            SaleRecordMapper.currency(row),
+          ),
+          hasReturns: returns.containsKey(row.id),
+          fullyReturned: returns[row.id]?.read<int>('complete') == 1,
+          cancelled: returns[row.id]?.read<int>('cancelled') == 1,
         ),
     ]);
-  }
+  });
 }
 
 enum _StockOperation { reserve, release, consumeReservation, sell }
