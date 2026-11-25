@@ -1,30 +1,27 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/widgets/commerce_editor_dialog.dart';
+import '../../../app/widgets/management_page_header.dart';
 import '../../../app/widgets/payment_kind_label.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../sales/domain/sale_payments.dart';
 import '../domain/cash_session.dart';
-
-String _date(BuildContext context, int timestamp) =>
-    DateFormat.yMMMd(Localizations.localeOf(context).toString())
-        .add_Hm()
-        .format(
-          DateTime.fromMillisecondsSinceEpoch(timestamp, isUtc: true).toLocal(),
-        );
+import 'cash_session_widgets.dart';
 
 final class CashScreen extends StatefulWidget {
   const CashScreen({
     required this.repository,
     required this.currency,
     this.onOpenSale,
+    this.onOpenPos,
+    this.onOpenHistory,
     super.key,
   });
   final CashRepository repository;
   final Currency currency;
+  final VoidCallback? onOpenPos, onOpenHistory;
   final Future<void> Function(BuildContext, String)? onOpenSale;
 
   @override
@@ -43,12 +40,25 @@ final class _CashScreenState extends State<CashScreen> {
     await widget.repository.hasPendingCheckout(),
   );
 
+  @override
+  void didUpdateWidget(covariant CashScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.currency != widget.currency) {
+      _beforeId = null;
+      _previous.clear();
+      _data = _load();
+    }
+  }
+
   void _refresh() => setState(() {
     _data = _load();
   });
 
   Future<void> _edit(_CashAction action, [CashSession? session]) async {
-    if (_dialogOpen) return;
+    if (_dialogOpen) {
+      return;
+    }
     _dialogOpen = true;
     try {
       await showDialog<bool>(
@@ -63,20 +73,32 @@ final class _CashScreenState extends State<CashScreen> {
       );
     } finally {
       _dialogOpen = false;
-      if (mounted) _refresh();
+      if (mounted) {
+        _refresh();
+      }
     }
   }
 
   Future<void> _detail(CashSession session) async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _CashDetails(
-        repository: widget.repository,
-        session: session,
-        onOpenSale: widget.onOpenSale,
-      ),
-    );
-    if (mounted) _refresh();
+    if (_dialogOpen) {
+      return;
+    }
+    _dialogOpen = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _CashDetails(
+          repository: widget.repository,
+          session: session,
+          onOpenSale: widget.onOpenSale,
+        ),
+      );
+    } finally {
+      _dialogOpen = false;
+      if (mounted) {
+        _refresh();
+      }
+    }
   }
 
   @override
@@ -88,25 +110,16 @@ final class _CashScreenState extends State<CashScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.cashTitle,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: l10n.retry,
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-            ],
+          ManagementPageHeader(
+            title: l10n.cashTitle,
+            description: l10n.cashSubtitle,
+            compactAction: true,
+            action: IconButton(
+              tooltip: l10n.retry,
+              onPressed: _refresh,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(l10n.cashSubtitle, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<(CashSession?, List<CashSession>, bool)>(
@@ -124,114 +137,181 @@ final class _CashScreenState extends State<CashScreen> {
                   );
                 }
                 final (current, history, pending) = snapshot.requireData;
+                final visibleHistory = history
+                    .take(CashRepository.pageSize)
+                    .toList(growable: false);
                 return ListView(
                   children: [
-                    _CashPanel(
+                    CashPanel(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 12,
-                            runSpacing: 8,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    current == null
-                                        ? Icons.lock_outline
-                                        : Icons.lock_open_rounded,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    current == null
-                                        ? l10n.cashClosed
-                                        : l10n.cashOpen,
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
+                              Icon(
+                                current == null
+                                    ? Icons.lock_outline
+                                    : Icons.lock_open_rounded,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                              if (current == null)
-                                FilledButton.icon(
-                                  key: const Key('cash-open'),
-                                  onPressed: pending
-                                      ? null
-                                      : () => _edit(_CashAction.open),
-                                  icon: const Icon(Icons.add_rounded),
-                                  label: Text(l10n.cashOpenAction),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      current == null
+                                          ? l10n.cashClosed
+                                          : '${l10n.cashOpen} · #${current.id}',
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    if (current != null)
+                                      Text(
+                                        '${l10n.cashOpenedAt}: ${formatCashDate(context, current.openedAt)}',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
                                 ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 12),
                           if (pending) ...[
-                            Text(
-                              l10n.cashPending,
-                              style: TextStyle(color: theme.colorScheme.error),
+                            const SizedBox(height: 14),
+                            _PendingNotice(
+                              onOpenPos: widget.onOpenPos,
+                              onOpenHistory: widget.onOpenHistory,
                             ),
-                            const SizedBox(height: 12),
                           ],
-                          if (current == null)
-                            Text(l10n.cashActivationHint)
-                          else ...[
+                          const SizedBox(height: 18),
+                          if (current == null) ...[
                             Text(
-                              _date(context, current.openedAt),
-                              style: theme.textTheme.bodySmall,
+                              l10n.cashClosedIntro,
+                              style: theme.textTheme.bodyMedium,
                             ),
                             const SizedBox(height: 16),
-                            _CashSummary(session: current),
-                            const SizedBox(height: 16),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton.icon(
-                                  key: const Key('cash-deposit'),
-                                  onPressed: pending
-                                      ? null
-                                      : () =>
-                                            _edit(_CashAction.deposit, current),
-                                  icon: const Icon(Icons.add_rounded),
-                                  label: Text(l10n.cashDeposit),
-                                ),
-                                OutlinedButton.icon(
-                                  key: const Key('cash-withdraw'),
-                                  onPressed: pending
-                                      ? null
-                                      : () => _edit(
-                                          _CashAction.withdrawal,
-                                          current,
-                                        ),
-                                  icon: const Icon(Icons.remove_rounded),
-                                  label: Text(l10n.cashWithdrawal),
-                                ),
-                                OutlinedButton(
-                                  onPressed: () => _detail(current),
-                                  child: Text(l10n.cashDetails),
-                                ),
-                                FilledButton(
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: FilledButton.icon(
+                                key: const Key('cash-open'),
+                                onPressed: pending
+                                    ? null
+                                    : () => _edit(_CashAction.open),
+                                icon: const Icon(Icons.add_rounded),
+                                label: Text(l10n.cashOpenAction),
+                              ),
+                            ),
+                          ] else ...[
+                            CashSessionSummary(session: current),
+                            const Divider(height: 30),
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final secondary = Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      key: const Key('cash-deposit'),
+                                      onPressed: pending
+                                          ? null
+                                          : () => _edit(
+                                              _CashAction.deposit,
+                                              current,
+                                            ),
+                                      icon: const Icon(Icons.add_rounded),
+                                      label: Text(l10n.cashDeposit),
+                                    ),
+                                    OutlinedButton.icon(
+                                      key: const Key('cash-withdraw'),
+                                      onPressed: pending
+                                          ? null
+                                          : () => _edit(
+                                              _CashAction.withdrawal,
+                                              current,
+                                            ),
+                                      icon: const Icon(Icons.remove_rounded),
+                                      label: Text(l10n.cashWithdrawal),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => _detail(current),
+                                      child: Text(l10n.cashDetails),
+                                    ),
+                                  ],
+                                );
+                                final close = FilledButton(
                                   key: const Key('cash-close'),
                                   onPressed: pending
                                       ? null
                                       : () => _edit(_CashAction.close, current),
                                   child: Text(l10n.cashCloseAction),
+                                );
+                                if (constraints.maxWidth <
+                                    850 *
+                                        (MediaQuery.textScalerOf(context)
+                                                .scale(14) /
+                                            14)) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      secondary,
+                                      const SizedBox(height: 12),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: close,
+                                      ),
+                                    ],
+                                  );
+                                }
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(child: secondary),
+                                    const SizedBox(width: 12),
+                                    close,
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => showDialog<void>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: Text(l10n.cashHelpTitle),
+                                    scrollable: true,
+                                    content: Text(l10n.cashAccountHint),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).pop(),
+                                        child: Text(l10n.close),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
+                                icon: const Icon(Icons.info_outline, size: 18),
+                                label: Text(l10n.cashHelpTitle),
+                              ),
                             ),
                           ],
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.cashAccountHint,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                         ],
                       ),
                     ),
+                    if (current != null) ...[
+                      const SizedBox(height: 12),
+                      CashPanel(child: CashNonCashSummary(session: current)),
+                    ],
                     const SizedBox(height: 24),
                     Text(
                       l10n.cashHistory,
@@ -241,22 +321,29 @@ final class _CashScreenState extends State<CashScreen> {
                     ),
                     const SizedBox(height: 10),
                     if (history.isEmpty)
-                      _CashPanel(child: Text(l10n.cashHistoryEmpty)),
-                    for (final session in history.take(CashRepository.pageSize))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _CashPanel(
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              '#${session.id} · ${_date(context, session.openedAt)}',
-                            ),
-                            subtitle: Text(
-                              '${l10n.cashCounted}: ${MoneyDisplay.of(context).formatWithCode(session.counted!)}\n${l10n.cashDifference}: ${MoneyDisplay.of(context).formatWithCode(session.difference!)}',
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => _detail(session),
-                          ),
+                      CashPanel(
+                        child: Text(
+                          _beforeId == null
+                              ? l10n.cashNoClosures
+                              : l10n.cashHistoryEmpty,
+                        ),
+                      )
+                    else
+                      CashPanel(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < visibleHistory.length; i++) ...[
+                              if (i > 0) const Divider(height: 1),
+                              CashClosureRow(
+                                key: ValueKey(
+                                  'cash-history-${visibleHistory[i].id}',
+                                ),
+                                session: visibleHistory[i],
+                                onTap: () => _detail(visibleHistory[i]),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     Wrap(
@@ -294,82 +381,39 @@ final class _CashScreenState extends State<CashScreen> {
   }
 }
 
-final class _CashPanel extends StatelessWidget {
-  const _CashPanel({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: Theme.of(context).dividerColor),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Padding(padding: const EdgeInsets.all(18), child: child),
-  );
-}
+final class _PendingNotice extends StatelessWidget {
+  const _PendingNotice({this.onOpenPos, this.onOpenHistory});
+  final VoidCallback? onOpenPos, onOpenHistory;
 
-final class _CashSummary extends StatelessWidget {
-  const _CashSummary({required this.session});
-  final CashSession session;
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final money = MoneyDisplay.of(context);
-    final items = [
-      (l10n.cashOpening, session.opening),
-      (l10n.cashSales, session.cashSales),
-      (l10n.cashDeposit, session.deposits),
-      (l10n.cashWithdrawal, session.withdrawals),
-      (l10n.cashNonCash, session.nonCashSales),
-      (l10n.cashCredit, session.creditSales),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.cashExpected, style: theme.textTheme.labelLarge),
-        const SizedBox(height: 4),
         Text(
-          money.formatWithCode(session.expected),
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
+          l10n.cashPendingTitle,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 4),
+        Text(l10n.cashPendingHelp),
         Wrap(
-          spacing: 16,
-          runSpacing: 12,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            for (final item in items)
-              SizedBox(
-                width: 180,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.$1, style: theme.textTheme.bodySmall),
-                    Text(
-                      money.formatWithCode(item.$2),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+            if (onOpenPos != null)
+              TextButton(
+                onPressed: onOpenPos,
+                child: Text(l10n.cashAccessGoToPos),
+              ),
+            if (onOpenHistory != null)
+              TextButton(
+                onPressed: onOpenHistory,
+                child: Text(l10n.salesHistoryTitle),
               ),
           ],
         ),
-        if (!session.isOpen) ...[
-          const Divider(height: 24),
-          Text(
-            '${l10n.cashCounted}: ${money.formatWithCode(session.counted!)}',
-          ),
-          Text(
-            '${l10n.cashDifference}: ${money.formatWithCode(session.difference!)}',
-          ),
-          if (session.closingNote case final note?) Text(note),
-          Text('${l10n.cashClosed}: ${_date(context, session.closedAt!)}'),
-        ],
       ],
     );
   }
@@ -502,10 +546,12 @@ final class _CashEditorState extends State<_CashEditor> {
         ),
       ],
       children: [
-        if (opening) Text(l10n.cashActivationHint),
-        if (closing)
-          Text(
-            '${l10n.cashExpected}: ${MoneyDisplay.of(context).formatWithCode(widget.session!.expected)}',
+        if (opening) Text(l10n.cashOpeningHelp),
+        if (closing || widget.action == _CashAction.withdrawal)
+          CashAmountLine(
+            label: l10n.cashExpected,
+            amount: widget.session!.expected,
+            emphasize: true,
           ),
         const SizedBox(height: 12),
         Text(
@@ -531,8 +577,13 @@ final class _CashEditorState extends State<_CashEditor> {
         ),
         if (difference != null) ...[
           const SizedBox(height: 10),
-          Text(
-            '${l10n.cashDifference}: ${MoneyDisplay.of(context).formatWithCode(difference)}',
+          CashAmountLine(
+            label: l10n.cashDifference,
+            amount: difference,
+            emphasize: true,
+            color: difference.minorUnits < 0
+                ? Theme.of(context).colorScheme.error
+                : null,
           ),
         ],
         if (!opening) ...[
@@ -597,7 +648,9 @@ final class _CashDetailsState extends State<_CashDetails> {
         ),
       ],
       children: [
-        _CashSummary(session: widget.session),
+        CashSessionSummary(session: widget.session),
+        const Divider(height: 28),
+        CashNonCashSummary(session: widget.session),
         const Divider(height: 28),
         Text(
           l10n.cashPaymentBreakdown,
@@ -669,7 +722,7 @@ final class _CashDetailsState extends State<_CashDetails> {
                         '${row.kind == CashMovementKind.deposit ? l10n.cashDeposit : l10n.cashWithdrawal} · ${MoneyDisplay.of(context).formatWithCode(row.amount)}',
                       ),
                       subtitle: Text(
-                        '${row.reason}\n${row.expenseSequence == null ? '' : '${l10n.expenseCashOrigin} #${row.expenseSequence} · '}${_date(context, row.recordedAt)}${row.saleReturnId == null ? '' : '\n${l10n.returnCashOrigin}: ${row.saleReturnId}'}',
+                        '${row.reason}\n${row.expenseSequence == null ? '' : '${l10n.expenseCashOrigin} #${row.expenseSequence} · '}${formatCashDate(context, row.recordedAt)}${row.saleReturnId == null ? '' : '\n${l10n.returnCashOrigin}: ${row.saleReturnId}'}',
                       ),
                     ),
                   Wrap(
@@ -724,7 +777,7 @@ final class _CashDetailsState extends State<_CashDetails> {
                         MoneyDisplay.of(context).formatWithCode(row.total),
                       ),
                       subtitle: Text(
-                        '${_date(context, row.finalizedAt)} · ${row.id}',
+                        '${formatCashDate(context, row.finalizedAt)} · ${row.id}',
                       ),
                       trailing: widget.onOpenSale == null
                           ? null

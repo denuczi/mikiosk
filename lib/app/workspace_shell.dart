@@ -263,6 +263,10 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                       .watch(countryPackProvider)
                                       .currency,
                                   onOpenSale: _openCustomerSale,
+                                  onOpenPos: () =>
+                                      _select(_WorkspaceSection.sale),
+                                  onOpenHistory: () =>
+                                      _select(_WorkspaceSection.history),
                                 )
                               else
                                 const SizedBox.shrink(),

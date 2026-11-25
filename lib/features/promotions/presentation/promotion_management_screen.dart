@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/providers.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
 import '../../../app/widgets/management_rule_list.dart';
+import '../../../app/widgets/management_page_header.dart';
 import '../../../app/widgets/commerce_editor_dialog.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/presentation/money_display.dart';
@@ -75,47 +76,26 @@ final class PromotionManagementScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 16,
-            runSpacing: 12,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.promotionsTitle,
-                    style: Theme.of(context).textTheme.headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    l10n.promoOneRulePolicy,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-              FilledButton.icon(
-                key: const Key('promotion-add'),
-                onPressed: () => _edit(context),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.newPromotion),
-              ),
-            ],
+          ManagementPageHeader(
+            title: l10n.promotionsTitle,
+            description: l10n.promotionsHint,
+            action: FilledButton.icon(
+              key: const Key('promotion-add'),
+              onPressed: () => _edit(context),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(l10n.newPromotion),
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            l10n.promotionsHint,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Expanded(
             child: rules.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stack) => Center(child: Text(l10n.promoFailed)),
               data: (items) => items.isEmpty
-                  ? Center(child: Text(l10n.promoEmpty))
+                  ? ManagementEmptyState(
+                      icon: Icons.local_offer_outlined,
+                      message: l10n.promoEmpty,
+                    )
                   : ManagementRuleList(
                       labels: [
                         l10n.promotionName,

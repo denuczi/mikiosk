@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/providers.dart';
 import '../../../app/widgets/category_picker_dialog.dart';
 import '../../../app/widgets/management_rule_list.dart';
+import '../../../app/widgets/management_page_header.dart';
 import '../../../app/widgets/commerce_editor_dialog.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -68,37 +69,19 @@ final class TaxManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final rules = ref.watch(taxRulesProvider);
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 12,
-            children: [
-              Text(
-                l10n.taxesTitle,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              FilledButton.icon(
-                key: const Key('tax-add'),
-                onPressed: () => _edit(context),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.taxNew),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            l10n.taxPreviewOnly,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          ManagementPageHeader(
+            title: l10n.taxesTitle,
+            description: l10n.taxPreviewOnly,
+            action: FilledButton.icon(
+              key: const Key('tax-add'),
+              onPressed: () => _edit(context),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(l10n.taxNew),
             ),
           ),
           const SizedBox(height: 24),
@@ -108,23 +91,9 @@ final class TaxManagementScreen extends ConsumerWidget {
               error: (_, _) => Center(child: Text(l10n.taxSaveFailed)),
               data: (items) {
                 if (items.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_outlined,
-                          size: 42,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.taxEmpty,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ],
-                    ),
+                  return ManagementEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    message: l10n.taxEmpty,
                   );
                 }
                 return ManagementRuleList(

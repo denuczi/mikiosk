@@ -13,6 +13,7 @@ final class _Repository implements CashRepository {
   CashSession? active;
   final closed = <CashSession>[];
   int openings = 0;
+  bool pending = false;
 
   CashSession _session(Money amount, {Money? counted, String? note}) =>
       CashSession(
@@ -32,7 +33,7 @@ final class _Repository implements CashRepository {
       );
 
   @override
-  Future<bool> hasPendingCheckout() async => false;
+  Future<bool> hasPendingCheckout() async => pending;
   @override
   Future<Map<PaymentKind, Money>> paymentBreakdown(CashSession session) async =>
       {};
@@ -127,6 +128,132 @@ void main() {
       await tap(find.byKey(const Key('cash-confirm')));
       expect(repository.active, isNull);
       expect(repository.closed.single.difference!.minorUnits, -100);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'cash composition excludes other payments and pending actions stay disabled',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final currency = Currency('USD', 2);
+      final repository = _Repository(currency)..pending = true;
+      repository.active = CashSession(
+        id: 2,
+        openedAt: 1000,
+        opening: Money(500000, currency),
+        cashSales: Money(955900, currency),
+        nonCashSales: Money(900000, currency),
+        creditSales: Money(120000, currency),
+        deposits: Money(0, currency),
+        withdrawals: Money(302500, currency),
+        saleCount: 3,
+        movementCount: 1,
+      );
+      var visitedHistory = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PosPalette.light(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: CashScreen(
+              repository: repository,
+              currency: currency,
+              onOpenHistory: () => visitedHistory = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('USD 11,534.00'), findsOneWidget);
+      expect(find.text('Cash balance breakdown'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('cash-close')))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('cash-deposit')))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('cash-withdraw')))
+            .onPressed,
+        isNull,
+      );
+      final history = find.text('Sales history');
+      await tester.ensureVisible(history);
+      await tester.pumpAndSettle();
+      await tester.tap(history);
+      expect(visitedHistory, isTrue);
+      final nonCash = find.text('Sales without cash');
+      await tester.scrollUntilVisible(nonCash, 200);
+      await tester.pumpAndSettle();
+      expect(find.text('USD 9,000.00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'history shows historical currency and reconciliation status at narrow width',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 650));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final currency = Currency('USD', 2);
+      final oldCurrency = Currency('ARS', 2);
+      final repository = _Repository(currency);
+      repository.closed.add(
+        CashSession(
+          id: 1,
+          openedAt: 1000,
+          closedAt: 2000,
+          opening: Money(1000, oldCurrency),
+          cashSales: Money(0, oldCurrency),
+          nonCashSales: Money(0, oldCurrency),
+          creditSales: Money(0, oldCurrency),
+          deposits: Money(0, oldCurrency),
+          withdrawals: Money(0, oldCurrency),
+          counted: Money(900, oldCurrency),
+          closingNote: 'Counted shortage',
+          saleCount: 0,
+          movementCount: 0,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PosPalette.dark(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.4)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: CashScreen(repository: repository, currency: currency),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('cash-history-1'));
+      await tester.scrollUntilVisible(row, 180);
+      await tester.pumpAndSettle();
+      expect(find.text('Cash shortage'), findsOneWidget);
+      expect(find.text('ARS 9.00'), findsOneWidget);
+      expect(find.text('ARS -1.00'), findsOneWidget);
+      await tester.ensureVisible(find.text('Cash shortage'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cash shortage'));
+      await tester.pumpAndSettle();
+      expect(find.text('Session details #1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
