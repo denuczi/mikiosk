@@ -94,6 +94,18 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
+# Bundle a native window icon and standard freedesktop launcher resources.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/mikiosk-256.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" RENAME "mikiosk.png"
+  COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/${APPLICATION_ID}.desktop"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications" COMPONENT Runtime)
+foreach(icon_size 16 32 48 128 256)
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/mikiosk-${icon_size}.png"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/${icon_size}x${icon_size}/apps"
+    RENAME "${APPLICATION_ID}.png" COMPONENT Runtime)
+endforeach()
+
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 

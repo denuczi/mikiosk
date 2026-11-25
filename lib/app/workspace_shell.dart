@@ -18,6 +18,7 @@ import '../features/app_settings/presentation/app_settings_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'design/pos_theme.dart';
 import 'widgets/workspace_background.dart';
+import 'widgets/mikiosk_brand.dart';
 import '../features/cash/presentation/cash_screen.dart';
 import '../features/expenses/presentation/expenses_screen.dart';
 import '../features/reports/presentation/business_reports_screen.dart';
@@ -331,7 +332,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   }
 }
 
-final class _WorkspaceRail extends StatelessWidget {
+final class _WorkspaceRail extends StatefulWidget {
   const _WorkspaceRail({
     required this.expanded,
     required this.selected,
@@ -341,12 +342,27 @@ final class _WorkspaceRail extends StatelessWidget {
   final bool expanded;
   final _WorkspaceSection selected;
   final ValueChanged<_WorkspaceSection> onSelect;
+  @override
+  State<_WorkspaceRail> createState() => _WorkspaceRailState();
+}
+
+final class _WorkspaceRailState extends State<_WorkspaceRail> {
+  final _scrollController = ScrollController();
+  bool get expanded => widget.expanded;
+  _WorkspaceSection get selected => widget.selected;
+  ValueChanged<_WorkspaceSection> get onSelect => widget.onSelect;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Container(
-      width: expanded ? 224 : 78,
+      width: expanded ? 234 : 88,
       padding: EdgeInsets.symmetric(
         horizontal: expanded ? 16 : 10,
         vertical: 25,
@@ -362,122 +378,151 @@ final class _WorkspaceRail extends StatelessWidget {
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const _BrandIcon(),
-              if (expanded) ...[
-                const SizedBox(width: 10),
-                const Text(
-                  'Mikiosk',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 20),
-          Expanded(
-            child: ListView(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _RailDestination(
-                  label: l10n.pointOfSale,
-                  icon: Icons.point_of_sale_rounded,
-                  selected: selected == _WorkspaceSection.sale,
-                  expanded: expanded,
-                  key: const Key('nav-pos'),
-                  onTap: () => onSelect(_WorkspaceSection.sale),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.productsSection,
-                  icon: Icons.inventory_2_outlined,
-                  selected: selected == _WorkspaceSection.products,
-                  expanded: expanded,
-                  key: const Key('nav-products'),
-                  onTap: () => onSelect(_WorkspaceSection.products),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.inventoryTitle,
-                  icon: Icons.swap_vert,
-                  selected: selected == _WorkspaceSection.inventory,
-                  expanded: expanded,
-                  key: const Key('nav-inventory'),
-                  onTap: () => onSelect(_WorkspaceSection.inventory),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.customersTitle,
-                  icon: Icons.people_outline,
-                  selected: selected == _WorkspaceSection.customers,
-                  expanded: expanded,
-                  key: const Key('nav-customers'),
-                  onTap: () => onSelect(_WorkspaceSection.customers),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.salesHistoryTitle,
-                  icon: Icons.history,
-                  selected: selected == _WorkspaceSection.history,
-                  expanded: expanded,
-                  key: const Key('nav-sales-history'),
-                  onTap: () => onSelect(_WorkspaceSection.history),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.cashTitle,
-                  icon: Icons.account_balance_wallet_outlined,
-                  selected: selected == _WorkspaceSection.cash,
-                  expanded: expanded,
-                  key: const Key('nav-cash'),
-                  onTap: () => onSelect(_WorkspaceSection.cash),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.expenseTitle,
-                  icon: Icons.receipt_outlined,
-                  selected: selected == _WorkspaceSection.expenses,
-                  expanded: expanded,
-                  key: const Key('nav-expenses'),
-                  onTap: () => onSelect(_WorkspaceSection.expenses),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.reportTitle,
-                  icon: Icons.bar_chart,
-                  selected: selected == _WorkspaceSection.reports,
-                  expanded: expanded,
-                  key: const Key('nav-reports'),
-                  onTap: () => onSelect(_WorkspaceSection.reports),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.promotionsTitle,
-                  icon: Icons.local_offer_outlined,
-                  selected: selected == _WorkspaceSection.promotions,
-                  expanded: expanded,
-                  key: const Key('nav-promotions'),
-                  onTap: () => onSelect(_WorkspaceSection.promotions),
-                ),
-                const SizedBox(height: 8),
-                _RailDestination(
-                  label: l10n.taxesTitle,
-                  icon: Icons.receipt_long_outlined,
-                  selected: selected == _WorkspaceSection.taxes,
-                  expanded: expanded,
-                  key: const Key('nav-taxes'),
-                  onTap: () => onSelect(_WorkspaceSection.taxes),
-                ),
+                const MikioskBrand(size: 44),
+                if (expanded) ...[
+                  const SizedBox(width: 10),
+                  const Flexible(
+                    child: Text(
+                      'Mikiosk',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          _RailDestination(
-            label: l10n.appSettingsTitle,
-            icon: Icons.settings_outlined,
-            selected: selected == _WorkspaceSection.appSettings,
-            expanded: expanded,
-            key: const Key('nav-app-settings'),
-            onTap: () => onSelect(_WorkspaceSection.appSettings),
+          const SizedBox(height: 20),
+          Expanded(
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context)
+                  .copyWith(scrollbars: false),
+              child: Scrollbar(
+                key: const Key('workspace-rail-scrollbar'),
+                controller: _scrollController,
+                thickness: 5,
+                thumbVisibility: false,
+                child: ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  children: [
+                    _RailDestination(
+                      label: l10n.pointOfSale,
+                      icon: Icons.point_of_sale_rounded,
+                      selected: selected == _WorkspaceSection.sale,
+                      expanded: expanded,
+                      key: const Key('nav-pos'),
+                      onTap: () => onSelect(_WorkspaceSection.sale),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.productsSection,
+                      icon: Icons.inventory_2_outlined,
+                      selected: selected == _WorkspaceSection.products,
+                      expanded: expanded,
+                      key: const Key('nav-products'),
+                      onTap: () => onSelect(_WorkspaceSection.products),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.inventoryTitle,
+                      icon: Icons.swap_vert,
+                      selected: selected == _WorkspaceSection.inventory,
+                      expanded: expanded,
+                      key: const Key('nav-inventory'),
+                      onTap: () => onSelect(_WorkspaceSection.inventory),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.customersTitle,
+                      icon: Icons.people_outline,
+                      selected: selected == _WorkspaceSection.customers,
+                      expanded: expanded,
+                      key: const Key('nav-customers'),
+                      onTap: () => onSelect(_WorkspaceSection.customers),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.salesHistoryTitle,
+                      icon: Icons.history,
+                      selected: selected == _WorkspaceSection.history,
+                      expanded: expanded,
+                      key: const Key('nav-sales-history'),
+                      onTap: () => onSelect(_WorkspaceSection.history),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.cashTitle,
+                      icon: Icons.account_balance_wallet_outlined,
+                      selected: selected == _WorkspaceSection.cash,
+                      expanded: expanded,
+                      key: const Key('nav-cash'),
+                      onTap: () => onSelect(_WorkspaceSection.cash),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.expenseTitle,
+                      icon: Icons.receipt_outlined,
+                      selected: selected == _WorkspaceSection.expenses,
+                      expanded: expanded,
+                      key: const Key('nav-expenses'),
+                      onTap: () => onSelect(_WorkspaceSection.expenses),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.reportTitle,
+                      icon: Icons.bar_chart,
+                      selected: selected == _WorkspaceSection.reports,
+                      expanded: expanded,
+                      key: const Key('nav-reports'),
+                      onTap: () => onSelect(_WorkspaceSection.reports),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.promotionsTitle,
+                      icon: Icons.local_offer_outlined,
+                      selected: selected == _WorkspaceSection.promotions,
+                      expanded: expanded,
+                      key: const Key('nav-promotions'),
+                      onTap: () => onSelect(_WorkspaceSection.promotions),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
+                      label: l10n.taxesTitle,
+                      icon: Icons.receipt_long_outlined,
+                      selected: selected == _WorkspaceSection.taxes,
+                      expanded: expanded,
+                      key: const Key('nav-taxes'),
+                      onTap: () => onSelect(_WorkspaceSection.taxes),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: _RailDestination(
+                label: l10n.appSettingsTitle,
+                icon: Icons.settings_outlined,
+                selected: selected == _WorkspaceSection.appSettings,
+                expanded: expanded,
+                key: const Key('nav-app-settings'),
+                onTap: () => onSelect(_WorkspaceSection.appSettings),
+              ),
+            ),
           ),
         ],
       ),
@@ -563,7 +608,7 @@ final class _CompactNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final primary = <Widget>[
-      const _BrandIcon(),
+      const MikioskBrand(size: 44),
       const SizedBox(width: 12),
       Expanded(
         child: _CompactDestination(
@@ -737,25 +782,6 @@ final class _CompactDestination extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-final class _BrandIcon extends StatelessWidget {
-  const _BrandIcon();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 34,
-    height: 34,
-    decoration: BoxDecoration(
-      color: PosPalette.selectionColor(context),
-      borderRadius: BorderRadius.circular(11),
-    ),
-    child: Icon(
-      Icons.shopping_basket_outlined,
-      size: 21,
-      color: PosPalette.selectionInk(context),
     ),
   );
 }

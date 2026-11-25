@@ -134,7 +134,14 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const Key('add-product-1')), findsNothing);
-        expect(find.byType(Image), findsNothing);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.key != const Key('mikiosk-brand-image'),
+          ),
+          findsNothing,
+        );
         await tester.tap(find.byKey(const Key('nav-pos')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('add-product-1')), findsOneWidget);
@@ -147,6 +154,53 @@ void main() {
         );
         expect(find.byKey(const Key('checkout-open')), findsOneWidget);
         expect(find.text(r'$ 3.49'), findsWidgets);
+        if (width == 1440) {
+          await tester.binding.setSurfaceSize(const Size(1120, 650));
+          await tester.pumpAndSettle();
+          final rail = find.byKey(const Key('workspace-rail-scrollbar'));
+          final pos = find.byKey(const Key('nav-pos'));
+          expect(rail, findsOneWidget);
+          expect(pos.hitTestable(), findsOneWidget);
+          expect(
+            tester.getRect(rail).right - tester.getRect(pos).right,
+            greaterThanOrEqualTo(9),
+          );
+          final settings = find.byKey(const Key('nav-app-settings'));
+          final brand = find.byKey(const Key('mikiosk-brand-image'));
+          expect(settings.hitTestable(), findsOneWidget);
+          expect(
+            tester.getRect(pos).width,
+            closeTo(tester.getRect(settings).width, 0.1),
+          );
+          expect(
+            tester.getCenter(pos).dx,
+            closeTo(tester.getCenter(settings).dx, 0.1),
+          );
+          expect(
+            tester.getCenter(pos).dx,
+            closeTo(tester.getCenter(brand).dx, 0.1),
+          );
+          expect(tester.widget<Scrollbar>(rail).thumbVisibility, isFalse);
+          await tester.binding.setSurfaceSize(const Size(1440, 650));
+          await tester.pumpAndSettle();
+          final posIcon = find.descendant(
+            of: pos,
+            matching: find.byIcon(Icons.point_of_sale_rounded),
+          );
+          final settingsIcon = find.descendant(
+            of: settings,
+            matching: find.byIcon(Icons.settings_outlined),
+          );
+          expect(
+            tester.getCenter(posIcon).dx,
+            closeTo(tester.getCenter(settingsIcon).dx, 0.1),
+          );
+          expect(
+            tester.getCenter(posIcon).dx,
+            closeTo(tester.getCenter(brand).dx, 1),
+          );
+          expect(find.byKey(const Key('mikiosk-brand-image')), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       },
     );

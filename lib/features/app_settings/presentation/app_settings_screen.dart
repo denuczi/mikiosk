@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/widgets/mikiosk_brand.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/presentation/currency_name.dart';
 import '../../../core/domain/money.dart';
@@ -225,18 +226,7 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.shopping_basket_outlined,
-                    color: theme.colorScheme.onPrimary,
-                  ),
-                ),
+                const MikioskBrand(size: 64),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mikiosk
+Comment=Offline point of sale and store management
+Exec=mikiosk
+Icon=io.github.denuczi.mikiosk
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=io.github.denuczi.mikiosk

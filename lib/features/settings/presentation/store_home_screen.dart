@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
-import '../../../app/design/pos_theme.dart';
+import '../../../app/widgets/mikiosk_brand.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../regional/domain/country_pack.dart';
 import 'currency_name.dart';
@@ -92,18 +92,7 @@ final class _CreateStoreFormState extends ConsumerState<_CreateStoreForm> {
       children: [
         Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: PosPalette.selectionColor(context),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                Icons.shopping_basket_outlined,
-                color: PosPalette.selectionInk(context),
-              ),
-            ),
+            const MikioskBrand(size: 48),
             const SizedBox(width: 12),
             const Text(
               'Mikiosk',

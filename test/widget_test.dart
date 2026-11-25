@@ -127,7 +127,13 @@ void main() {
           .first;
       expect(tester.widget<FilledButton>(checkoutButton).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
-      expect(find.byType(Image), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image && widget.key != const Key('mikiosk-brand-image'),
+        ),
+        findsNothing,
+      );
     },
   );
 }

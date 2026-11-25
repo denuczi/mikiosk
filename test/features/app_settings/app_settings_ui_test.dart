@@ -118,6 +118,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('app-money-example')), findsOneWidget);
         expect(find.byKey(const Key('app-contact-email')), findsOneWidget);
+        expect(find.byKey(const Key('mikiosk-brand-image')), findsOneWidget);
+        expect(find.byIcon(Icons.shopping_basket_outlined), findsNothing);
         expect(tester.takeException(), isNull);
       }
     }

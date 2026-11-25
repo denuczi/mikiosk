@@ -35,6 +35,17 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_title(window, "Mikiosk");
 
+  // The theme name associates the window with the desktop launcher. The
+  // bundled icon also works when running a relocatable, uninstalled bundle.
+  gtk_window_set_icon_name(window, APPLICATION_ID);
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    g_autofree gchar* directory = g_path_get_dirname(executable);
+    g_autofree gchar* icon_path =
+        g_build_filename(directory, "data", "mikiosk.png", nullptr);
+    gtk_window_set_icon_from_file(window, icon_path, nullptr);
+  }
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
