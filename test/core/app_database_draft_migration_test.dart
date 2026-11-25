@@ -6,7 +6,7 @@ import '../support/legacy_catalog_migration_fixture.dart';
 
 void main() {
   test(
-    'v4 to v18 adds unit, draft and image columns without rewriting products',
+    'v4 to v19 adds unit, draft and image columns without rewriting products',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -65,7 +65,11 @@ INSERT INTO catalog_products VALUES (
           )
           .get();
       expect(tables, hasLength(1));
-      expect(database.schemaVersion, 18);
+      expect(
+        (await database.customSelect('PRAGMA user_version').getSingle())
+            .read<int>('user_version'),
+        database.schemaVersion,
+      );
     },
   );
 }

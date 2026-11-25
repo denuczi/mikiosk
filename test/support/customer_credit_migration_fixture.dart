@@ -94,6 +94,7 @@ void removeV17Currency(Database db) {
 
 /// Remove v18-only additions while retaining the existing v17 audit.
 void removeV18Currency(Database db) {
+  removeV19Cash(db);
   final triggers = db.select(
     "SELECT name FROM sqlite_master WHERE type='trigger' AND (name LIKE 'currency_revision_%' OR name LIKE 'currency_integrity_%')",
   );
@@ -103,4 +104,18 @@ void removeV18Currency(Database db) {
   db.execute('DROP TABLE IF EXISTS currency_promotion_changes');
   db.execute('DROP TABLE IF EXISTS currency_change_details');
   db.execute('DROP TABLE IF EXISTS currency_plan_revision');
+}
+
+/// Downgrade only test fixtures, never production data.
+void removeV19Cash(Database db) {
+  final triggers = db.select(
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'cash_*'",
+  );
+  for (final row in triggers) {
+    db.execute('DROP TRIGGER "${row['name']}"');
+  }
+  db.execute('DROP VIEW IF EXISTS cash_session_totals');
+  db.execute('DROP TABLE IF EXISTS cash_movements');
+  db.execute('DROP TABLE IF EXISTS cash_session_sales');
+  db.execute('DROP TABLE IF EXISTS cash_sessions');
 }

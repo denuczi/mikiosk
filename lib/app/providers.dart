@@ -42,6 +42,8 @@ import '../features/settings/domain/store_profile.dart';
 import '../features/settings/domain/initialize_store.dart';
 import '../features/settings/domain/store_configuration.dart';
 import '../features/settings/domain/store_configuration_repository.dart';
+import '../features/cash/data/drift_cash_repository.dart';
+import '../features/cash/domain/cash_session.dart';
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.
 /// main.dart overrides this provider with a disk-backed controller.
@@ -343,3 +345,12 @@ final customerHistoryProvider = FutureProvider.autoDispose
       (ref, query) =>
           ref.watch(customerRepositoryProvider).history(query.id, query.offset),
     );
+
+final cashRepositoryProvider = Provider<CashRepository>(
+  (ref) => DriftCashRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(storeConfigurationProvider).requireValue!,
+    ref.watch(countryPackProvider).currency,
+    const SystemClock(),
+  ),
+);

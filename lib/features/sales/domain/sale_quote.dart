@@ -9,6 +9,8 @@ import 'price_calculation.dart';
 import 'saved_draft.dart';
 
 enum CheckoutFailure {
+  cashSessionRequired,
+  cashSessionCapacity,
   storeMismatch,
   noActiveDraft,
   staleQuote,

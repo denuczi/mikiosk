@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
+import '../../../core/data/cash_register_guard.dart';
 import '../../../core/domain/clock.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
@@ -59,6 +60,9 @@ final class DriftSalesRepository
         store.countryPackId != _pack.id ||
         store.countryPackVersion != _pack.version) {
       throw const CheckoutException(CheckoutFailure.storeMismatch);
+    }
+    if (await cashSessionRequired(_db, storeId)) {
+      throw const CheckoutException(CheckoutFailure.cashSessionRequired);
     }
     final draft = await DriftDraftRepository(_db)
         .loadActive(storeId, _pack.currency);
@@ -142,6 +146,13 @@ final class DriftSalesRepository
       if (!current.matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
+      if (!await cashSessionHasCapacity(
+        _db,
+        header.storeId,
+        current.header.total.minorUnits,
+      )) {
+        throw const CheckoutException(CheckoutFailure.cashSessionCapacity);
+      }
       return _writeSale(_ids.next(), now, current, payments);
     });
   }
@@ -202,6 +213,13 @@ final class DriftSalesRepository
       final current = await _quote(storeId, now);
       if (!current.matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
+      }
+      if (!await cashSessionHasCapacity(
+        _db,
+        storeId,
+        current.header.total.minorUnits,
+      )) {
+        throw const CheckoutException(CheckoutFailure.cashSessionCapacity);
       }
       final customer = customerId == null
           ? null

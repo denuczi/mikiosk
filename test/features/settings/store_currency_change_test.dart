@@ -725,11 +725,15 @@ void main() {
           .amountMinor,
       100,
     );
-    expect(reopened.schemaVersion, 18);
+    expect(
+      (await reopened.customSelect('PRAGMA user_version').getSingle())
+          .read<int>('user_version'),
+      reopened.schemaVersion,
+    );
   });
 
   test(
-    'v17 to v18 retains old audit without inventing missing detail',
+    'v17 to v19 retains old audit without inventing missing detail',
     () async {
       final directory = await Directory.systemTemp.createTemp('currency_v17_');
       addTearDown(() => directory.delete(recursive: true));
@@ -793,7 +797,11 @@ void main() {
             .read<int>('change_id'),
         2,
       );
-      expect(reopened.schemaVersion, 18);
+      expect(
+        (await reopened.customSelect('PRAGMA user_version').getSingle())
+            .read<int>('user_version'),
+        reopened.schemaVersion,
+      );
     },
   );
 }

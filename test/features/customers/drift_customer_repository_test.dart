@@ -261,7 +261,12 @@ void main() {
     }
     expect((await repository.page('', 0)).items.single.balance.minorUnits, 125);
     expect((await repository.history(customer.id, 0)).single.saleId, isNull);
-    expect(db.schemaVersion, 18);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      db.schemaVersion,
+    );
   });
 
   test(
@@ -290,7 +295,7 @@ void main() {
         containsAll(['stock_steps', 'reserved_steps']),
       );
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 18);
+      expect(version.read<int>('user_version'), db.schemaVersion);
     },
   );
 }

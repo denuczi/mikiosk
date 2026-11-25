@@ -62,6 +62,13 @@ final class DriftStoreCurrencyChangeRepository
         CurrencyChangeFailure.pendingCheckout,
       );
     }
+    if (await _exists(
+      "SELECT 1 FROM cash_sessions WHERE closed_at IS NULL LIMIT 1",
+    )) {
+      throw const CurrencyChangeException(
+        CurrencyChangeFailure.openCashSession,
+      );
+    }
     final drafts = await (_db.select(_db.savedDraftRecords)..limit(2)).get();
     if (drafts.length > 1) {
       throw const CurrencyChangeException(CurrencyChangeFailure.drafts);

@@ -49,6 +49,7 @@ final class _StoreCurrencyChangeDialogState
 
   String _message(AppLocalizations l10n, CurrencyChangeFailure reason) =>
       switch (reason) {
+        CurrencyChangeFailure.openCashSession => l10n.cashCloseBeforeCurrency,
         CurrencyChangeFailure.pendingCheckout => l10n.currencyChangePending,
         CurrencyChangeFailure.drafts => l10n.currencyChangeDrafts,
         CurrencyChangeFailure.debt => l10n.currencyChangeDebt,

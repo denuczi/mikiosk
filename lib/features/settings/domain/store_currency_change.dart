@@ -46,6 +46,7 @@ final class CurrencyConversionRate {
 }
 
 enum CurrencyChangeFailure {
+  openCashSession,
   pendingCheckout,
   drafts,
   debt,

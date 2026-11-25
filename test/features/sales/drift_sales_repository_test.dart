@@ -10,6 +10,8 @@ import 'package:mikiosk/core/domain/clock.dart';
 import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/core/domain/quantity.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
+import 'package:mikiosk/features/cash/data/drift_cash_repository.dart';
+import 'package:mikiosk/features/cash/domain/cash_session.dart';
 import 'package:mikiosk/features/customers/data/drift_customer_repository.dart';
 import 'package:mikiosk/features/customers/domain/customer.dart';
 import 'package:mikiosk/features/inventory/data/drift_inventory_history_repository.dart';
@@ -153,6 +155,297 @@ void main() {
     final row = await db.select(db.catalogProducts).getSingle();
     return (stock: row.stockSteps, reserved: row.reservedSteps);
   }
+
+  Future<DriftCashRepository> register() async => DriftCashRepository(
+    db,
+    (await DriftStoreConfigurationRepository(db).load())!,
+    currency,
+    const _FixedClock(),
+  );
+
+  test(
+    'cash register reconciles mixed tender and change exactly once',
+    () async {
+      final drawer = await register();
+      await drawer.open(Money(1000, currency));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final attempt = await sales.begin(quote, [
+        PaymentInput(
+          kind: PaymentKind.cash,
+          applied: Money(200, currency),
+          received: Money(500, currency),
+        ),
+        PaymentInput(
+          kind: PaymentKind.debitCard,
+          applied: Money(175, currency),
+        ),
+      ]);
+      final initial = (await drawer.current())!;
+      await sales.confirmPayment(storeId, attempt.id, 0);
+      expect((await drawer.current())!.cashSales.minorUnits, 0);
+      await expectLater(
+        drawer.close(initial, Money(1000, currency), ''),
+        throwsA(
+          isA<CashException>().having(
+            (e) => e.reason,
+            'reason',
+            CashFailure.pendingCheckout,
+          ),
+        ),
+      );
+      await sales.confirmPayment(storeId, attempt.id, 1);
+      final sale = await sales.complete(storeId, attempt.id);
+      expect((await sales.complete(storeId, attempt.id)).id, sale.id);
+      final after = (await drawer.current())!;
+      expect(after.saleCount, 1);
+      expect(after.cashSales.minorUnits, 200);
+      expect(after.nonCashSales.minorUnits, 175);
+      expect(after.expected.minorUnits, 1200);
+      expect(
+        (await drawer.paymentBreakdown(after))[PaymentKind.cash]?.minorUnits,
+        200,
+      );
+      expect(
+        (await drawer.paymentBreakdown(
+          after,
+        ))[PaymentKind.debitCard]?.minorUnits,
+        175,
+      );
+      expect((await drawer.sales(after)).single.id, sale.id);
+      await expectLater(
+        drawer.close(initial, Money(1000, currency), ''),
+        throwsA(
+          isA<CashException>().having(
+            (e) => e.reason,
+            'reason',
+            CashFailure.stale,
+          ),
+        ),
+      );
+      await drawer.move(
+        after,
+        CashMovementKind.deposit,
+        Money(50, currency),
+        'Float',
+      );
+      await drawer.move(
+        (await drawer.current())!,
+        CashMovementKind.withdrawal,
+        Money(100, currency),
+        'Safe',
+      );
+      final ready = (await drawer.current())!;
+      expect(ready.expected.minorUnits, 1150);
+      await expectLater(
+        drawer.close(ready, Money(1140, currency), ''),
+        throwsA(
+          isA<CashException>().having(
+            (e) => e.reason,
+            'reason',
+            CashFailure.invalidReason,
+          ),
+        ),
+      );
+      await drawer.close(ready, Money(1140, currency), 'Counted shortage');
+      expect(await drawer.current(), isNull);
+      final closed = (await drawer.history()).single;
+      expect(closed.difference!.minorUnits, -10);
+      expect(await drawer.movements(closed), hasLength(2));
+      await makeDraft();
+      await expectLater(
+        sales.prepare(storeId),
+        throwsA(
+          isA<CheckoutException>().having(
+            (e) => e.reason,
+            'reason',
+            CheckoutFailure.cashSessionRequired,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'cash register persists after restart and excludes pre-activation sales',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      await sales.finalize(quote, cash(quote));
+      final drawer = await register();
+      await drawer.open(Money(500, currency));
+      await expectLater(
+        drawer.open(Money(0, currency)),
+        throwsA(isA<CashException>()),
+      );
+      expect((await drawer.current())!.saleCount, 0);
+      await db.close();
+      open();
+      final restored = await register();
+      final active = (await restored.current())!;
+      expect(active.expected.minorUnits, 500);
+      await expectLater(
+        restored.move(
+          active,
+          CashMovementKind.withdrawal,
+          Money(501, currency),
+          'Safe',
+        ),
+        throwsA(
+          isA<CashException>().having(
+            (e) => e.reason,
+            'reason',
+            CashFailure.insufficientCash,
+          ),
+        ),
+      );
+      final packs = CountryPackCatalog(pack);
+      final target = packs.packs.firstWhere((p) => p.currency.code == 'JPY');
+      final change = DriftStoreCurrencyChangeRepository(
+        db,
+        packs,
+        const _FixedClock(),
+      );
+      await expectLater(
+        change.preview(target, CurrencyConversionRate('2')),
+        throwsA(
+          isA<CurrencyChangeException>().having(
+            (e) => e.reason,
+            'reason',
+            CurrencyChangeFailure.openCashSession,
+          ),
+        ),
+      );
+      await restored.close(active, Money(500, currency), '');
+      await change.apply(
+        await change.preview(target, CurrencyConversionRate('2')),
+      );
+      final historical = (await restored.history()).single;
+      expect(historical.currency, currency);
+      expect(historical.expected.minorUnits, 500);
+    },
+  );
+
+  test(
+    'opening and closing a register invalidate a currency conversion preview',
+    () async {
+      final drawer = await register();
+      final packs = CountryPackCatalog(pack);
+      final target = packs.packs.firstWhere((p) => p.currency.code == 'JPY');
+      final change = DriftStoreCurrencyChangeRepository(
+        db,
+        packs,
+        const _FixedClock(),
+      );
+      final preview = await change.preview(target, CurrencyConversionRate('2'));
+      await drawer.open(Money(0, currency));
+      await drawer.close((await drawer.current())!, Money(0, currency), '');
+      await expectLater(
+        change.apply(preview),
+        throwsA(
+          isA<CurrencyChangeException>().having(
+            (e) => e.reason,
+            'reason',
+            CurrencyChangeFailure.stale,
+          ),
+        ),
+      );
+    },
+  );
+
+  test('cash register counts credit separately and refuses overflow before collection', () async {
+    final drawer = await register();
+    await drawer.open(Money(9223372036854775807, currency));
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    await expectLater(
+      sales.begin(quote, cash(quote)),
+      throwsA(
+        isA<CheckoutException>().having(
+          (e) => e.reason,
+          'reason',
+          CheckoutFailure.cashSessionCapacity,
+        ),
+      ),
+    );
+    expect(await sales.pending(storeId), isNull);
+    await drawer.close(
+      (await drawer.current())!,
+      Money(9223372036854775807, currency),
+      '',
+    );
+    await drawer.open(Money(1000, currency));
+    final customer = await DriftCustomerRepository(
+      db,
+      storeId,
+      deviceId,
+      currency,
+      const _FixedClock(),
+      const UuidV7Generator(),
+    ).save(CustomerInput(name: 'Credit customer'));
+    final attempt = await sales.begin(
+      quote,
+      [],
+      customerId: customer.id,
+      credit: quote.header.total,
+    );
+    await sales.complete(storeId, attempt.id);
+    final summary = (await drawer.current())!;
+    expect(summary.creditSales, quote.header.total);
+    expect(summary.cashSales.minorUnits, 0);
+    expect(summary.expected.minorUnits, 1000);
+  });
+
+  test('cash register rolls back sale link and retains pending checkout on failure', () async {
+    final drawer = await register();
+    await drawer.open(Money(0, currency));
+    await makeDraft();
+    final quote = await sales.prepare(storeId);
+    final attempt = await sales.begin(quote, cash(quote));
+    await sales.confirmPayment(storeId, attempt.id, 0);
+    await db.customStatement(
+      "CREATE TRIGGER test_cash_fail BEFORE INSERT ON sale_payment_records BEGIN SELECT RAISE(ABORT,'test failure'); END",
+    );
+    await expectLater(sales.complete(storeId, attempt.id), throwsA(anything));
+    expect((await drawer.current())!.saleCount, 0);
+    expect((await sales.pending(storeId))!.isFullyConfirmed, isTrue);
+    await db.customStatement('DROP TRIGGER test_cash_fail');
+    await sales.complete(storeId, attempt.id);
+    expect((await drawer.current())!.cashSales, quote.header.total);
+  });
+
+  test(
+    'v18 migration creates an empty drawer without assigning old sales',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final oldSale = await sales.finalize(quote, cash(quote));
+      await db.close();
+      final legacy = sqlite3.open(file.path);
+      try {
+        removeV19Cash(legacy);
+        legacy.execute('PRAGMA user_version=18');
+      } finally {
+        legacy.close();
+        open();
+      }
+      final drawer = await register();
+      expect(await drawer.history(), isEmpty);
+      expect(await drawer.current(), isNull);
+      expect(
+        (await sales.find(storeId, oldSale.id))!.quote.matches(quote),
+        isTrue,
+      );
+      await drawer.open(Money(0, currency));
+      expect((await drawer.current())!.saleCount, 0);
+      expect(
+        (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+          'user_version',
+        ),
+        db.schemaVersion,
+      );
+    },
+  );
 
   test(
     'currency conversion preserves historical sales and permits new sales',
@@ -446,7 +739,6 @@ void main() {
     expect(recovered.quote.lines.single.unitCost, isNull);
     expect(SaleProfitability.of(recovered.quote).grossProfit, isNull);
     expect(await balance(), (stock: 9250, reserved: 0));
-    expect(db.schemaVersion, 18);
     expect(
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
@@ -1218,7 +1510,12 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 18);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      db.schemaVersion,
+    );
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -1271,6 +1568,11 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 18);
+    expect(
+      (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      db.schemaVersion,
+    );
   });
 }
