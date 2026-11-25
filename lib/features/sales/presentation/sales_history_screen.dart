@@ -263,7 +263,7 @@ final class _SaleRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      money.format(entry.total),
+                      money.formatWithCode(entry.total),
                       textAlign: TextAlign.end,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -271,7 +271,7 @@ final class _SaleRow extends StatelessWidget {
                     ),
                     if (entry.credit.minorUnits > 0)
                       Text(
-                        '${l10n.checkoutCreditDue}: ${money.format(entry.credit)}',
+                        '${l10n.checkoutCreditDue}: ${money.formatWithCode(entry.credit)}',
                         textAlign: TextAlign.end,
                         style: theme.textTheme.bodySmall,
                       ),

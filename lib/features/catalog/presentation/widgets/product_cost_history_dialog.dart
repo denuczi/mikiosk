@@ -180,7 +180,7 @@ final class _ProductCostHistoryDialogState
                               title: Text(
                                 amount == null
                                     ? l10n.costUnknown
-                                    : '${display.format(amount)} / $unit',
+                                    : '${display.formatWithCode(amount)} / $unit',
                               ),
                               subtitle: Text(
                                 [

@@ -124,7 +124,7 @@ final class _SaleHeader extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         Text(
-          money.format(header.total),
+          money.formatWithCode(header.total),
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineLarge?.copyWith(
             fontWeight: FontWeight.w700,
@@ -169,7 +169,7 @@ final class _Line extends StatelessWidget {
               const SizedBox(width: 12),
               Flexible(
                 child: Text(
-                  money.format(line.total),
+                  money.formatWithCode(line.total),
                   textAlign: TextAlign.end,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -178,7 +178,7 @@ final class _Line extends StatelessWidget {
               ),
             ],
           ),
-          Text('$quantity $unit × ${money.format(line.unitPrice)}'),
+          Text('$quantity $unit × ${money.formatWithCode(line.unitPrice)}'),
           if (line.unitCost case final cost?)
             _Amount(label: l10n.productCost, value: cost),
           if (discount.minorUnits > 0)
@@ -355,7 +355,7 @@ final class _Amount extends StatelessWidget {
           Expanded(
             flex: 2,
             child: Text(
-              MoneyDisplay.of(context).format(value),
+              MoneyDisplay.of(context).formatWithCode(value),
               style: style,
               textAlign: TextAlign.end,
             ),

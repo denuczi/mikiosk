@@ -1,13 +1,18 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/money.dart';
 import '../domain/promotion_repository.dart';
 import '../domain/promotion_rule.dart';
 
 /// All writes use optimistic row versions and retain archived definitions.
 final class DriftPromotionRepository implements PromotionRepository {
-  const DriftPromotionRepository(this._db);
+  const DriftPromotionRepository(this._db, {this._currencyEpoch = 0});
+  final int _currencyEpoch;
+
+  DriftPromotionRepository forCurrencyEpoch(int epoch) =>
+      DriftPromotionRepository(_db, currencyEpoch: epoch);
   final AppDatabase _db;
 
   PromotionRule _map(DiscountRule row) => PromotionRule(
@@ -116,6 +121,7 @@ final class DriftPromotionRepository implements PromotionRepository {
     required int timestampUtcMs,
   }) async {
     await _db.transaction(() async {
+      await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
       await _assertCodeAvailable(rule);
       await _db
@@ -151,6 +157,7 @@ final class DriftPromotionRepository implements PromotionRepository {
     required int timestampUtcMs,
   }) async {
     await _db.transaction(() async {
+      await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
       await _assertCodeAvailable(rule);
       final written =
@@ -179,7 +186,8 @@ final class DriftPromotionRepository implements PromotionRepository {
     PromotionRule rule, {
     required String deviceId,
     required int timestampUtcMs,
-  }) async {
+  }) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final written =
         await (_db.update(_db.discountRules)..where(
               (row) =>
@@ -198,5 +206,5 @@ final class DriftPromotionRepository implements PromotionRepository {
     if (written != 1) {
       throw const PromotionException(PromotionFailure.staleRecord);
     }
-  }
+  });
 }

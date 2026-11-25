@@ -71,9 +71,36 @@ void removeV13Prices(Database db) {
 
 /// Restore a v13 fixture without the inventory ledger (tests only).
 void removeV14Inventory(Database db) {
+  removeV17Currency(db);
   db.execute('DROP TABLE store_profile_details');
   db.execute('DROP TABLE inventory_adjustment_details');
   db.execute('DROP TRIGGER inventory_opening');
   db.execute('DROP TRIGGER inventory_adjustment');
   db.execute('DROP TABLE inventory_movements');
+}
+
+/// Recreate the pre-v17 layout for migration fixtures only.
+void removeV17Currency(Database db) {
+  removeV18Currency(db);
+  final triggers = db.select(
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'currency_%'",
+  );
+  for (final row in triggers) {
+    db.execute('DROP TRIGGER "${row['name']}"');
+  }
+  db.execute('DROP TABLE IF EXISTS customer_entry_currencies');
+  db.execute('DROP TABLE IF EXISTS store_currency_changes');
+}
+
+/// Remove v18-only additions while retaining the existing v17 audit.
+void removeV18Currency(Database db) {
+  final triggers = db.select(
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND (name LIKE 'currency_revision_%' OR name LIKE 'currency_integrity_%')",
+  );
+  for (final row in triggers) {
+    db.execute('DROP TRIGGER "${row['name']}"');
+  }
+  db.execute('DROP TABLE IF EXISTS currency_promotion_changes');
+  db.execute('DROP TABLE IF EXISTS currency_change_details');
+  db.execute('DROP TABLE IF EXISTS currency_plan_revision');
 }

@@ -43,10 +43,10 @@ final class PosWorkspaceScreen extends ConsumerStatefulWidget {
   final bool active;
 
   @override
-  ConsumerState<PosWorkspaceScreen> createState() => _PosWorkspaceScreenState();
+  ConsumerState<PosWorkspaceScreen> createState() => PosWorkspaceScreenState();
 }
 
-final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
+final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   late final ValueNotifier<DraftCart> _cart;
@@ -77,6 +77,17 @@ final class _PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     );
     unawaited(_loadDrafts());
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+  }
+
+  /// Currency maintenance must not race queued POS writes. The database
+  /// revalidates persisted drafts and pending checkout again at confirmation.
+  Future<bool> readyForCurrencyChange() async {
+    await _writes;
+    return mounted &&
+        _draftReady &&
+        !_draftLoading &&
+        !_draftSaving &&
+        !_checkoutOpen;
   }
 
   Future<void> _loadDrafts() async {

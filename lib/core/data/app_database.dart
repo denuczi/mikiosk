@@ -5,6 +5,8 @@ import 'app_storage.dart';
 import 'inventory_ledger_schema.dart';
 import 'inventory_adjustment_schema.dart';
 import 'store_profile_schema.dart';
+import 'store_currency_schema.dart';
+import 'store_currency_integrity_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -370,7 +372,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -390,11 +392,13 @@ final class AppDatabase extends _$AppDatabase {
       await createInventoryLedger(this, migrating: false);
       await createInventoryAdjustmentDetails(this);
       await createStoreProfileDetails(this);
+      await createStoreCurrencySchema(this);
+      await createStoreCurrencyIntegritySchema(this);
     },
     onUpgrade: (migrator, from, to) => transaction(() async {
       // Each step is additive and preserves merchant data. A fresh catalog
       // table from v1 already carries the columns introduced by later steps.
-      if (to != 16 || from < 1 || from >= to) {
+      if (to != 18 || from < 1 || from >= to) {
         throw StateError('Unsupported database migration $from → $to');
       }
       var version = from;
@@ -525,7 +529,13 @@ INSERT INTO product_price_records
       if (from < 15) {
         await createInventoryAdjustmentDetails(this);
       }
-      await createStoreProfileDetails(this);
+      if (from < 16) {
+        await createStoreProfileDetails(this);
+      }
+      if (from < 17) {
+        await createStoreCurrencySchema(this);
+      }
+      await createStoreCurrencyIntegritySchema(this);
     }),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

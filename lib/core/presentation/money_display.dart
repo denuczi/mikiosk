@@ -110,6 +110,10 @@ final class MoneyDisplay {
     return '${symbol(money.currency)} $value';
   }
 
+  /// Historical records may belong to any currency, even with the same symbol.
+  String formatWithCode(Money money) =>
+      '${money.currency.code} ${formatNumber(money)}';
+
   /// Maps a localized price entered in a form to the canonical domain value.
   ///
   /// Valid grouping is required for values such as 1.234,56. For backwards

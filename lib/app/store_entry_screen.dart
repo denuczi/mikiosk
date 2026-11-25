@@ -54,7 +54,14 @@ final class StoreEntryScreen extends ConsumerWidget {
                 ),
               );
             }
-            return WorkspaceShell(store: store);
+            return WorkspaceShell(
+              key: ValueKey((
+                store.id,
+                store.currencyCode,
+                store.currencyEpoch,
+              )),
+              store: store,
+            );
           },
         );
   }

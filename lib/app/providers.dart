@@ -35,6 +35,8 @@ import '../features/taxes/domain/tax_repository.dart';
 import '../features/taxes/domain/tax_rule.dart';
 import '../features/settings/data/drift_store_configuration_repository.dart';
 import '../features/settings/data/drift_store_profile_repository.dart';
+import '../features/settings/data/drift_store_currency_change_repository.dart';
+import '../features/settings/domain/store_currency_change.dart';
 import '../features/settings/data/store_logo_picker.dart';
 import '../features/settings/domain/store_profile.dart';
 import '../features/settings/domain/initialize_store.dart';
@@ -117,6 +119,15 @@ final storeProfileRepositoryProvider = Provider<StoreProfileRepository>(
     const SystemClock(),
   ),
 );
+
+final storeCurrencyChangeRepositoryProvider =
+    Provider<StoreCurrencyChangeRepository>(
+      (ref) => DriftStoreCurrencyChangeRepository(
+        ref.watch(appDatabaseProvider),
+        ref.watch(countryPackCatalogProvider),
+        const SystemClock(),
+      ),
+    );
 
 final storeLogoPickerProvider = Provider<StoreLogoPicker>(
   (ref) => pickStoreLogo,
@@ -204,8 +215,11 @@ final catalogCommandsProvider = FutureProvider<CatalogCommands>((ref) async {
       store.countryPackVersion != pack.version) {
     throw StateError('Active country pack does not match the saved store');
   }
+  final repository = ref.watch(catalogRepositoryProvider);
   return CatalogCommands(
-    repository: ref.watch(catalogRepositoryProvider),
+    repository: repository is DriftCatalogRepository
+        ? repository.forCurrencyEpoch(store.currencyEpoch)
+        : repository,
     clock: const SystemClock(),
     ids: const UuidV7Generator(),
     currency: pack.currency,
@@ -215,7 +229,13 @@ final catalogCommandsProvider = FutureProvider<CatalogCommands>((ref) async {
 
 /// Drafts are stored separately from finalized sales and catalog records.
 final draftRepositoryProvider = Provider<DraftRepository>(
-  (ref) => DriftDraftRepository(ref.watch(appDatabaseProvider)),
+  (ref) => DriftDraftRepository(
+    ref.watch(appDatabaseProvider),
+    currencyEpoch: ref
+        .watch(storeConfigurationProvider)
+        .requireValue!
+        .currencyEpoch,
+  ),
 );
 
 final _driftSalesRepositoryProvider = Provider<DriftSalesRepository>((ref) {
@@ -223,6 +243,10 @@ final _driftSalesRepositoryProvider = Provider<DriftSalesRepository>((ref) {
   return DriftSalesRepository(
     database: database,
     pack: ref.watch(countryPackProvider),
+    currencyEpoch: ref
+        .watch(storeConfigurationProvider)
+        .requireValue!
+        .currencyEpoch,
     stores: DriftStoreConfigurationRepository(database),
     readPromotions: DriftPromotionRepository(database).readRules,
     readTaxes: DriftTaxRepository(database).readRules,
@@ -259,8 +283,11 @@ final promotionCommandsProvider = FutureProvider<PromotionCommands>((
       'Store currency does not match the configured country pack',
     );
   }
+  final repository = ref.watch(promotionRepositoryProvider);
   return PromotionCommands(
-    repository: ref.watch(promotionRepositoryProvider),
+    repository: repository is DriftPromotionRepository
+        ? repository.forCurrencyEpoch(store.currencyEpoch)
+        : repository,
     clock: const SystemClock(),
     ids: const UuidV7Generator(),
     currency: pack.currency,
@@ -300,6 +327,7 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
     ref.watch(countryPackProvider).currency,
     const SystemClock(),
     const UuidV7Generator(),
+    currencyEpoch: store.currencyEpoch,
   );
 });
 

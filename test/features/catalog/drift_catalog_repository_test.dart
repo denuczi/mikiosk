@@ -41,7 +41,7 @@ void main() {
   test(
     'v6 schema retains catalog tables and unique active barcode index',
     () async {
-      expect(database.schemaVersion, 16);
+      expect(database.schemaVersion, 18);
       final rows = await database
           .customSelect("SELECT name FROM sqlite_master WHERE type='table'")
           .get();

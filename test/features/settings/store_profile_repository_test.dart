@@ -12,6 +12,8 @@ import 'package:mikiosk/features/settings/domain/store_configuration.dart';
 import 'package:mikiosk/features/settings/domain/store_profile.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../support/customer_credit_migration_fixture.dart';
+
 final class _Clock implements Clock {
   const _Clock();
   @override
@@ -186,6 +188,7 @@ SELECT id, 'receipt', 'Delivery' FROM inventory_movements WHERE kind = 'adjustme
       }
       final old = sqlite3.open(file.path);
       try {
+        removeV17Currency(old);
         old.execute('DROP TABLE store_profile_details');
         old.execute('PRAGMA user_version = 15');
       } finally {
@@ -206,7 +209,7 @@ SELECT id, 'receipt', 'Delivery' FROM inventory_movements WHERE kind = 'adjustme
           (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
             'user_version',
           ),
-          16,
+          db.schemaVersion,
         );
         final detail = await db
             .customSelect('SELECT reason FROM inventory_adjustment_details')

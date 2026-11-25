@@ -13,6 +13,7 @@ import '../features/promotions/presentation/promotion_management_screen.dart';
 import '../features/taxes/presentation/tax_management_screen.dart';
 import '../features/settings/domain/store_configuration.dart';
 import '../features/settings/presentation/store_profile_screen.dart';
+import '../features/settings/presentation/store_currency_change_dialog.dart';
 import '../features/app_settings/presentation/app_settings_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'design/pos_theme.dart';
@@ -42,6 +43,8 @@ enum _WorkspaceSection {
 
 final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
+  final _posKey = GlobalKey<PosWorkspaceScreenState>();
+  bool _currencyDialogOpen = false;
 
   void _select(_WorkspaceSection section) {
     if (_selected == section) return;
@@ -65,6 +68,37 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCurrencyChange() async {
+    if (_currencyDialogOpen) return;
+    _currencyDialogOpen = true;
+    try {
+      final ready = await _posKey.currentState?.readyForCurrencyChange();
+      if (!mounted) return;
+      if (ready != true || _selected != _WorkspaceSection.appSettings) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.currencyChangeDrafts),
+          ),
+        );
+        return;
+      }
+      final changed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => StoreCurrencyChangeDialog(
+          current: ref.read(countryPackProvider),
+          packs: ref.read(countryPackCatalogProvider).packs,
+          repository: ref.read(storeCurrencyChangeRepositoryProvider),
+        ),
+      );
+      if (mounted && changed == true) {
+        ref.invalidate(storeConfigurationProvider);
+      }
+    } finally {
+      _currencyDialogOpen = false;
+    }
   }
 
   Future<void> _openCustomerSale(BuildContext context, String saleId) async {
@@ -148,6 +182,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               ExcludeFocus(
                                 excluding: _selected != _WorkspaceSection.sale,
                                 child: PosWorkspaceScreen(
+                                  key: _posKey,
                                   store: widget.store,
                                   active: _selected == _WorkspaceSection.sale,
                                   onManageProducts: () =>
@@ -186,6 +221,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               if (_selected == _WorkspaceSection.appSettings)
                                 AppSettingsScreen(
                                   onOpenStoreProfile: _openStoreProfile,
+                                  onOpenCurrencyChange: _openCurrencyChange,
                                 )
                               else
                                 const SizedBox.shrink(),

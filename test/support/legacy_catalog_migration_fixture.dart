@@ -57,3 +57,18 @@ CREATE INDEX idx_discount_rules_active ON discount_rules (is_active)
   WHERE deleted_at IS NULL;
 ''');
 }
+
+/// Tax definitions were present before the v5 draft migration.
+void createV4Taxes(Database db) {
+  db.execute('''
+CREATE TABLE tax_rule_records (
+ id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, scope TEXT NOT NULL,
+ target_id TEXT, mode TEXT NOT NULL, rate_basis_points INTEGER NOT NULL,
+ is_active INTEGER NOT NULL DEFAULT 1, device_id TEXT NOT NULL,
+ created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+ deleted_at INTEGER, row_version INTEGER NOT NULL
+);
+CREATE INDEX idx_tax_rule_records_scope ON tax_rule_records (scope, target_id)
+ WHERE deleted_at IS NULL;
+''');
+}

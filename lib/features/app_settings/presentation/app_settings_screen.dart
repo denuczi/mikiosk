@@ -12,9 +12,14 @@ import '../../../core/domain/app_preferences.dart';
 
 /// Per-device application preferences. This screen never edits store data.
 final class AppSettingsScreen extends ConsumerStatefulWidget {
-  const AppSettingsScreen({this.onOpenStoreProfile, super.key});
+  const AppSettingsScreen({
+    this.onOpenStoreProfile,
+    this.onOpenCurrencyChange,
+    super.key,
+  });
 
   final VoidCallback? onOpenStoreProfile;
+  final VoidCallback? onOpenCurrencyChange;
 
   @override
   ConsumerState<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -130,6 +135,15 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
             ),
             const SizedBox(height: 6),
             Text(l10n.storeCurrencyNotice, style: theme.textTheme.bodySmall),
+            if (widget.onOpenCurrencyChange != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('open-currency-change'),
+                onPressed: _saving ? null : widget.onOpenCurrencyChange,
+                icon: const Icon(Icons.currency_exchange),
+                label: Text(l10n.currencyChangeTitle),
+              ),
+            ],
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(

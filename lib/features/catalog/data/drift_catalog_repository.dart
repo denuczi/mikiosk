@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
@@ -13,7 +14,15 @@ import '../domain/product_cost_history.dart';
 /// changes share one transaction; a conflicting barcode never creates a
 /// partially persisted product.
 final class DriftCatalogRepository implements CatalogRepository {
-  const DriftCatalogRepository(this._database, this._ids);
+  const DriftCatalogRepository(
+    this._database,
+    this._ids, {
+    this._currencyEpoch = 0,
+  });
+  final int _currencyEpoch;
+
+  DriftCatalogRepository forCurrencyEpoch(int epoch) =>
+      DriftCatalogRepository(_database, _ids, currencyEpoch: epoch);
 
   final AppDatabase _database;
   final IdGenerator _ids;
@@ -397,6 +406,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await (_database.select(
         _database.catalogProducts,
       )..where((row) => row.id.equals(item.id))).getSingleOrNull();
@@ -458,6 +468,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    await requireCurrencyEpoch(_database, _currencyEpoch);
     if (items.isEmpty ||
         items.length > 100 ||
         items.map((item) => item.id).toSet().length != items.length) {
@@ -480,6 +491,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    await requireCurrencyEpoch(_database, _currencyEpoch);
     if (query.scope == CatalogPageScope.archived || expectedCount < 1) {
       throw ArgumentError('Invalid catalog selection');
     }
@@ -546,6 +558,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     bool withoutBarcode = false,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       final stored =
           await (_database.select(_database.catalogProducts)..where(
                 (row) =>
@@ -632,6 +645,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     int? expectedLinkedProducts,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       final linkedProducts = await countProductsInCategory(category.id);
       if (expectedLinkedProducts != null &&
           expectedLinkedProducts != linkedProducts) {
@@ -686,6 +700,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       final duplicate = await _database
           .customSelect(
             'SELECT id FROM catalog_categories WHERE lower(name) = lower(?) '
@@ -727,6 +742,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
       if (item.price.minorUnits < 0) {
         throw const CatalogException(CatalogErrorCode.invalidPrice);
@@ -770,6 +786,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
       if (item.price.minorUnits < 0) {
         throw const CatalogException(CatalogErrorCode.invalidPrice);
@@ -856,6 +873,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await _database
           .customSelect(
             'SELECT id FROM catalog_categories '
@@ -888,6 +906,7 @@ final class DriftCatalogRepository implements CatalogRepository {
     required int timestampUtcMs,
   }) async {
     await _database.transaction(() async {
+      await requireCurrencyEpoch(_database, _currencyEpoch);
       // Enforce uniqueness even if two editors attempt the same name.
       final duplicate = await _database
           .customSelect(

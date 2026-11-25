@@ -13,6 +13,8 @@ import 'package:mikiosk/features/inventory/domain/inventory_history.dart';
 import 'package:mikiosk/features/inventory/domain/inventory_stock.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../support/customer_credit_migration_fixture.dart';
+
 void main() {
   const id = '69f819be-b15b-4717-b4b3-a09af110feba';
   const device = 'e6835951-c39a-4159-b593-c2e17ac6f8df';
@@ -203,6 +205,7 @@ void main() {
     }
     final legacy = sqlite3.open(file.path);
     try {
+      removeV17Currency(legacy);
       legacy.execute('DROP TABLE store_profile_details');
       legacy.execute('DROP TABLE inventory_adjustment_details');
       legacy.execute('PRAGMA user_version = 14');
@@ -219,7 +222,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      16,
+      db.schemaVersion,
     );
     await DriftInventoryStockRepository(db).apply(
       change(

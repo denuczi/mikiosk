@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
@@ -31,7 +32,10 @@ final class DriftSalesRepository
     required this._readTaxes,
     required this._clock,
     required this._ids,
+    this._currencyEpoch = 0,
   }) : _db = database;
+
+  final int _currencyEpoch;
 
   final AppDatabase _db;
   final CountryPack _pack;
@@ -47,8 +51,13 @@ final class DriftSalesRepository
   );
 
   Future<SaleQuote> _quote(String storeId, int now) async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final store = await _stores.load();
-    if (store == null || store.id != storeId) {
+    if (store == null ||
+        store.id != storeId ||
+        store.currencyCode != _pack.currency.code ||
+        store.countryPackId != _pack.id ||
+        store.countryPackVersion != _pack.version) {
       throw const CheckoutException(CheckoutFailure.storeMismatch);
     }
     final draft = await DriftDraftRepository(_db)
@@ -110,6 +119,7 @@ final class DriftSalesRepository
   ) async {
     final payments = PaymentEngine.settle(expected.header.total, inputs);
     return _db.transaction(() async {
+      await requireCurrencyEpoch(_db, _currencyEpoch);
       final header = expected.header;
       // The draft ID is a durable idempotency key, even after restart.
       final existing = await (_db.select(
@@ -175,6 +185,7 @@ final class DriftSalesRepository
       inputs,
     );
     return _db.transaction(() async {
+      await requireCurrencyEpoch(_db, _currencyEpoch);
       final storeId = expected.header.storeId;
       final existing = await pending(storeId);
       if (existing != null) {
@@ -319,6 +330,7 @@ final class DriftSalesRepository
     int expectedConfirmedCount,
     List<PaymentInput> remaining,
   ) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final previous = CheckoutAttemptCodec(_db).decode(row);
     if (expectedConfirmedCount != previous.confirmedCount ||
@@ -373,6 +385,7 @@ final class DriftSalesRepository
     String attemptId,
     int position,
   ) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final attempt = CheckoutAttemptCodec(_db).decode(row);
     if (row.state != 'open' ||
@@ -390,6 +403,7 @@ final class DriftSalesRepository
   @override
   Future<void> abandonUnpaid(String storeId, String attemptId) =>
       _db.transaction(() async {
+        await requireCurrencyEpoch(_db, _currencyEpoch);
         final row = await _attemptRow(storeId, attemptId);
         if (row.state == 'abandoned') return;
         final attempt = CheckoutAttemptCodec(_db).decode(row);
@@ -411,6 +425,7 @@ final class DriftSalesRepository
     String storeId,
     String attemptId,
   ) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final attempt = CheckoutAttemptCodec(_db).decode(row);
     if (row.state == 'completed') {

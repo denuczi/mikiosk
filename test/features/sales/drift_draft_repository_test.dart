@@ -143,9 +143,15 @@ void main() {
 
   test('corrupt saved payload stops restoration without silently deleting it', () async {
     await repository.saveActive(makeDraft());
+    final corrupt =
+        "UPDATE saved_draft_records SET payload = '{bad_json' WHERE id = '$draftId'";
+    await expectLater(db.customStatement(corrupt), throwsA(anything));
+    // Simulate corruption predating the new guard; restoration must still fail
+    // closed rather than silently deleting the saved draft.
     await db.customStatement(
-      "UPDATE saved_draft_records SET payload = '{bad_json' WHERE id = '$draftId'",
+      'DROP TRIGGER currency_guard_saved_draft_records_update',
     );
+    await db.customStatement(corrupt);
     await expectLater(
       repository.loadActive(storeId, currency),
       throwsA(isA<DraftStorageException>()),

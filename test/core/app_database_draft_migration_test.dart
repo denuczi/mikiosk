@@ -2,9 +2,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 
+import '../support/legacy_catalog_migration_fixture.dart';
+
 void main() {
   test(
-    'v4 to v16 adds unit, draft and image columns without rewriting products',
+    'v4 to v18 adds unit, draft and image columns without rewriting products',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -35,6 +37,8 @@ INSERT INTO catalog_products VALUES (
             sqlite.execute(
               'CREATE TABLE catalog_barcodes (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, deleted_at INTEGER)',
             );
+            createV3Promotions(sqlite);
+            createV4Taxes(sqlite);
             sqlite.execute('PRAGMA user_version = 4');
           },
         ),
@@ -61,7 +65,7 @@ INSERT INTO catalog_products VALUES (
           )
           .get();
       expect(tables, hasLength(1));
-      expect(database.schemaVersion, 16);
+      expect(database.schemaVersion, 18);
     },
   );
 }

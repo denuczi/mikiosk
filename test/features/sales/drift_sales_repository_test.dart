@@ -16,6 +16,9 @@ import 'package:mikiosk/features/inventory/data/drift_inventory_history_reposito
 import 'package:mikiosk/features/inventory/domain/inventory_history.dart';
 import 'package:mikiosk/features/promotions/data/drift_promotion_repository.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
+import 'package:mikiosk/features/regional/domain/country_pack_catalog.dart';
+import 'package:mikiosk/features/settings/data/drift_store_currency_change_repository.dart';
+import 'package:mikiosk/features/settings/domain/store_currency_change.dart';
 import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
 import 'package:mikiosk/features/sales/data/drift_sales_repository.dart';
 import 'package:mikiosk/features/sales/domain/draft_cart.dart';
@@ -150,6 +153,111 @@ void main() {
     final row = await db.select(db.catalogProducts).getSingle();
     return (stock: row.stockSteps, reserved: row.reservedSteps);
   }
+
+  test(
+    'currency conversion preserves historical sales and permits new sales',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final oldSale = await sales.finalize(quote, cash(quote));
+      final packs = CountryPackCatalog(pack);
+      final target = packs.packs.firstWhere((p) => p.currency.code == 'JPY');
+      final change = DriftStoreCurrencyChangeRepository(
+        db,
+        packs,
+        const _FixedClock(),
+      );
+      await change.apply(
+        await change.preview(target, CurrencyConversionRate('2')),
+      );
+      await expectLater(sales.prepare(storeId), throwsA(isA<StateError>()));
+      final currencyEpoch = (await DriftStoreConfigurationRepository(
+        db,
+      ).load())!.currencyEpoch;
+      final updatedSales = DriftSalesRepository(
+        database: db,
+        currencyEpoch: currencyEpoch,
+        pack: target,
+        stores: DriftStoreConfigurationRepository(db),
+        readPromotions: DriftPromotionRepository(db).readRules,
+        readTaxes: DriftTaxRepository(db).readRules,
+        clock: const _FixedClock(),
+        ids: const UuidV7Generator(),
+      );
+      expect(
+        (await updatedSales.find(storeId, oldSale.id))!.quote.matches(quote),
+        isTrue,
+      );
+      expect(
+        (await updatedSales.history(storeId)).single.total.currency,
+        currency,
+      );
+      final converted = await db.select(db.catalogProducts).getSingle();
+      final nextProduct = CatalogItem(
+        id: productId,
+        name: product.name,
+        price: Money(converted.priceMinor, target.currency),
+        categoryId: null,
+        barcode: null,
+        isActive: true,
+        rowVersion: converted.rowVersion,
+        unit: product.unit,
+        stockSteps: converted.stockSteps,
+      );
+      await DriftDraftRepository(db, currencyEpoch: currencyEpoch).saveActive(
+        SavedDraft(
+          id: const UuidV7Generator().next(),
+          storeId: storeId,
+          title: 'New draft',
+          status: DraftStatus.active,
+          cart: DraftCart(currency: target.currency).add(nextProduct),
+          createdAtUtcMs: 3000,
+          updatedAtUtcMs: 3000,
+          rowVersion: 0,
+        ),
+      );
+      final nextQuote = await updatedSales.prepare(storeId);
+      await updatedSales.finalize(nextQuote, [
+        PaymentInput(
+          kind: PaymentKind.cash,
+          applied: nextQuote.header.total,
+          received: nextQuote.header.total,
+        ),
+      ]);
+      expect(
+        (await updatedSales.history(storeId))
+            .map((sale) => sale.total.currency.code),
+        unorderedEquals(['USD', 'JPY']),
+      );
+    },
+  );
+
+  test(
+    'an open checkout with reserved stock blocks currency conversion',
+    () async {
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      await sales.begin(quote, cash(quote));
+      final packs = CountryPackCatalog(pack);
+      final target = packs.packs.firstWhere((p) => p.currency.code == 'JPY');
+      final change = DriftStoreCurrencyChangeRepository(
+        db,
+        packs,
+        const _FixedClock(),
+      );
+      await expectLater(
+        change.preview(target, CurrencyConversionRate('2')),
+        throwsA(
+          isA<CurrencyChangeException>().having(
+            (e) => e.reason,
+            'reason',
+            CurrencyChangeFailure.pendingCheckout,
+          ),
+        ),
+      );
+      expect(await balance(), (stock: 10000, reserved: 375));
+    },
+  );
 
   test('insufficient stock is rejected before accepting money', () async {
     await makeDraft();
@@ -338,12 +446,12 @@ void main() {
     expect(recovered.quote.lines.single.unitCost, isNull);
     expect(SaleProfitability.of(recovered.quote).grossProfit, isNull);
     expect(await balance(), (stock: 9250, reserved: 0));
-    expect(db.schemaVersion, 16);
+    expect(db.schemaVersion, 18);
     expect(
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      16,
+      db.schemaVersion,
     );
   });
 
@@ -1110,7 +1218,7 @@ void main() {
     await makeDraft();
     final next = await sales.prepare(storeId);
     expect((await sales.begin(next, cash(next))).confirmedCount, 0);
-    expect(db.schemaVersion, 16);
+    expect(db.schemaVersion, 18);
   });
 
   test('v6 upgrade retains products and active drafts', () async {
@@ -1163,6 +1271,6 @@ void main() {
         .write(const CatalogProductsCompanion(stockSteps: Value(10000)));
     expect((await sales.prepare(storeId)).lines.single.name, product.name);
     expect(await sales.history(storeId), isEmpty);
-    expect(db.schemaVersion, 16);
+    expect(db.schemaVersion, 18);
   });
 }

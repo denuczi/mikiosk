@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/domain/quantity.dart';
 import '../domain/draft_cart.dart';
@@ -12,7 +13,8 @@ import '../domain/saved_draft.dart';
 /// Serialized snapshots deliberately have no dependency on live product rows.
 /// Archiving or repricing the catalog never changes a saved draft.
 final class DriftDraftRepository implements DraftRepository {
-  const DriftDraftRepository(this._db);
+  const DriftDraftRepository(this._db, {this._currencyEpoch = 0});
+  final int _currencyEpoch;
 
   final AppDatabase _db;
 
@@ -61,7 +63,8 @@ final class DriftDraftRepository implements DraftRepository {
   }
 
   @override
-  Future<SavedDraft> saveActive(SavedDraft draft) async {
+  Future<SavedDraft> saveActive(SavedDraft draft) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     if (draft.status != DraftStatus.active) {
       throw StateError('Only active drafts can be saved');
     }
@@ -117,14 +120,15 @@ final class DriftDraftRepository implements DraftRepository {
       updatedAtUtcMs: draft.updatedAtUtcMs,
       rowVersion: draft.rowVersion + 1,
     );
-  }
+  });
 
   @override
   Future<SavedDraft> park(
     SavedDraft active,
     String title,
     int updatedAtUtcMs,
-  ) async {
+  ) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final trimmed = title.trim();
     if (active.status != DraftStatus.active ||
         active.cart.isEmpty ||
@@ -161,7 +165,7 @@ final class DriftDraftRepository implements DraftRepository {
       updatedAtUtcMs: updatedAtUtcMs,
       rowVersion: active.rowVersion + 1,
     );
-  }
+  });
 
   @override
   Future<SavedDraft> resume(
@@ -176,6 +180,7 @@ final class DriftDraftRepository implements DraftRepository {
       throw const DraftStorageException('Current draft must be empty');
     }
     await _db.transaction(() async {
+      await requireCurrencyEpoch(_db, _currencyEpoch);
       if (emptyActive != null) {
         final removed =
             await (_db.delete(_db.savedDraftRecords)..where(
@@ -223,7 +228,8 @@ final class DriftDraftRepository implements DraftRepository {
   }
 
   @override
-  Future<void> discard(SavedDraft parked) async {
+  Future<void> discard(SavedDraft parked) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     if (parked.status != DraftStatus.parked) {
       throw StateError('Only parked drafts can be discarded');
     }
@@ -237,7 +243,7 @@ final class DriftDraftRepository implements DraftRepository {
             ))
             .go();
     if (removed != 1) throw const DraftStorageException('Draft was changed');
-  }
+  });
 
   String _encode(DraftCart cart) {
     cart.priceBreakdown; // Reject arithmetic overflow before writing anything.

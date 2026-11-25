@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../domain/store_configuration.dart';
 import '../domain/store_configuration_repository.dart';
 
@@ -12,7 +13,7 @@ final class DriftStoreConfigurationRepository
   final AppDatabase _database;
 
   @override
-  Future<StoreConfiguration?> load() async {
+  Future<StoreConfiguration?> load() => _database.transaction(() async {
     final row =
         await (_database.select(_database.storeProfiles)..where(
               (table) =>
@@ -31,8 +32,9 @@ final class DriftStoreConfigurationRepository
       createdAtUtcMs: row.createdAt,
       updatedAtUtcMs: row.updatedAt,
       rowVersion: row.rowVersion,
+      currencyEpoch: await readCurrencyEpoch(_database),
     );
-  }
+  });
 
   @override
   Future<void> create(StoreConfiguration configuration) async {

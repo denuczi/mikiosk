@@ -308,7 +308,7 @@ final class _AccountMovement extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        '${isDebt ? '+' : '−'}${money.format(entry.amount)}',
+                        '${isDebt ? '+' : '−'}${money.formatWithCode(entry.amount)}',
                         textAlign: TextAlign.end,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -323,7 +323,7 @@ final class _AccountMovement extends StatelessWidget {
                 ],
                 const SizedBox(height: 8),
                 Text(
-                  '${l10n.customerOutstanding}: ${money.format(entry.balanceAfter)}',
+                  '${l10n.customerOutstanding}: ${money.formatWithCode(entry.balanceAfter)}',
                   style: theme.textTheme.bodySmall,
                 ),
                 if (entry.saleId != null)

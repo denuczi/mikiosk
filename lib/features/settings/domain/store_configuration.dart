@@ -12,6 +12,7 @@ final class StoreConfiguration {
     required this.createdAtUtcMs,
     required this.updatedAtUtcMs,
     required this.rowVersion,
+    this.currencyEpoch = 0,
   });
 
   final String id;
@@ -24,4 +25,5 @@ final class StoreConfiguration {
   final int createdAtUtcMs;
   final int updatedAtUtcMs;
   final int rowVersion;
+  final int currencyEpoch;
 }

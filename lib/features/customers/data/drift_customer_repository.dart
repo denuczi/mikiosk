@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
+import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
 import '../../../core/domain/id_generator.dart';
 import '../../../core/domain/money.dart';
@@ -15,8 +16,11 @@ final class DriftCustomerRepository implements CustomerRepository {
     this._deviceId,
     this._currency,
     this._clock,
-    this._ids,
-  );
+    this._ids, {
+    this._currencyEpoch = 0,
+  });
+
+  final int _currencyEpoch;
 
   final AppDatabase _db;
   final String _storeId;
@@ -113,6 +117,7 @@ final class DriftCustomerRepository implements CustomerRepository {
   @override
   Future<Customer> save(CustomerInput details, {Customer? existing}) =>
       _db.transaction(() async {
+        await requireCurrencyEpoch(_db, _currencyEpoch);
         final now = _clock.nowUtc().millisecondsSinceEpoch;
         if (existing == null) {
           final id = _ids.next();
@@ -166,6 +171,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     Money amount, {
     String? note,
   }) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     final current = _map(await _get(expected.id));
     if (current.archived || current.rowVersion != expected.rowVersion) {
       throw StateError('Customer changed');
@@ -248,6 +254,7 @@ final class DriftCustomerRepository implements CustomerRepository {
   @override
   Future<void> setArchived(Customer expected, {required bool archived}) =>
       _db.transaction(() async {
+        await requireCurrencyEpoch(_db, _currencyEpoch);
         final current = _map(await _get(expected.id));
         if (current.rowVersion != expected.rowVersion ||
             current.archived == archived) {
@@ -293,6 +300,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     int expectedCount,
     int expectedRevision,
   ) => _db.transaction(() async {
+    await requireCurrencyEpoch(_db, _currencyEpoch);
     if (expectedCount <= 0 || await _revision() != expectedRevision) {
       throw const CustomerArchiveException(
         CustomerArchiveFailure.staleSelection,
@@ -332,30 +340,39 @@ final class DriftCustomerRepository implements CustomerRepository {
     int offset,
   ) async {
     if (offset < 0) throw ArgumentError('Invalid page');
-    final customer = _map(await _get(customerId));
-    final rows =
-        await (_db.select(_db.customerAccountEntries)
-              ..where((t) => t.customerId.equals(customerId))
-              ..orderBy([(t) => OrderingTerm.desc(t.sequence)])
-              ..limit(pageSize + 1, offset: offset))
-            .get();
+    _map(await _get(customerId)); // Verify scope and current account metadata.
+    final rows = await _db
+        .customSelect(
+          '''
+SELECT e.*, c.currency_code, c.fraction_digits
+FROM customer_account_entries e LEFT JOIN customer_entry_currencies c ON c.entry_id=e.id
+WHERE e.customer_id=? ORDER BY e.sequence DESC LIMIT ? OFFSET ?
+''',
+          variables: [
+            Variable.withString(customerId),
+            Variable.withInt(pageSize + 1),
+            Variable.withInt(offset),
+          ],
+        )
+        .get();
     return rows
-        .map(
-          (row) => CustomerAccountEntry(
-            kind: AccountEntryKind.values.byName(row.kind),
-            amount: Money(row.amountMinor, customer.balance.currency),
-            balanceAfter: Money(
-              row.balanceAfterMinor,
-              customer.balance.currency,
-            ),
+        .map((row) {
+          final currency = Currency(
+            row.read<String>('currency_code'),
+            row.read<int>('fraction_digits'),
+          );
+          return CustomerAccountEntry(
+            kind: AccountEntryKind.values.byName(row.read<String>('kind')),
+            amount: Money(row.read<int>('amount_minor'), currency),
+            balanceAfter: Money(row.read<int>('balance_after_minor'), currency),
             createdAt: DateTime.fromMillisecondsSinceEpoch(
-              row.createdAt,
+              row.read<int>('created_at'),
               isUtc: true,
             ),
-            note: row.note,
-            saleId: row.saleId,
-          ),
-        )
+            note: row.readNullable<String>('note'),
+            saleId: row.readNullable<String>('sale_id'),
+          );
+        })
         .toList(growable: false);
   }
 }

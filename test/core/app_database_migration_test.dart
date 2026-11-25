@@ -6,11 +6,13 @@ import 'package:mikiosk/core/data/app_database.dart';
 import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/legacy_catalog_migration_fixture.dart';
+
 /// Opens a real v1 database on disk. An in-memory v2 database cannot prove
 /// that existing merchant data survives the production migration path.
 void main() {
   test(
-    'migrating v1 to v16 retains the store and creates catalog tables',
+    'migrating v1 to v18 retains the store and creates catalog tables',
     () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'mikiosk_v1_',
@@ -84,7 +86,7 @@ void main() {
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 16);
+        expect(version.read<int>('user_version'), 18);
       } finally {
         await database.close();
       }
@@ -92,7 +94,7 @@ void main() {
   );
 
   test(
-    'migrating v5 to v16 adds image_path without rewriting products',
+    'migrating v5 to v18 adds image_path without rewriting products',
     () async {
       const storeId = '59f819be-b15b-4717-b4b3-a09af110feba';
       const draftId = '69f819be-b15b-4717-b4b3-a09af110feba';
@@ -174,6 +176,8 @@ CREATE TABLE saved_draft_records (
             sqlite.execute(
               'CREATE TABLE catalog_barcodes (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, deleted_at INTEGER)',
             );
+            createV3Promotions(sqlite);
+            createV4Taxes(sqlite);
             sqlite.execute('PRAGMA user_version = 5');
           },
         ),
@@ -212,8 +216,8 @@ CREATE TABLE saved_draft_records (
       final version = await database
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 16);
-      expect(database.schemaVersion, 16);
+      expect(version.read<int>('user_version'), 18);
+      expect(database.schemaVersion, 18);
     },
   );
 }
