@@ -121,3 +121,10 @@ offers totals across the full filtered set, including all finalized returns for
 those original sales. Missing historical costs or unclassified expenses are
 reported rather than treated as zero. Charts are rendered locally; reports do
 not contact APIs or change commercial records.
+
+PDF export (stage 12) is available from products, customers, sales history,
+sale details, expenses, cash session details and commercial reports. Choose
+filtered records or the available full-directory scope when offered. Documents
+include the current store identity, repeat table headings and preserve historical
+currencies. The local preview displays the first page; saving and printing use
+the complete PDF. See [PDF export](docs/PDF_EXPORT.md) for scope and limitations.
