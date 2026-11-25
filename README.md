@@ -25,6 +25,13 @@ per-currency exact totals, category management and local FL Chart trends (3/6/12
 months or annual history). Classification is snapshotted per movement; older
 unclassified expenses are not retroactively assigned accounting meaning. No
 chart API, internet connection, account or remote data is used at runtime.
+Sale returns and cancellations (schema v22) preserve original paid sales and
+record compensating events, exact partial quantities, original tender refunds,
+and optional stock recovery. A durable preparation protects interrupted refund
+operations. Cash refunds require a compatible open drawer. Credit-funded sales
+remain ineligible until repayments can be attributed to individual debts.
+External refunds must be verified by the merchant; no fiscal document or
+payment-provider API is issued.
 
 ## Development setup
 
