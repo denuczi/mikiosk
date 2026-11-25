@@ -520,3 +520,7 @@ privacy, dependency and regression requirements. Do not claim fiscal validity.
 
 PDF typography uses bundled Noto Sans Regular and Bold with the SIL OFL
 license notice and local glyph metrics. No runtime font downloads.
+
+### Selling units and localized XLSX exports (schema v23)
+
+New measured selling units are gram, pound, ounce (mass), milliliter, US gallon, meter and centimeter. Each retains thousandths of the selected unit; no implicit conversion or historical repricing occurs. The v23 ledger migration preserves movement IDs, adjustment details, return links, indexes and immutable triggers. XLSX unit columns use localized names from the active application language. Codes in SQLite are unchanged for existing units. Back up the database before upgrading; older builds cannot open v23.
