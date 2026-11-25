@@ -170,8 +170,9 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
 Future<void> _open(
   WidgetTester tester,
   _CheckoutFake repository,
-  ValueChanged<bool?> onResult,
-) async {
+  ValueChanged<bool?> onResult, {
+  ValueChanged<RecordedSale>? onCompleted,
+}) async {
   await tester.binding.setSurfaceSize(const Size(1000, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -194,6 +195,7 @@ Future<void> _open(
                     storeId: 'store',
                     sales: repository,
                     checkout: repository,
+                    onCompleted: onCompleted,
                   ),
                 ),
               );
@@ -221,16 +223,24 @@ void main() {
   ) async {
     final repo = _CheckoutFake();
     bool? result;
-    await _open(tester, repo, (value) => result = value);
+    final completed = <RecordedSale>[];
+    await _open(
+      tester,
+      repo,
+      (value) => result = value,
+      onCompleted: completed.add,
+    );
     await _tap(tester, find.text('Exact amount'));
     await _tap(tester, find.byKey(const Key('checkout-prepare')));
     expect(repo.confirmations, 0);
     expect(repo.completions, 0);
+    expect(completed, isEmpty);
     expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
     expect(find.text('Confirm and register sale'), findsOneWidget);
     await _tap(tester, confirm);
     expect(repo.confirmations, 1);
     expect(repo.completions, 1);
+    expect(completed.single.id, repo.sale!.id);
     expect(result, isTrue);
     expect(find.byType(CheckoutDialog), findsNothing);
   });

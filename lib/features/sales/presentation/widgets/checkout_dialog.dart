@@ -22,6 +22,7 @@ final class CheckoutDialog extends StatefulWidget {
     required this.sales,
     required this.checkout,
     this.customers,
+    this.onCompleted,
     super.key,
   });
 
@@ -29,6 +30,7 @@ final class CheckoutDialog extends StatefulWidget {
   final SalesRepository sales;
   final CheckoutRepository checkout;
   final CustomerRepository? customers;
+  final ValueChanged<RecordedSale>? onCompleted;
 
   @override
   State<CheckoutDialog> createState() => _CheckoutDialogState();
@@ -37,7 +39,7 @@ final class CheckoutDialog extends StatefulWidget {
 final class _CheckoutDialogState extends State<CheckoutDialog> {
   SaleQuote? _quote;
   CheckoutAttempt? _attempt;
-  bool _completed = false;
+  RecordedSale? _completed;
   bool _recovering = false;
   bool _busy = true;
   bool _failed = false;
@@ -76,7 +78,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
         final sale = await widget.sales.find(widget.storeId, previous.id);
         if (!mounted) return;
         if (sale != null) {
-          _completed = true;
+          _completed = sale;
           return;
         }
         // Another session may have abandoned the attempt. Do not silently
@@ -115,7 +117,9 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    if (mounted && !_failed && _completed) {
+    final sale = _completed;
+    if (mounted && !_failed && sale != null) {
+      widget.onCompleted?.call(sale);
       Navigator.of(context).pop(true);
     }
   }
@@ -180,8 +184,8 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   Future<void> _finish(CheckoutAttempt attempt) async {
     // Confirmation and finalization are intentionally separate durable writes.
     // If finalization fails, recovery retries it without confirming money again.
-    await widget.checkout.complete(widget.storeId, attempt.id);
-    if (mounted) _completed = true;
+    final sale = await widget.checkout.complete(widget.storeId, attempt.id);
+    if (mounted) _completed = sale;
   }
 
   Money _unconfirmedTotal(CheckoutAttempt attempt) {

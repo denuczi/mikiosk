@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/documents/pdf_export_button.dart';
+import '../../../app/documents/receipt_actions.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/customer.dart';
@@ -201,6 +202,7 @@ final class _CustomerDetailDialogState
                               ))
                                 _AccountMovement(
                                   entry: entry,
+                                  customerName: details.name,
                                   date: date,
                                   onOpenSale: entry.saleId == null || _busy
                                       ? null
@@ -261,11 +263,13 @@ final class _CustomerDetailDialogState
 final class _AccountMovement extends StatelessWidget {
   const _AccountMovement({
     required this.entry,
+    required this.customerName,
     required this.date,
     required this.onOpenSale,
   });
 
   final CustomerAccountEntry entry;
+  final String customerName;
   final DateFormat date;
   final VoidCallback? onOpenSale;
 
@@ -341,6 +345,15 @@ final class _AccountMovement extends StatelessWidget {
                   '${l10n.customerOutstanding}: ${money.formatWithCode(entry.balanceAfter)}',
                   style: theme.textTheme.bodySmall,
                 ),
+                if (entry.kind == AccountEntryKind.repayment &&
+                    entry.id != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ReceiptPreviewButton(
+                      load: (context, settings) =>
+                          loadRepaymentReceipt(context, entry, customerName),
+                    ),
+                  ),
                 if (entry.saleId != null)
                   Align(
                     alignment: Alignment.centerRight,

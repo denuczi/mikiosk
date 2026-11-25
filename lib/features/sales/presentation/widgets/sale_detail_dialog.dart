@@ -1,4 +1,5 @@
 import '../../../../app/documents/pdf_export_button.dart';
+import '../../../../app/documents/receipt_actions.dart';
 
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,6 +122,7 @@ final class _SaleDetailDialogState extends State<SaleDetailDialog> {
         ),
       ),
       actions: [
+        SaleReceiptButton(load: () => _sale),
         PdfExportButton(
           load: (sources, _, _) => sources.sale(
             widget.repository,

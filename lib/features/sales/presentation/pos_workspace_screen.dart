@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/documents/receipt_actions.dart';
 import '../../../app/widgets/cash_access_notice.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../core/data/uuid_v7_generator.dart';
@@ -17,6 +18,8 @@ import '../../settings/domain/store_configuration.dart';
 import '../domain/draft_cart.dart';
 import '../domain/price_calculation.dart';
 import '../domain/saved_draft.dart';
+import '../domain/sales_repository.dart';
+import '../domain/sale_receipt_code.dart';
 import 'widgets/checkout_dialog.dart';
 import '../../promotions/domain/promotion_rule.dart';
 import '../../taxes/domain/tax_rule.dart';
@@ -399,6 +402,17 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       });
       return;
     }
+    if (SaleReceiptCode.decode(code) != null) {
+      _searchController.clear();
+      setState(() {
+        _query = '';
+        _offset = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.receiptScanHint)),
+      );
+      return;
+    }
     // Indexed lookup avoids keeping an in-memory barcode map for every item.
     try {
       final matching = await ref
@@ -651,6 +665,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     if (_checkoutOpen || !_draftReady || _cart.value.isEmpty) return;
     setState(() => _checkoutOpen = true);
     var registered = false;
+    RecordedSale? completedSale;
     try {
       await _writes;
       if (!mounted || !widget.active) return;
@@ -677,6 +692,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
               sales: sales,
               checkout: checkout,
               customers: ref.read(customerRepositoryProvider),
+              onCompleted: (sale) => completedSale = sale,
             ),
           ) ==
           true;
@@ -688,7 +704,9 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         if (mounted) {
           setState(() => _checkoutOpen = false);
           _focusSearch();
-          if (registered) {
+          if (registered && completedSale != null) {
+            unawaited(offerCompletedSaleReceipt(context, completedSale!));
+          } else if (registered) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(AppLocalizations.of(context)!.checkoutRegistered),

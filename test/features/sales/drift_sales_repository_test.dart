@@ -4,6 +4,11 @@ import 'dart:io';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:mikiosk/app/documents/receipt_ledger_source.dart';
+import 'package:mikiosk/core/presentation/money_display.dart';
+import 'package:mikiosk/features/settings/data/drift_store_profile_repository.dart';
+import 'package:mikiosk/l10n/generated/app_localizations_en.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 import 'package:mikiosk/core/data/uuid_v7_generator.dart';
 import 'package:mikiosk/core/domain/clock.dart';
@@ -213,6 +218,37 @@ void main() {
       final secondId = repo.newId();
       await repo.prepare(second, secondId, 'Damaged return');
       await repo.commit(second, secondId, 'Damaged return', confirmed: true);
+      await initializeDateFormatting('en');
+      final profile = await DriftStoreProfileRepository(
+        db,
+        const _FixedClock(),
+      ).load();
+      final receipt = await returnReceipt(
+        db: db,
+        profile: profile,
+        saleId: sale.id,
+        returnId: secondId,
+        l10n: AppLocalizationsEn(),
+        money: MoneyDisplay.forLocale('en'),
+        locale: 'en',
+      );
+      expect(
+        receipt.blocks.where((b) => b.amount != null).map((b) => b.amount),
+        containsAll(['USD 2.50', 'USD 0.75', 'USD 1.75']),
+      );
+      expect(receipt.blocks.any((b) => b.text.contains('Coffee')), isTrue);
+      await expectLater(
+        returnReceipt(
+          db: db,
+          profile: profile,
+          saleId: 'wrong-sale',
+          returnId: secondId,
+          l10n: AppLocalizationsEn(),
+          money: MoneyDisplay.forLocale('en'),
+          locale: 'en',
+        ),
+        throwsStateError,
+      );
       expect((await repo.load(sale.id)).complete, isTrue);
       expect((await repo.load(sale.id)).refundedMinor, 375);
       expect((await balance()).stock, 9750);

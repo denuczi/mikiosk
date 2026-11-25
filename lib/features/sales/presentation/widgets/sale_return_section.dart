@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/providers.dart';
+import '../../../../app/documents/receipt_actions.dart';
 import '../../../../app/widgets/cash_access_notice.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/presentation/money_display.dart';
@@ -147,6 +148,17 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
                             SelectableText(
                               event.id,
                               style: theme.textTheme.bodySmall,
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: ReceiptPreviewButton(
+                                key: ValueKey(event.id),
+                                load: (context, settings) => loadReturnReceipt(
+                                  context,
+                                  state.sale.id,
+                                  event.id,
+                                ),
+                              ),
                             ),
                           ],
                         ),
