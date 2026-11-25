@@ -524,3 +524,7 @@ license notice and local glyph metrics. No runtime font downloads.
 ### Selling units and localized XLSX exports (schema v23)
 
 New measured selling units are gram, pound, ounce (mass), milliliter, US gallon, meter and centimeter. Each retains thousandths of the selected unit; no implicit conversion or historical repricing occurs. The v23 ledger migration preserves movement IDs, adjustment details, return links, indexes and immutable triggers. XLSX unit columns use localized names from the active application language. Codes in SQLite are unchanged for existing units. Back up the database before upgrading; older builds cannot open v23.
+
+## Stage 14: complete local backup and restore
+
+See [BACKUP_RESTORE.md](BACKUP_RESTORE.md). The database remains schema v23. A separate storage control database selects a validated generation on restart. The backup includes SQLite, referenced product images and preferences. Factory reset is a destructive operation with two localized confirmations; pending checkout and return attempts block replacement. External backups are not deleted. Verify migration/backup tests and actual desktop restart behavior before release.

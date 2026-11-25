@@ -131,3 +131,5 @@ the complete PDF. See [PDF export](docs/PDF_EXPORT.md) for scope and limitations
 
 PDF typography uses bundled Noto Sans Regular and Bold with the SIL OFL
 license notice and local glyph metrics. No runtime font downloads.
+
+- [Local backup, restore and factory reset](docs/BACKUP_RESTORE.md)
