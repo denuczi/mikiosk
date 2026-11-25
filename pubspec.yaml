@@ -48,3 +48,6 @@ flutter:
   generate: true
   assets:
     - assets/country_packs/generic.v1.json
+    - assets/fonts/pdf/NotoSans-Regular.ttf
+    - assets/fonts/pdf/NotoSans-Bold.ttf
+    - assets/fonts/pdf/OFL-NOTICE.txt

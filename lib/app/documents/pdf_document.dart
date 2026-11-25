@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'pdf_typography.dart';
+
 /// Immutable, presentation-ready data shared by the preview and final export.
 /// No database connections or Flutter objects cross the rendering isolate.
 final class PdfTableData {
@@ -111,111 +113,18 @@ const _muted = PdfColor.fromInt(0xff526158);
 const _rule = PdfColor.fromInt(0xffd9e0da);
 const _stripe = PdfColor.fromInt(0xfff4f6f4);
 
-/// PDF standard Helvetica has Latin coverage; preserve unsupported characters
-/// as explicit Unicode escapes instead of silently printing missing glyphs.
-String pdfSafeText(String value) => String.fromCharCodes(
-  value.runes.expand((r) {
-    if (r == 10 || r == 13 || r == 9) {
-      return [32];
-    }
-    if (r >= 32 && r <= 126 || r >= 160 && r <= 255) {
-      return [r];
-    }
-    if (r == 0x2013 || r == 0x2014 || r == 0x2212) {
-      return [45];
-    }
-    if (r == 0x2026) {
-      return [46, 46, 46];
-    }
-    if (r == 0x2019 || r == 0x2018) {
-      return [39];
-    }
-    if (r == 0x201c || r == 0x201d) {
-      return [34];
-    }
-    return '[U+${r.toRadixString(16).toUpperCase()}]'.codeUnits;
-  }),
-);
-
-/// Break even a single long barcode, email or URL. Conservative line width
-/// keeps cells bounded independently of PDF viewer font substitution.
-String pdfWrapText(String input, int capacity) {
-  if (capacity < 1) {
-    throw ArgumentError.value(capacity);
-  }
-  final text = pdfSafeText(input);
-  final lines = <String>[];
-  var remaining = text;
-  while (remaining.length > capacity) {
-    final space = remaining.lastIndexOf(' ', capacity);
-    final end = space > capacity ~/ 2 ? space : capacity;
-    lines.add(remaining.substring(0, end));
-    remaining = remaining.substring(end).trimLeft();
-  }
-  lines.add(remaining);
-  return lines.join('\n');
-}
-
-/// Conservative glyph widths for standard Helvetica (in em). Financial
-/// digits stay together whenever possible, while wide letters wrap safely.
-String pdfWrapForWidth(String input, double width, double fontSize) {
-  if (width <= 0 || fontSize <= 0) {
-    throw ArgumentError('Invalid text width');
-  }
-  final value = pdfSafeText(input);
-  double glyph(int unit) {
-    if (unit >= 48 && unit <= 57) {
-      return .60;
-    }
-    if (unit == 32 || unit == 160) {
-      return .35;
-    }
-    if (const [44, 46, 58, 59, 39, 45, 47, 40, 41].contains(unit)) {
-      return .46;
-    }
-    if (unit == 77 || unit == 87 || unit == 109 || unit == 119) {
-      return 1.03;
-    }
-    return .94;
-  }
-
-  final limit = width / fontSize;
-  final lines = <String>[];
-  var start = 0;
-  while (start < value.length) {
-    var end = start;
-    var used = 0.0;
-    var space = -1;
-    while (end < value.length) {
-      final next = glyph(value.codeUnitAt(end));
-      if (end > start && used + next > limit) {
-        break;
-      }
-      used += next;
-      if (value.codeUnitAt(end) == 32) {
-        space = end;
-      }
-      end++;
-    }
-    if (end < value.length &&
-        space > start &&
-        space - start >= (end - start) ~/ 2) {
-      end = space;
-    }
-    lines.add(value.substring(start, end));
-    start = end;
-    while (start < value.length && value.codeUnitAt(start) == 32) {
-      start++;
-    }
-  }
-  return lines.join('\n');
-}
-
 PdfPageFormat documentFormat(PdfContent data) =>
     data.landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
 
+final class PdfRenderRequest {
+  const PdfRenderRequest(this.snapshot, this.fonts);
+  final PdfSnapshot snapshot;
+  final PdfFontData fonts;
+}
+
 /// Render once in a worker isolate. Both saving and printing reuse these bytes.
-Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
+Future<Uint8List> renderPdf(PdfRenderRequest request) async {
+  final snapshot = request.snapshot;
   final data = snapshot.content;
   if (data.tables.any((t) => t.rows.length > pdfRecordLimit)) {
     throw const PdfLimitException();
@@ -223,13 +132,41 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
   final format = documentFormat(data);
   const margin = 34.0;
   final width = format.width - 2 * margin;
-  final regular = pw.Font.helvetica();
-  final bold = pw.Font.helveticaBold();
+  final typography = PdfTypography(request.fonts);
+  final regular = pw.Font.ttf(request.fonts.regular);
+  final bold = pw.Font.ttf(request.fonts.bold);
+  // Headers and footers can be built after the page body. Account for their
+  // missing characters before deciding whether to add the explanatory note.
+  typography.safeText(snapshot.generated);
+  typography.safeText(snapshot.pageLabel);
+  typography.safeText(snapshot.emptyLabel);
+  final safeName = typography.safeText(snapshot.businessName);
+  String shortName(int limit) {
+    if (safeName.length <= limit) {
+      return safeName;
+    }
+    final prefix = StringBuffer();
+    for (final rune in snapshot.businessName.runes) {
+      final glyph = typography.safeText(String.fromCharCode(rune));
+      if (prefix.length + glyph.length + 3 > limit) {
+        break;
+      }
+      prefix.write(glyph);
+    }
+    return '$prefix...';
+  }
+
   final logo = snapshot.logo == null ? null : pw.MemoryImage(snapshot.logo!);
   final document = pw.Document(
-    title: pdfSafeText(data.title),
-    author: pdfSafeText(snapshot.businessName),
+    title: typography.safeText(data.title),
+    author: typography.safeText(snapshot.businessName),
     creator: 'Mikiosk',
+    theme: pw.ThemeData.withFont(
+      base: regular,
+      bold: bold,
+      italic: regular,
+      boldItalic: bold,
+    ),
   );
   pw.Text text(
     String value, {
@@ -238,7 +175,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
     PdfColor color = _ink,
     double? available,
   }) => pw.Text(
-    pdfWrapForWidth(value, available ?? width, size),
+    typography.wrap(value, available ?? width, size, strong: strong),
     style: pw.TextStyle(
       font: strong ? bold : regular,
       fontSize: size,
@@ -272,7 +209,12 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
         children: [
           for (var i = 0; i < widths.length; i++)
             cell(
-              pdfWrapForWidth(section.headers[i], widths[i] - 12, 9),
+              typography.wrap(
+                section.headers[i],
+                widths[i] - 12,
+                9,
+                strong: true,
+              ),
               i,
               header: true,
             ),
@@ -282,7 +224,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
     for (var row = 0; row < section.rows.length; row++) {
       final lines = [
         for (var i = 0; i < widths.length; i++)
-          pdfWrapForWidth(section.rows[row][i], widths[i] - 12, 9).split('\n'),
+          typography.wrap(section.rows[row][i], widths[i] - 12, 9).split('\n'),
       ];
       final height = lines.fold<int>(0, (n, l) => l.length > n ? l.length : n);
       // A physical table row must always fit on a page. Long text continues
@@ -318,7 +260,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
     double size = 9,
     PdfColor color = _muted,
   }) sync* {
-    final lines = pdfWrapForWidth(value, width, size).split('\n');
+    final lines = typography.wrap(value, width, size).split('\n');
     for (var offset = 0; offset < lines.length; offset += 6) {
       yield pw.Text(
         lines.skip(offset).take(6).join('\n'),
@@ -446,9 +388,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
                   children: [
                     pw.Expanded(
                       child: text(
-                        pdfSafeText(snapshot.businessName).length > 80
-                            ? '${pdfSafeText(snapshot.businessName).substring(0, 80)}...'
-                            : snapshot.businessName,
+                        shortName(80),
                         strong: true,
                         size: 10,
                         available: width - 85,
@@ -494,9 +434,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
             ],
             pw.Expanded(
               child: text(
-                pdfSafeText(snapshot.businessName).length > 160
-                    ? '${pdfSafeText(snapshot.businessName).substring(0, 160)}...'
-                    : snapshot.businessName,
+                shortName(160),
                 size: 18,
                 strong: true,
                 available: width - (logo == null ? 0 : 74),
@@ -505,8 +443,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
           ],
         ),
         pw.SizedBox(height: 5),
-        if (pdfSafeText(snapshot.businessName).length > 160)
-          ...flowingText(snapshot.businessName),
+        if (safeName.length > 160) ...flowingText(snapshot.businessName),
         for (final line in snapshot.identity) ...flowingText(line),
         pw.SizedBox(height: 18),
         text(data.title, size: 23, strong: true),
@@ -529,17 +466,7 @@ Future<Uint8List> renderPdf(PdfSnapshot snapshot) async {
         ],
         if (snapshot.receiptFooter.isNotEmpty)
           ...flowingText(snapshot.receiptFooter),
-        if ([
-          snapshot.businessName,
-          ...snapshot.identity,
-          ...data.scope,
-          ...data.notes,
-          snapshot.receiptFooter,
-          for (final table in data.tables) ...[
-            ...table.headers,
-            for (final row in table.rows) ...row,
-          ],
-        ].any((s) => pdfSafeText(s).contains('[U+')))
+        if (typography.hadUnsupported)
           text(snapshot.characterNote, size: 8, color: _muted),
       ],
     ),
