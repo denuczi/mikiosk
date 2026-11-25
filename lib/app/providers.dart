@@ -44,6 +44,8 @@ import '../features/settings/domain/store_configuration.dart';
 import '../features/settings/domain/store_configuration_repository.dart';
 import '../features/cash/data/drift_cash_repository.dart';
 import '../features/cash/domain/cash_session.dart';
+import '../features/expenses/data/drift_expense_repository.dart';
+import '../features/expenses/domain/expense.dart';
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.
 /// main.dart overrides this provider with a disk-backed controller.
@@ -352,5 +354,15 @@ final cashRepositoryProvider = Provider<CashRepository>(
     ref.watch(storeConfigurationProvider).requireValue!,
     ref.watch(countryPackProvider).currency,
     const SystemClock(),
+  ),
+);
+
+final expenseRepositoryProvider = Provider<ExpenseRepository>(
+  (ref) => DriftExpenseRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(storeConfigurationProvider).requireValue!,
+    ref.watch(countryPackProvider).currency,
+    const SystemClock(),
+    const UuidV7Generator(),
   ),
 );

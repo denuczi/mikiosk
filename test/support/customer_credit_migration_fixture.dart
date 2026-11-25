@@ -108,6 +108,7 @@ void removeV18Currency(Database db) {
 
 /// Downgrade only test fixtures, never production data.
 void removeV19Cash(Database db) {
+  removeV20Expenses(db);
   final triggers = db.select(
     "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'cash_*'",
   );
@@ -118,4 +119,17 @@ void removeV19Cash(Database db) {
   db.execute('DROP TABLE IF EXISTS cash_movements');
   db.execute('DROP TABLE IF EXISTS cash_session_sales');
   db.execute('DROP TABLE IF EXISTS cash_sessions');
+}
+
+/// Remove only v20 objects when constructing historical test fixtures.
+void removeV20Expenses(Database db) {
+  final triggers = db.select(
+    "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'expense_*'",
+  );
+  for (final row in triggers) {
+    db.execute('DROP TRIGGER "${row['name']}"');
+  }
+  db.execute('DROP TABLE IF EXISTS expense_cash_links');
+  db.execute('DROP TABLE IF EXISTS expense_records');
+  db.execute('DROP TABLE IF EXISTS expense_categories');
 }

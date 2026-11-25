@@ -5,38 +5,38 @@ void main() {
   final now = DateTime(2026, 11, 24, 14, 30);
 
   test('calendar periods use local midnight and exclusive end', () {
-    void expectBounds(SaleHistoryPeriod period, DateTime start, DateTime end) {
+    void expectBounds(HistoryPeriod period, DateTime start, DateTime end) {
       final bounds = historyDateBounds(period, now);
       expect(bounds.fromUtcMs, start.millisecondsSinceEpoch);
       expect(bounds.untilUtcMs, end.millisecondsSinceEpoch);
     }
 
     expectBounds(
-      SaleHistoryPeriod.today,
+      HistoryPeriod.today,
       DateTime(2026, 11, 24),
       DateTime(2026, 11, 25),
     );
     expectBounds(
-      SaleHistoryPeriod.thisWeek,
+      HistoryPeriod.thisWeek,
       DateTime(2026, 11, 23),
       DateTime(2026, 11, 30),
     );
     expectBounds(
-      SaleHistoryPeriod.lastWeek,
+      HistoryPeriod.lastWeek,
       DateTime(2026, 11, 16),
       DateTime(2026, 11, 23),
     );
     expectBounds(
-      SaleHistoryPeriod.thisMonth,
+      HistoryPeriod.thisMonth,
       DateTime(2026, 11),
       DateTime(2026, 12),
     );
     expectBounds(
-      SaleHistoryPeriod.lastMonth,
+      HistoryPeriod.lastMonth,
       DateTime(2026, 10),
       DateTime(2026, 11),
     );
-    expect(historyDateBounds(SaleHistoryPeriod.all, now), (
+    expect(historyDateBounds(HistoryPeriod.all, now), (
       fromUtcMs: null,
       untilUtcMs: null,
     ));
@@ -44,7 +44,7 @@ void main() {
 
   test('custom date includes the entire final calendar day', () {
     final bounds = historyDateBounds(
-      SaleHistoryPeriod.custom,
+      HistoryPeriod.custom,
       now,
       start: DateTime(2026, 10, 31),
       end: DateTime(2026, 11, 1),
@@ -52,12 +52,12 @@ void main() {
     expect(bounds.fromUtcMs, DateTime(2026, 10, 31).millisecondsSinceEpoch);
     expect(bounds.untilUtcMs, DateTime(2026, 11, 2).millisecondsSinceEpoch);
     expect(
-      () => historyDateBounds(SaleHistoryPeriod.custom, now),
+      () => historyDateBounds(HistoryPeriod.custom, now),
       throwsArgumentError,
     );
     expect(
       () => historyDateBounds(
-        SaleHistoryPeriod.custom,
+        HistoryPeriod.custom,
         now,
         start: DateTime(2026, 11, 3),
         end: DateTime(2026, 11, 1),

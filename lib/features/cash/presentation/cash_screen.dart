@@ -669,7 +669,7 @@ final class _CashDetailsState extends State<_CashDetails> {
                         '${row.kind == CashMovementKind.deposit ? l10n.cashDeposit : l10n.cashWithdrawal} · ${MoneyDisplay.of(context).formatWithCode(row.amount)}',
                       ),
                       subtitle: Text(
-                        '${row.reason}\n${_date(context, row.recordedAt)}',
+                        '${row.reason}\n${row.expenseSequence == null ? '' : '${l10n.expenseCashOrigin} #${row.expenseSequence} · '}${_date(context, row.recordedAt)}',
                       ),
                     ),
                   Wrap(

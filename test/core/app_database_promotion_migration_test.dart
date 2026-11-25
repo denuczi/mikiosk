@@ -4,7 +4,7 @@ import 'package:mikiosk/core/data/app_database.dart';
 
 import '../support/legacy_catalog_migration_fixture.dart';
 
-/// Previous installations need only additive schema changes to v19.
+/// Previous installations need only additive schema changes to the current version.
 void main() {
   for (final version in [1, 2]) {
     test(

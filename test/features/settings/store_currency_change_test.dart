@@ -733,7 +733,7 @@ void main() {
   });
 
   test(
-    'v17 to v19 retains old audit without inventing missing detail',
+    'v17 to current schema retains old audit without inventing missing detail',
     () async {
       final directory = await Directory.systemTemp.createTemp('currency_v17_');
       addTearDown(() => directory.delete(recursive: true));

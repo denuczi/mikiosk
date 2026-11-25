@@ -83,7 +83,8 @@ final class DriftCashRepository implements CashRepository {
       (await _db
               .customSelect(
                 '''
-SELECT m.*,s.currency_code,s.fraction_digits FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id
+SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id
+ LEFT JOIN expense_cash_links l ON l.movement_id=m.id LEFT JOIN expense_records e ON e.id=l.expense_id
  WHERE s.store_id=? AND s.id=? ${beforeId == null ? '' : 'AND m.id<?'} ORDER BY m.id DESC LIMIT ${pageSize + 1}
 ''',
                 variables: [
@@ -100,6 +101,7 @@ SELECT m.*,s.currency_code,s.fraction_digits FROM cash_movements m JOIN cash_ses
               Money(r.read<int>('amount_minor'), _readCurrency(r)),
               r.read<String>('reason'),
               r.read<int>('recorded_at'),
+              expenseSequence: r.readNullable<int>('expense_seq'),
             ),
           )
           .toList(growable: false);

@@ -6,7 +6,7 @@ import '../support/legacy_catalog_migration_fixture.dart';
 
 void main() {
   test(
-    'schema v3 upgrades to v19 with no loss of the existing store',
+    'schema v3 upgrades to current schema with no loss of the existing store',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(

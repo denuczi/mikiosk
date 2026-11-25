@@ -19,6 +19,7 @@ import '../l10n/generated/app_localizations.dart';
 import 'design/pos_theme.dart';
 import 'widgets/workspace_background.dart';
 import '../features/cash/presentation/cash_screen.dart';
+import '../features/expenses/presentation/expenses_screen.dart';
 
 /// Keeps the draft POS mounted while administrators maintain the catalog.
 /// Switching sections must not dispose the draft cart or trigger checkout.
@@ -38,6 +39,7 @@ enum _WorkspaceSection {
   customers,
   history,
   cash,
+  expenses,
   promotions,
   taxes,
   appSettings,
@@ -220,6 +222,17 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 )
                               else
                                 const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.expenses)
+                                ExpensesScreen(
+                                  repository: ref.watch(
+                                    expenseRepositoryProvider,
+                                  ),
+                                  currency: ref
+                                      .watch(countryPackProvider)
+                                      .currency,
+                                )
+                              else
+                                const SizedBox.shrink(),
                               // Delay promotion-provider subscription until this section is opened.
                               // Existing cart widget tests must not open SQLite unexpectedly.
                               if (_selected == _WorkspaceSection.promotions)
@@ -353,6 +366,15 @@ final class _WorkspaceRail extends StatelessWidget {
                   expanded: expanded,
                   key: const Key('nav-cash'),
                   onTap: () => onSelect(_WorkspaceSection.cash),
+                ),
+                const SizedBox(height: 8),
+                _RailDestination(
+                  label: l10n.expenseTitle,
+                  icon: Icons.receipt_outlined,
+                  selected: selected == _WorkspaceSection.expenses,
+                  expanded: expanded,
+                  key: const Key('nav-expenses'),
+                  onTap: () => onSelect(_WorkspaceSection.expenses),
                 ),
                 const SizedBox(height: 8),
                 _RailDestination(
@@ -517,6 +539,13 @@ final class _CompactNavigation extends StatelessWidget {
         isSelected: selected == _WorkspaceSection.cash,
         onPressed: () => onSelect(_WorkspaceSection.cash),
         icon: const Icon(Icons.account_balance_wallet_outlined),
+      ),
+      IconButton(
+        key: const Key('nav-expenses'),
+        tooltip: l10n.expenseTitle,
+        isSelected: selected == _WorkspaceSection.expenses,
+        onPressed: () => onSelect(_WorkspaceSection.expenses),
+        icon: const Icon(Icons.receipt_outlined),
       ),
       IconButton(
         key: const Key('nav-promotions'),
