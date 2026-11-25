@@ -110,3 +110,14 @@ account history retain their original currency. Resolve pending checkout,
 reserved stock, nonempty/parked carts and outstanding customer balances first.
 The operation does not fetch exchange rates or enable multi-currency settlement.
 Back up the local database before changing currency.
+
+Reports (stage 11, schema v22) provides a local overview of net billed sales,
+revenue excluding taxes, historical gross profit, estimated operating results,
+expense classifications, payment methods, cash reconciliation, inventory at
+current list prices and known acquisition costs, and outstanding customer
+balances. Use the period and currency filters for historical activity, and the
+separate current-position panels for stock and receivables. Sales history also
+offers totals across the full filtered set, including all finalized returns for
+those original sales. Missing historical costs or unclassified expenses are
+reported rather than treated as zero. Charts are rendered locally; reports do
+not contact APIs or change commercial records.
