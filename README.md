@@ -41,8 +41,14 @@ within the constraints in `pubspec.yaml`. Run `flutter --version` and
 SDK. Select the pinned SDK rather than lowering the project's constraints.
 
 Linux builds require Clang, CMake, Ninja, pkg-config, GTK 3 development headers,
-and liblzma development headers. The exact Debian/Ubuntu package names are in
-[the CI workflow](.github/workflows/quality.yml).
+liblzma and libcanberra development headers. The exact Debian/Ubuntu package
+names are in [the CI workflow](.github/workflows/quality.yml).
+
+The POS plays an original bundled WAV after successful additions to the cart.
+It can be disabled in Settings → Point of sale. Linux uses libcanberra
+(with an appropriate audio backend, such as `libcanberra-pulse` on PulseAudio
+or PipeWire with PulseAudio compatibility); Windows uses WinMM. Audio is
+optional at runtime and never participates in sales or stock transactions.
 
 From the repository root:
 
