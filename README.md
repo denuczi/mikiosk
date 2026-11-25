@@ -82,5 +82,13 @@ The inventory ledger records observed opening balances, stock adjustments, recei
 The commercial profile in Settings supports editable store identity, optional
 contact and address information, tax identification, a compact SQLite-stored
 logo and a receipt footer (schema v16). These fields prepare future non-fiscal
-receipts and reports; they do not enable fiscal invoicing. The existing base
-currency remains unchanged until a separate audited currency-change workflow.
+receipts and reports; they do not enable fiscal invoicing.
+
+Settings also supports an explicit base-currency change (schema v18). Review a
+manual conversion rate or deliberately retain nominal amounts, preview sample
+prices and costs, then confirm the atomic conversion. Current products and
+non-deleted promotions are converted (archived products are included); deleted promotions retain their original currency. Positive selling prices, acquisition costs, fixed discounts and promotion minima must not round to zero; completed sales and
+account history retain their original currency. Resolve pending checkout,
+reserved stock, nonempty/parked carts and outstanding customer balances first.
+The operation does not fetch exchange rates or enable multi-currency settlement.
+Back up the local database before changing currency.

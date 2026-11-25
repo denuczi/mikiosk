@@ -68,7 +68,7 @@ parallel architecture or speculative interfaces.
 
 | Area | Current behavior | Limit |
 | --- | --- | --- |
-| Store setup and profile | Editable commercial identity, optional contact/address/tax details, bounded logo, receipt footer, currency and Country Pack | 51 selectable monetary profiles at setup; changing base currency is separate work |
+| Store setup and profile | Editable commercial identity, optional contact/address/tax details, bounded logo, receipt footer, currency and Country Pack | 51 selectable monetary profiles; explicit audited base-currency conversion |
 | Money | Exact minor units, currency precision, checked arithmetic and rounding | No implicit conversion between currencies |
 | Catalog | Products and categories, product selling unit (piece/kg/L), optional primary product image, SQL pagination/filtering, exact barcode lookup | UI edits one barcode per product; images are application-managed and validated by content |
 | Archives | Soft deletion, restoration, optimistic row versions, transactional product/barcode changes | Barcode/name collisions require resolution; no permanent purge |
@@ -84,8 +84,8 @@ substituting USD. New stores choose a currency explicitly. The legacy generic
 USD profile stays unchanged. ARS, BOB, BRL, CAD, CLP, COP, EUR, GBP, MXN,
 PEN, PYG and UYU are additional monetary profiles. CLP/PYG have zero fractional
 digits. No country-specific cash rounding, fiscal rules or exchange rates are
-implied. Changing an existing store's currency requires a separate, audited
-migration design; never reinterpret historical amounts.
+implied. An existing store can change currency only through the audited v18
+conversion workflow; never reinterpret historical amounts.
 
 The payment plan editor defaults to one method covering the total. Split
 payment is an explicit secondary action; only split rows expose allocations.
@@ -151,7 +151,7 @@ operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v16, with additive migrations from
+`app_database.dart` defines SQLite schema v18, with additive migrations from
 versions 1–15. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
@@ -417,7 +417,7 @@ behavior or constraints changed, and report verification plus unresolved limits.
 
 ### Selling-price ledger and regional settings (schema v13)
 - Selling price and acquisition cost are different. The product history dialog opens selling prices by default; the cost tab records only acquisition-cost changes. Price records are append-only, indexed by product and cursor, and are created transactionally on insert or actual price/unit/currency changes. The v12→v13 migration records the current observed price with an explicitly labeled baseline at migration time; it never invents previous prices or change dates. Existing costs and financial snapshots are untouched. Historical fixtures must remove v13 price guards before simulating older layouts.
-- Settings reflow from two desktop columns to one narrow column, using semantic theme colors and non-overlapping label/control rows. Contact email is selectable and copyable. 51 monetary profiles are available at store initialization (including 0-, 2- and 3-decimal currencies); existing store currency and profile IDs remain immutable. Currency names are localized; the setting for distinctive symbols falls back to the ISO code. These profiles are not fiscal integrations or a promise of legal cash-rounding compliance. No new dependencies.
+- Settings reflow from two desktop columns to one narrow column, using semantic theme colors and non-overlapping label/control rows. Contact email is selectable and copyable. 51 monetary profiles are available at store initialization (including 0-, 2- and 3-decimal currencies); v17 adds a separately confirmed base-currency transition. Currency names are localized; the setting for distinctive symbols falls back to the ISO code. These profiles are not fiscal integrations or a promise of legal cash-rounding compliance. No new dependencies.
 - Regenerate Drift and ARB output, then run analyzer and tests. Verify price-only edits, cost-only edits, migration from v12, contrast and narrow desktop layout.
 
 ### Inventory ledger and administration (schema v15, pending SDK acceptance)
@@ -434,10 +434,26 @@ behavior or constraints changed, and report verification plus unresolved limits.
 
 ### Editable store profile (schema v16)
 
-- Settings exposes a dedicated My store page with business name, optional legal name and tax ID, phone, email, website, address, city, region, postal code, country, logo and receipt footer. The current currency is shown read-only until the separate audited currency-change workflow exists.
+- Settings exposes a dedicated My store page with business name, optional legal name and tax ID, phone, email, website, address, city, region, postal code, country, logo and receipt footer. The current currency is shown read-only in the profile editor; use monetary settings for the audited v18 transition.
 - `store_profiles.business_name` remains the single source of truth. Optional details reside in `store_profile_details`, linked by the existing store ID. The v15→v16 migration only creates the new table; it must not recreate v14/v15 inventory tables or triggers. Older fixtures must remove the v16 table before simulating older versions.
 - `StoreProfileRepository` saves validated details and the business name with optimistic row-version checks in one transaction. Currency, country-pack identity, store/device IDs, creation time, catalog, sales, customer accounts and drafts are not rewritten. Refresh store configuration after success; the mounted POS retains its active cart.
 - A logo is optional. The file picker reads at most 5 MiB plus one byte, accepts PNG/JPEG, rejects excessive source dimensions (8 MP), decodes a static image and re-encodes a PNG no larger than 512 px per axis and 2 MiB. The compact BLOB is stored in SQLite; no original file path is persisted. Saving/removing it is atomic with profile changes. Do not expose internal storage errors to users.
 - The profile editor reflows to one column at narrow widths or large text scale; the save action remains accessible. Unsaved edits require discard confirmation; stale edits are not overwritten. Failed saves retain the form. All strings use ES/EN/PT localization.
 - These details prepare future non-fiscal tickets and reports; neither fiscal invoicing nor historical document snapshots are implemented. When document issuance is introduced, freeze identity/logo and currency on the issued record, not at reprint time. Old sales must not be backfilled with invented identity snapshots.
 - Run the pinned SDK formatter, localization generation, analyzer, profile/legacy migration tests and full regression suite before acceptance. Back up important SQLite data before opening v16. No dependency or generated Drift table changes.
+
+### Explicit base-currency change (schema v18)
+
+- Settings → monetary preferences → Change base currency. Select a supported profile, supply destination major units per source major unit (positive decimal, up to 12 whole and 12 fractional digits) or explicitly keep nominal amounts (rate 1). Preview counts, up to eight live product examples and positive amounts rounded to zero; confirmation is required. No network or automatic quote.
+- `CurrencyConversionRate` uses BigInt and target-scale half-up rounding with signed 64-bit bounds. Current prices/costs and fixed promotions/minimum thresholds are converted, including archived products but excluding deleted promotions. Unknown costs remain null, percentages and tax rates remain unchanged. Positive selling prices, costs, fixed discounts and minimum thresholds that round to zero block the conversion. Show affected counts and up to eight record names for the first blocking category; keep intentionally zero amounts unchanged. Product price/cost triggers record new entries in the new currency; existing entries and sales are untouched.
+- `DriftStoreCurrencyChangeRepository` checks reservations/open checkout, nonempty/parked drafts and outstanding customer balances; only a validated empty active draft may be discarded. The preview is recomputed and compared at apply, within the transaction. Store, catalog, promotions, zero-balance customers and immutable transition audit commit together. No automatic debt conversion, no per-product manual repricing wizard, and no simultaneous multi-currency checkout.
+- `customer_entry_currencies` backfills pre-v17 currency metadata from customers and captures the currency of subsequent account entries on insert. Historical display uses ISO codes for unambiguous amounts. Database guards reject obsolete currency writes whenever a store exists, protect deleted promotion amounts, and require an audit detail before the store monetary profile changes. The workspace remounts on store identity or currency epoch change, not rename.
+- v16→v18 and v17→v18 preserve previous history. v18 adds a compact commercial mutation token, immutable conversion details, and immutable promotion before/after values. Old v17 conversions intentionally have no fabricated detail. Product and promotion scanning and writes are bounded in 128-row batches within one transaction. Benchmark large catalogs before claiming performance. SDK analysis and full regression suite remain mandatory before using merchant data.
+
+
+### Currency integrity and schema evolution (7E.1)
+
+- The immutable conversion ID is the monetary epoch; commands composed in `app/providers.dart` bind their catalog, promotion, customer, draft and checkout repositories to that epoch. The guard runs in the transaction, even after a currency changes back to its earlier ISO code. Constructors default to epoch zero for initial-store fixtures and read-only access; after any transition, money writers must bind the current epoch explicitly. An old external binary or raw SQLite writer cannot be fully fenced by the application epoch; do not run two app versions against the same database.
+- The preview token is advanced by SQLite triggers on commercial writes, rather than an in-memory hash. Keep trigger coverage updated when new monetary tables are introduced. Currency precision uses a common profile registry for both the regional catalog and v18 guards. Freeze v18 metadata if future profile versions change precision.
+- POS drains its queued persistence before opening currency maintenance. The repository still revalidates open checkout, stock reservations, persisted drafts and balances transactionally. Neither a return to a previous currency nor reversing a code patch is an undo of a committed conversion.
+- Schema modularization remains a separate architectural task. Preserve one physical SQLite database and its connection lifecycle. Before further financial modules, inventory generated and explicit SQL tables, export versioned schema snapshots (including triggers/indexes), test production-like migration fixtures with foreign keys and data preservation, then move table groups to modular Drift definitions one at a time. Do not regenerate or edit `app_database.g.dart` manually. Add migration, rollback, epoch and multi-currency historical tests for every new monetary writer (cash, expenses, returns and reports). No destructive migration or implicit currency aggregation.
