@@ -1,3 +1,5 @@
+import '../../../../app/documents/pdf_export_button.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -119,6 +121,14 @@ final class _SaleDetailDialogState extends State<SaleDetailDialog> {
         ),
       ),
       actions: [
+        PdfExportButton(
+          load: (sources, _, _) => sources.sale(
+            widget.repository,
+            widget.returns,
+            widget.storeId,
+            widget.saleId,
+          ),
+        ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.close),

@@ -30,7 +30,13 @@ final class DriftCatalogRepository implements CatalogRepository {
   /// SQLite owns search, category filters and pagination, keeping UI memory
   /// bounded independently of the total number of stored products.
   @override
-  Stream<CatalogPage> watchPage(CatalogPageQuery query) {
+  Stream<CatalogPage> watchPage(CatalogPageQuery query) =>
+      _pageSelection(query).watch().map(_mapPage);
+
+  Future<CatalogPage> readPage(CatalogPageQuery query) async =>
+      _mapPage(await _pageSelection(query).get());
+
+  Selectable<QueryRow> _pageSelection(CatalogPageQuery query) {
     if (query.offset < 0 || query.limit < 1 || query.limit > 100) {
       throw RangeError('Invalid catalog page offset or limit');
     }
@@ -41,42 +47,39 @@ final class DriftCatalogRepository implements CatalogRepository {
         : 'b.product_id = p.id AND b.deleted_at IS NULL';
     // One statement reads the page, count and selection revision from the
     // same SQLite snapshot. A left join preserves metadata on empty pages.
-    return _database
-        .customSelect(
-          'SELECT meta.total, meta.revision, page.* FROM ('
-          'SELECT COUNT(*) AS total, '
-          '(SELECT revision FROM catalog_selection_revision) AS revision '
-          'FROM catalog_products p WHERE ${predicate.sql}'
-          ') meta LEFT JOIN ('
-          'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
-          'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-          'p.image_path, p.is_active, p.row_version, p.stock_steps, '
-          'p.reserved_steps, b.value AS barcode '
-          'FROM catalog_products p LEFT JOIN catalog_barcodes b ON $barcodeJoin '
-          'WHERE ${predicate.sql} '
-          'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC LIMIT ? OFFSET ?'
-          ') page ON 1 = 1 ORDER BY page.name COLLATE NOCASE ASC, page.id ASC',
-          variables: [
-            ...predicate.variables,
-            ...predicate.variables,
-            Variable.withInt(query.limit),
-            Variable.withInt(query.offset),
-          ],
-          readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
-        )
-        .watch()
-        .map(
-          (rows) => CatalogPage(
-            items: List<CatalogItem>.unmodifiable(
-              rows
-                  .where((row) => row.readNullable<String>('id') != null)
-                  .map(_pageItem),
-            ),
-            total: rows.first.read<int>('total'),
-            revision: rows.first.read<int>('revision'),
-          ),
-        );
+    return _database.customSelect(
+      'SELECT meta.total, meta.revision, page.* FROM ('
+      'SELECT COUNT(*) AS total, '
+      '(SELECT revision FROM catalog_selection_revision) AS revision '
+      'FROM catalog_products p WHERE ${predicate.sql}'
+      ') meta LEFT JOIN ('
+      'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
+      'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+      'p.image_path, p.is_active, p.row_version, p.stock_steps, '
+      'p.reserved_steps, b.value AS barcode '
+      'FROM catalog_products p LEFT JOIN catalog_barcodes b ON $barcodeJoin '
+      'WHERE ${predicate.sql} '
+      'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC LIMIT ? OFFSET ?'
+      ') page ON 1 = 1 ORDER BY page.name COLLATE NOCASE ASC, page.id ASC',
+      variables: [
+        ...predicate.variables,
+        ...predicate.variables,
+        Variable.withInt(query.limit),
+        Variable.withInt(query.offset),
+      ],
+      readsFrom: {_database.catalogProducts, _database.catalogBarcodes},
+    );
   }
+
+  CatalogPage _mapPage(List<QueryRow> rows) => CatalogPage(
+    items: List<CatalogItem>.unmodifiable(
+      rows
+          .where((row) => row.readNullable<String>('id') != null)
+          .map(_pageItem),
+    ),
+    total: rows.first.read<int>('total'),
+    revision: rows.first.read<int>('revision'),
+  );
 
   @override
   Future<CatalogItem?> findSellableByBarcode(String barcode) async {

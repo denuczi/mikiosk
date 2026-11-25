@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -154,6 +156,23 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                     ),
                   ],
                 ),
+              ),
+              PdfExportButton(
+                compact: true,
+                allLabel: l10n.pdfAllHistory,
+                beforeLoad: () =>
+                    _historyToolbar.currentState?.applyPendingFilter(),
+                load: (sources, all, _) {
+                  return sources.sales(
+                    ref.read(salesRepositoryProvider),
+                    ref.read(businessReportRepositoryProvider),
+                    widget.storeId,
+                    _filter,
+                    all,
+                    customerId: widget.customerId,
+                    customerName: widget.customerName,
+                  );
+                },
               ),
               IconButton(
                 tooltip: l10n.salesRefresh,

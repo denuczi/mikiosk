@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -192,11 +194,32 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ),
                 ],
               );
-              final action = FilledButton.icon(
+              final add = FilledButton.icon(
                 key: const Key('add-customer'),
                 onPressed: _dialogOpen || _archived ? null : _open,
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: Text(l10n.customerAdd),
+              );
+              final action = Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PdfExportButton(
+                    compact: true,
+                    enabled: !_dialogOpen,
+                    allLabel: l10n.pdfAllDirectory,
+                    customerContacts: true,
+                    load: (sources, all, contacts) => sources.customers(
+                      ref.read(customerRepositoryProvider),
+                      _search.text.trim(),
+                      _archived,
+                      all,
+                      contacts: contacts,
+                    ),
+                  ),
+                  add,
+                ],
               );
               if (constraints.maxWidth <
                   580 * MediaQuery.textScalerOf(context).scale(1)) {

@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -371,7 +373,23 @@ final class _ProductManagementScreenState
                         ],
                       ),
                     ),
-                    if (constraints.maxWidth >= 580) ...[
+                    PdfExportButton(
+                      compact: true,
+                      enabled: !_busy,
+                      allLabel: l10n.pdfAllDirectory,
+                      load: (sources, all, _) => sources.products(
+                        CatalogPageQuery(
+                          scope: pageQuery.scope,
+                          search: _search.text.trim(),
+                          categoryId: pageQuery.categoryId,
+                        ),
+                        all,
+                      ),
+                    ),
+                    if (constraints.maxWidth >=
+                        580 *
+                            MediaQuery.textScalerOf(context).scale(14) /
+                            14) ...[
                       const SizedBox(width: 16),
                       FilledButton.icon(
                         key: const Key('manage-add-product'),
@@ -382,7 +400,8 @@ final class _ProductManagementScreenState
                     ],
                   ],
                 ),
-                if (constraints.maxWidth < 580) ...[
+                if (constraints.maxWidth <
+                    580 * MediaQuery.textScalerOf(context).scale(14) / 14) ...[
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     key: const Key('manage-add-product'),

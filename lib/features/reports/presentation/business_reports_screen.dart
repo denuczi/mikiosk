@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +104,15 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
+                ),
+              ),
+              PdfExportButton(
+                compact: true,
+                load: (sources, _, _) => sources.business(
+                  widget.repository,
+                  _currency,
+                  _bounds,
+                  _period,
                 ),
               ),
               IconButton(

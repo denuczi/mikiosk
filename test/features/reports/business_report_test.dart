@@ -1,7 +1,11 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/app/documents/document_sources.dart';
+import 'package:mikiosk/core/presentation/money_display.dart';
+import 'package:mikiosk/l10n/generated/app_localizations_en.dart';
 import 'package:mikiosk/core/data/uuid_v7_generator.dart';
 import 'package:mikiosk/core/domain/clock.dart';
 import 'package:mikiosk/core/domain/money.dart';
@@ -36,6 +40,7 @@ final class _Clock implements Clock {
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('en'));
   const id = '59f819be-b15b-4717-b4b3-a09af110feba';
   const device = 'e6835951-c39a-4159-b593-c2e17ac6f8df';
   const productId = '69f819be-b15b-4717-b4b3-a09af110feba';
@@ -142,6 +147,164 @@ void main() {
     ]);
     return sale.id;
   }
+
+  test(
+    'PDF product snapshot respects all pages, filters and scaled stock',
+    () async {
+      final sources = DocumentSources(
+        db,
+        AppLocalizationsEn(),
+        MoneyDisplay.forLocale('en'),
+        'en',
+      );
+      final filtered = await db.transaction(
+        () => sources.products(
+          const CatalogPageQuery(
+            scope: CatalogPageScope.live,
+            search: 'does not exist',
+          ),
+          false,
+        ),
+      );
+      expect(filtered.tables.last.rows, isEmpty);
+      for (var i = 0; i < 101; i++) {
+        await db
+            .into(db.catalogProducts)
+            .insert(
+              CatalogProductsCompanion.insert(
+                id: ids.next(),
+                name: 'Extra $i',
+                priceMinor: 100,
+                currencyCode: 'USD',
+                currencyFractionDigits: 2,
+                stockSteps: const Value(1),
+                deviceId: device,
+                createdAt: 1000,
+                updatedAt: 1000,
+                rowVersion: 1,
+              ),
+            );
+      }
+      final full = await db.transaction(
+        () => sources.products(
+          const CatalogPageQuery(
+            scope: CatalogPageScope.live,
+            search: 'does not exist',
+          ),
+          true,
+        ),
+      );
+      expect(full.tables.last.rows.length, 102);
+      expect(
+        full.tables.last.rows.singleWhere((r) => r.first == 'Coffee').last,
+        'USD 100.00',
+      );
+      expect(
+        full.tables.first.rows.any((row) => row.last == 'USD 201.00'),
+        isTrue,
+      );
+      expect(
+        full.tables.last.rows.singleWhere((r) => r.first == 'Coffee')[7],
+        'Not available',
+      );
+    },
+  );
+
+  test(
+    'customer PDF omits personal contact details unless explicitly selected',
+    () async {
+      final customers = DriftCustomerRepository(
+        db,
+        id,
+        device,
+        currency,
+        clock,
+        ids,
+      );
+      final customer = await customers.save(
+        CustomerInput(
+          name: 'Ana',
+          phone: '12345',
+          email: 'ana@example.com',
+          address: 'Street 10',
+        ),
+      );
+      await customers.postEntry(
+        customer,
+        AccountEntryKind.debt,
+        Money(500, currency),
+      );
+      final sources = DocumentSources(
+        db,
+        AppLocalizationsEn(),
+        MoneyDisplay.forLocale('en'),
+        'en',
+      );
+      final plain = await db.transaction(
+        () => sources.customers(customers, '', false, false),
+      );
+      expect(plain.tables.last.rows.single, ['Ana', 'Active', 'USD 5.00']);
+      final contacts = await db.transaction(
+        () => sources.customers(customers, '', false, false, contacts: true),
+      );
+      expect(contacts.tables.last.rows.single, [
+        'Ana',
+        'Active',
+        '12345',
+        'ana@example.com',
+        'Street 10',
+        'USD 5.00',
+      ]);
+    },
+  );
+
+  test(
+    'sales PDF uses original history filters and finalized returns',
+    () async {
+      final saleId = await sell();
+      clock.ms = 3000;
+      final returns = DriftSaleReturnRepository(db, sales, store, clock, ids);
+      final plan = await returns.preview(saleId, SaleReturnKind.refund, [
+        (position: 0, quantity: 125, restock: true),
+      ]);
+      final returnId = returns.newId();
+      await returns.prepare(plan, returnId, 'Refund');
+      await returns.commit(plan, returnId, 'Refund', confirmed: true);
+      final sources = DocumentSources(
+        db,
+        AppLocalizationsEn(),
+        MoneyDisplay.forLocale('en'),
+        'en',
+      );
+      final none = await db.transaction(
+        () => sources.sales(
+          sales,
+          reports,
+          id,
+          const SaleHistoryFilter(idPrefix: 'ffffffff'),
+          false,
+        ),
+      );
+      expect(none.tables.last.rows, isEmpty);
+      final result = await db.transaction(
+        () => sources.sales(
+          sales,
+          reports,
+          id,
+          const SaleHistoryFilter(idPrefix: 'ffffffff'),
+          true,
+        ),
+      );
+      expect(result.tables.last.rows.single.first, saleId);
+      expect(result.tables.last.rows.single[4], 'USD 3.75');
+      expect(result.tables.last.rows.single[5], 'USD 1.25');
+      expect(result.tables.last.rows.single[6], 'USD 2.50');
+      expect(
+        result.tables.first.rows.any((row) => row.last == 'Not available'),
+        isTrue,
+      );
+    },
+  );
 
   test('physical stock is multiplied by scaled quantity and debts sum current balances', () async {
     final customers = DriftCustomerRepository(

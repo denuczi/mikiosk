@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/widgets/filters/history_filter_toolbar.dart';
@@ -311,6 +313,20 @@ final class _ExpensesScreenState extends State<ExpensesScreen> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      PdfExportButton(
+                        compact: true,
+                        enabled: !loading && !_dialog,
+                        allLabel: l10n.pdfAllCurrency,
+                        beforeLoad: () =>
+                            _toolbar.currentState?.applyPendingFilter(),
+                        load: (sources, all, _) {
+                          return sources.expenses(
+                            widget.repository,
+                            _filter,
+                            all,
+                          );
+                        },
+                      ),
                       IconButton(
                         tooltip: l10n.retry,
                         onPressed: loading || _dialog ? null : _refresh,

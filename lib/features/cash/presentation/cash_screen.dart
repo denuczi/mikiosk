@@ -1,3 +1,5 @@
+import '../../../app/documents/pdf_export_button.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/widgets/commerce_editor_dialog.dart';
@@ -648,6 +650,13 @@ final class _CashDetailsState extends State<_CashDetails> {
         ),
       ],
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: PdfExportButton(
+            load: (sources, _, _) =>
+                sources.cash(widget.repository, widget.session),
+          ),
+        ),
         CashSessionSummary(session: widget.session),
         const Divider(height: 28),
         CashNonCashSummary(session: widget.session),
