@@ -12,8 +12,10 @@ estimates, and application preferences.
 Local checkout records cash and externally received payments, with split
 settlement, exact change and recovery of interrupted checkout plans. Sales are
 persisted locally. The checkout increment requires SDK and manual acceptance;
-no payment processing, fiscal receipts, or cash shifts are
-implemented yet.
+no external payment processing or fiscal receipts are implemented. Cash register
+sessions (schema v19) support opening cash, linked sales, manual cash movements,
+and immutable closing reconciliation. Existing stores activate the requirement
+for an open register by explicitly opening their first session.
 
 ## Development setup
 

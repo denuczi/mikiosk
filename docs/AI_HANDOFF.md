@@ -151,7 +151,7 @@ operation.
 
 ## Persistence and legacy migration
 
-`app_database.dart` defines SQLite schema v18, with additive migrations from
+`app_database.dart` defines SQLite schema v19, with additive migrations from
 versions 1–15. It contains store profiles, categories, products (including their
 selling unit and optional primary image), barcodes, discount rules, tax rules
 and saved draft snapshots. A partial unique index allows only one active draft
@@ -276,7 +276,7 @@ storage location. Package identity and MSIX data behavior are not configured.
   `BigInt` intermediates where needed; never use `double` for business money.
   Fractional quantities require an exact quantity/unit model.
 - Finalized sales atomically persist immutable line/tax/payment snapshots
-  and stock deductions. Future cash effects must join the same transaction. Corrections use compensating
+  and stock deductions. Cash session linkage now joins the same transaction in v19. Future expenses and refunds must preserve that boundary. Corrections use compensating
   events; catalog soft deletion is not a way to erase financial history.
 - Keep printing/network calls outside SQLite transactions. Required durable
   jobs must commit with their business event, avoiding a post-commit crash gap.
@@ -381,7 +381,7 @@ behavior or constraints changed, and report verification plus unresolved limits.
 
 - Customers are scoped to the configured store. The required name and optional identification, address, phone and email are validated before writing. Customer queries are bounded to 50 rows and released when leaving the section. Search treats SQL wildcard characters as literals.
 - Manual debt and repayment entries update the balance and append an immutable, ordered ledger entry in the same transaction. Repayments cannot exceed the balance; money uses the store currency and exact minor units. Concurrent stale writes fail rather than overwrite the balance. Manual account entries do not create sales, process payments or record cash movements. Customer archiving is implemented in v11 (see below).
-- Customer association and credit checkout are implemented in v11 (see below). Credit is not a tender/payment kind. No automatic cash movement from manual repayments until the cash module exists.
+- Customer association and credit checkout are implemented in v11 (see below). Credit is not a tender/payment kind. Manual repayments remain unclassified by payment method; the cash module requires an explicit justified cash deposit for actual cash received.
 - POS stays mounted to preserve its draft and queued persistence; it builds no catalog subtree while hidden. Product management and customer management are disposed on section exit. Page transitions clear both explicit selection and the all-results revision token. POS stock labels represent physical stock minus durable checkout reservations (not draft-cart quantities).
 - Pending: run Flutter generation, analysis, tests and manual desktop QA. These changes are not approval for real commercial use.
 
@@ -404,7 +404,7 @@ behavior or constraints changed, and report verification plus unresolved limits.
 
 - The history screen (including a customer's purchase history) applies an optional canonical UUID prefix or full ID and a half-open UTC millisecond interval to its existing store/customer-scoped keyset query. Invalid ID characters cannot become LIKE wildcards. The UI debounces search by 250 ms and resets the cursor stack when criteria change; it disposes input resources when unmounted. The date selector supports today, this/last Monday-based week, this/last calendar month and an inclusive custom date range. Boundaries are device-local calendar midnights converted to UTC, matching the displayed dates. A dedicated store timezone and payment-method filtering remain future work.
 - The page still requests at most 51 records to display 50, and sale details load on demand. No schema changes or new dependencies. Regenerate localization sources and run analyzer, targeted tests and the full suite using the pinned SDK before acceptance.
-- Future report exports must use the same filtering criteria, not the displayed page. Produce exact totals from recorded sales and payments, distinguish original credit from collected payments and avoid double counting repayments. Expense records, cash reconciliation and returns are not implemented; do not call gross sales profit or invent missing costs. Cost snapshots are introduced in v12 (see below). Evaluate offline PDF and XLSX writers with Linux/Windows compatibility, license review, bounded-memory stress tests and safe output publication before adding a dependency.
+- Future report exports must use the same filtering criteria, not the displayed page. Produce exact totals from recorded sales and payments, distinguish original credit from collected payments and avoid double counting repayments. Expense records and returns are not implemented; cash reconciliation is implemented in v19 (see below); do not call gross sales profit or invent missing costs. Cost snapshots are introduced in v12 (see below). Evaluate offline PDF and XLSX writers with Linux/Windows compatibility, license review, bounded-memory stress tests and safe output publication before adding a dependency.
 
 ### Acquisition costs and gross profitability (schema v12)
 
@@ -457,3 +457,12 @@ behavior or constraints changed, and report verification plus unresolved limits.
 - The preview token is advanced by SQLite triggers on commercial writes, rather than an in-memory hash. Keep trigger coverage updated when new monetary tables are introduced. Currency precision uses a common profile registry for both the regional catalog and v18 guards. Freeze v18 metadata if future profile versions change precision.
 - POS drains its queued persistence before opening currency maintenance. The repository still revalidates open checkout, stock reservations, persisted drafts and balances transactionally. Neither a return to a previous currency nor reversing a code patch is an undo of a committed conversion.
 - Schema modularization remains a separate architectural task. Preserve one physical SQLite database and its connection lifecycle. Before further financial modules, inventory generated and explicit SQL tables, export versioned schema snapshots (including triggers/indexes), test production-like migration fixtures with foreign keys and data preservation, then move table groups to modular Drift definitions one at a time. Do not regenerate or edit `app_database.g.dart` manually. Add migration, rollback, epoch and multi-currency historical tests for every new monetary writer (cash, expenses, returns and reports). No destructive migration or implicit currency aggregation.
+
+### Cash register and reconciliation (stage 8, schema v19)
+
+- The cash feature has domain, data and presentation layers. One open session per store; first explicit opening activates mandatory drawer sessions for subsequent sales. Legacy sales remain unlinked and readable. No operator authentication or fiscal integration exists; device identity is not a staff identity.
+- `cash_sessions`, `cash_session_sales`, `cash_movements` and `cash_session_totals` are explicit SQL. Sale linkage is created atomically by a trigger on the sale header; the existing sale transaction includes its payments, stock, credit and draft consumption. No duplicated tender ledger. Cash equals applied cash, not tendered money. Noncash and credit are displayed separately.
+- Opening, closing and manual movements reject pending checkout attempts; a confirmed but unfinalized payment is not counted twice and the session cannot close until it is recovered. Closing requires an explicit count and a note for differences; corrections cannot overwrite historical sessions or movements. Currency conversion is blocked with an open session and opening snapshots ISO/precision/epoch.
+- Data reads and writes are store-scoped; history, sales and movements use indexed keyset pages of 30 plus one lookahead. Totals are indexed session-scoped SQL aggregates, not materialized full payment lists. No benchmark yet: exceptionally long sessions can make repeated aggregate queries costly. Profile conversion uses the existing revision trigger path when a session opens/closes.
+- Manual customer account entries still do not specify the payment method. A real cash repayment must be separately recorded as a justified cash deposit; do not treat all repayments as cash. Cash transfers/withdrawals are not expenses; future expense/refund writers must explicitly link the session and avoid double counting. No denomination counter, staff roles, printer, bank settlement or refund workflow in this stage.
+- v18→v19 adds only cash structures, without retroactively assigning sales or modifying previous audit entries. Test fixture downgrades remove cash structures before older currency tables. Test all migrations, checkout recovery, UI and currency transitions with the pinned SDK.
