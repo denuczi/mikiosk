@@ -63,13 +63,14 @@ final class CustomerAccountEntry {
     required this.createdAt,
     this.note,
     this.saleId,
+    this.id,
   });
   final AccountEntryKind kind;
   final Money amount;
   final Money balanceAfter;
   final DateTime createdAt;
   final String? note;
-  final String? saleId;
+  final String? saleId, id;
 }
 
 /// The ledger accepts positive amounts; its type determines the direction.

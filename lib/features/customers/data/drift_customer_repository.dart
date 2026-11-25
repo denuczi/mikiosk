@@ -362,6 +362,7 @@ WHERE e.customer_id=? ORDER BY e.sequence DESC LIMIT ? OFFSET ?
             row.read<int>('fraction_digits'),
           );
           return CustomerAccountEntry(
+            id: row.read<String>('id'),
             kind: AccountEntryKind.values.byName(row.read<String>('kind')),
             amount: Money(row.read<int>('amount_minor'), currency),
             balanceAfter: Money(row.read<int>('balance_after_minor'), currency),

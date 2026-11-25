@@ -1,3 +1,5 @@
+import 'sale_receipt_code.dart';
+
 export '../../../core/domain/history_date_range.dart';
 
 /// Shared query criteria for history and future report exports. Date bounds
@@ -13,7 +15,8 @@ final class SaleHistoryFilter {
   final int? fromUtcMs;
   final int? untilUtcMs;
 
-  String get normalizedPrefix => idPrefix.trim().toLowerCase();
+  String get normalizedPrefix =>
+      SaleReceiptCode.decode(idPrefix) ?? idPrefix.trim().toLowerCase();
 
   // Stored sale IDs are canonical lowercase UUIDs. Restrict prefix characters
   // so a pasted SQL LIKE wildcard cannot broaden the result set.

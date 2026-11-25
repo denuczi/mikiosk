@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/documents/receipt_settings_dialog.dart';
 import '../../../app/widgets/mikiosk_brand.dart';
 import '../../../app/widgets/storage_maintenance.dart';
 import '../../../core/data/app_storage.dart';
@@ -119,6 +120,25 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                   ? null
                   : (value) =>
                         _change((p) => p.copyWith(posSoundEnabled: value)),
+            ),
+            const Divider(height: 24),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.print_outlined),
+              title: Text(l10n.receiptSettings),
+              subtitle: Text(
+                receiptPaperLabel(preferences.receipts.paper, l10n),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: !_saving && !controller.readFailure,
+              onTap: _saving || controller.readFailure
+                  ? null
+                  : () => showDialog<void>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) =>
+                          ReceiptSettingsDialog(initial: preferences.receipts),
+                    ),
             ),
           ],
         );

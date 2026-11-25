@@ -1,3 +1,5 @@
+import 'receipt_preferences.dart';
+
 /// User-interface preferences, deliberately independent of the store profile.
 /// None of these values changes the accounting currency or any stored price.
 enum AppThemePreference { system, light, dark }
@@ -16,6 +18,7 @@ final class AppPreferences {
     this.currencySymbol = AppCurrencySymbolPreference.compact,
     this.reduceEffects = false,
     this.posSoundEnabled = true,
+    this.receipts = const ReceiptPreferences(),
   });
 
   final AppThemePreference theme;
@@ -24,6 +27,7 @@ final class AppPreferences {
   final AppCurrencySymbolPreference currencySymbol;
   final bool reduceEffects;
   final bool posSoundEnabled;
+  final ReceiptPreferences receipts;
 
   AppPreferences copyWith({
     AppThemePreference? theme,
@@ -32,6 +36,7 @@ final class AppPreferences {
     AppCurrencySymbolPreference? currencySymbol,
     bool? reduceEffects,
     bool? posSoundEnabled,
+    ReceiptPreferences? receipts,
   }) => AppPreferences(
     theme: theme ?? this.theme,
     language: language ?? this.language,
@@ -39,6 +44,7 @@ final class AppPreferences {
     currencySymbol: currencySymbol ?? this.currencySymbol,
     reduceEffects: reduceEffects ?? this.reduceEffects,
     posSoundEnabled: posSoundEnabled ?? this.posSoundEnabled,
+    receipts: receipts ?? this.receipts,
   );
 
   Map<String, Object> toJson() => <String, Object>{
@@ -49,6 +55,7 @@ final class AppPreferences {
     'currencySymbol': currencySymbol.name,
     'reduceEffects': reduceEffects,
     'posSoundEnabled': posSoundEnabled,
+    'receipts': receipts.toJson(),
   };
 
   factory AppPreferences.fromJson(Map<String, Object?> value) {
@@ -84,6 +91,9 @@ final class AppPreferences {
       ),
       reduceEffects: effects,
       posSoundEnabled: sound,
+      receipts: value.containsKey('receipts')
+          ? ReceiptPreferences.fromJson(value['receipts'])
+          : const ReceiptPreferences(),
     );
   }
 
@@ -95,7 +105,8 @@ final class AppPreferences {
       numbers == other.numbers &&
       currencySymbol == other.currencySymbol &&
       reduceEffects == other.reduceEffects &&
-      posSoundEnabled == other.posSoundEnabled;
+      posSoundEnabled == other.posSoundEnabled &&
+      receipts == other.receipts;
 
   @override
   int get hashCode => Object.hash(
@@ -105,5 +116,6 @@ final class AppPreferences {
     currencySymbol,
     reduceEffects,
     posSoundEnabled,
+    receipts,
   );
 }
