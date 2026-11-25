@@ -11,12 +11,15 @@ final class PdfTableData {
   PdfTableData(
     this.title,
     List<String> headers,
-    List<List<String>> rows, {
+    List<List<Object>> rows, {
     List<double>? weights,
     Set<int> numeric = const {},
   }) : headers = List<String>.unmodifiable(headers),
+       values = List<List<Object>>.unmodifiable(
+         rows.map(List<Object>.unmodifiable),
+       ),
        rows = List<List<String>>.unmodifiable(
-         rows.map(List<String>.unmodifiable),
+         rows.map((r) => List<String>.unmodifiable(r.map((v) => v.toString()))),
        ),
        weights = List<double>.unmodifiable(
          weights ?? List<double>.filled(headers.length, 1.0),
@@ -32,6 +35,7 @@ final class PdfTableData {
   final String title;
   final List<String> headers;
   final List<List<String>> rows;
+  final List<List<Object>> values;
   final List<double> weights;
   final Set<int> numeric;
 }
@@ -45,6 +49,7 @@ final class PdfContent {
     this.landscape = false,
     this.trend,
     this.receipt = false,
+    this.xlsxListOnly = false,
   }) : tables = List<PdfTableData>.unmodifiable(tables),
        scope = List<String>.unmodifiable(scope),
        notes = List<String>.unmodifiable(notes);
@@ -52,6 +57,9 @@ final class PdfContent {
   final List<PdfTableData> tables;
   final List<String> scope, notes;
   final bool landscape, receipt;
+
+  /// For simple exports, the last table is the detail list. PDF retains all tables.
+  final bool xlsxListOnly;
   final PdfTrendData? trend;
 }
 

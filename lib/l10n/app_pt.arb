@@ -1094,5 +1094,20 @@
   "pdfContinue": "Gerar prévia",
   "pdfFirstPage": "Primeira página",
   "pdfZoomIn": "Ampliar prévia",
-  "pdfZoomOut": "Ajustar à largura"
+  "pdfZoomOut": "Ajustar à largura",
+  "documentExport": "Exportar",
+  "documentFormat": "Formato do arquivo",
+  "documentExportFailed": "Não foi possível exportar o documento. Verifique o destino e tente novamente.",
+  "xlsxSummary": "Resumo",
+  "xlsxUnit": "Unidade",
+  "xlsxUnknown": "Valores em branco estão indisponíveis. Respeite as colunas de moeda e unidade ao somar. As datas usam a hora local da exportação.",
+  "xlsxPrecision": "Um valor excede a precisão segura do Excel (15 dígitos). Reduza a seleção ou exporte em PDF. Nenhum arquivo foi salvo.",
+  "xlsxSaved": "Arquivo Excel salvo.",
+  "xlsxReplaceTitle": "Substituir o arquivo Excel existente?",
+  "xlsxSave": "Salvar Excel",
+  "xlsxAllMovements": "Todos os movimentos desta visualização",
+  "xlsxStockChange": "Variação de estoque",
+  "xlsxBaselineNote": "Os saldos iniciais de migração registram estoque observado, não entradas de mercadoria.",
+  "xlsxBalanceAfter": "Saldo após o movimento",
+  "xlsxAccountNote": "Os saldos históricos mantêm a moeda registrada em cada movimento. Este é o histórico da conta, não um comprovante de recebimento."
 }

@@ -10,6 +10,9 @@ import '../../features/catalog/data/drift_catalog_repository.dart';
 import '../../features/catalog/domain/catalog_models.dart';
 import '../../features/catalog/domain/stock_quantity.dart';
 import '../../features/customers/domain/customer.dart';
+import '../../features/inventory/domain/inventory_history.dart';
+import '../../features/inventory/presentation/inventory_format.dart'
+    show inventoryKindLabel;
 import '../../features/expenses/domain/expense.dart';
 import '../../features/cash/domain/cash_session.dart';
 import '../../features/reports/domain/business_report.dart';
@@ -21,6 +24,7 @@ import '../../features/sales/domain/sale_return.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../widgets/payment_kind_label.dart';
 import 'pdf_document.dart';
+import 'document_value.dart';
 
 /// Query adapters use the same filters and domain objects as the workspaces.
 /// The caller holds a single read transaction until the snapshot is complete.
@@ -33,12 +37,19 @@ final class DocumentSources {
   final DateFormat _date;
   final String locale;
 
-  String amount(Money? money) =>
-      money == null ? l.pdfUnknown : display.formatWithCode(money);
-  String date(int timestamp) =>
-      _date.format(DateTime.fromMillisecondsSinceEpoch(timestamp));
-  String _qty(int steps, QuantityUnit unit) =>
-      '${StockQuantity.decimal(steps, unit).replaceAll('.', display.decimalSeparator)} ${unit == QuantityUnit.each ? l.inventoryUnitShort : unit.symbol}';
+  DocumentValue amount(Money? money) => DocumentValue(
+    money == null ? l.pdfUnknown : display.formatWithCode(money),
+    money,
+  );
+  DocumentValue date(int timestamp) => DocumentValue(
+    _date.format(DateTime.fromMillisecondsSinceEpoch(timestamp)),
+    DateTime.fromMillisecondsSinceEpoch(timestamp),
+  );
+  DocumentValue _qty(int steps, QuantityUnit unit) => DocumentValue(
+    '${steps < 0 ? '-' : ''}${StockQuantity.decimal(steps.abs(), unit).replaceAll('.', display.decimalSeparator)} ${unit == QuantityUnit.each ? l.inventoryUnitShort : unit.symbol}',
+    steps,
+    unit: unit,
+  );
   String _optional(String? value) =>
       value == null || value.isEmpty ? '-' : value;
   List<String> dates(int? from, int? until) => [
@@ -49,7 +60,7 @@ final class DocumentSources {
       if (until != null) '${l.pdfUntil}: ${date(until - 1)}',
     ],
   ];
-  PdfTableData _metrics(String title, List<List<String>> rows) => PdfTableData(
+  PdfTableData _metrics(String title, List<List<Object>> rows) => PdfTableData(
     title,
     [l.pdfIndicator, l.pdfValue],
     rows,
@@ -81,7 +92,7 @@ final class DocumentSources {
       for (final row in await db.select(db.catalogCategories).get())
         row.id: row.name,
     };
-    final rows = <List<String>>[];
+    final rows = <List<Object>>[];
     final retail = <Currency, Money>{};
     final cost = <Currency, Money>{};
     var missing = 0;
@@ -135,7 +146,11 @@ final class DocumentSources {
               : (p.isActive ? l.customerActive : l.inactive),
           _qty(p.stockSteps, p.unit),
           _qty(p.reservedSteps, p.unit),
-          '${amount(p.price)} / ${p.unit == QuantityUnit.each ? l.inventoryUnitShort : p.unit.symbol}',
+          DocumentValue(
+            '${amount(p.price)} / ${p.unit == QuantityUnit.each ? l.inventoryUnitShort : p.unit.symbol}',
+            p.price,
+            unit: p.unit,
+          ),
           amount(p.cost),
           amount(stockValue),
         ]);
@@ -151,7 +166,7 @@ final class DocumentSources {
       l.productsSection,
       [
         _metrics(l.reportInventory, [
-          [l.pdfRecordCount, '$total'],
+          [l.pdfRecordCount, total],
           for (final value in retail.values)
             [l.reportRetailValue, amount(value)],
           for (final value in cost.values)
@@ -159,7 +174,7 @@ final class DocumentSources {
               missing == 0 ? l.reportInventoryCost : l.reportPartialCostShort,
               amount(value),
             ],
-          [l.reportStockMissingCost, '$missing'],
+          [l.reportStockMissingCost, missing],
         ]),
         PdfTableData(
           l.productsSection,
@@ -179,6 +194,7 @@ final class DocumentSources {
           numeric: {4, 5, 6, 7, 8},
         ),
       ],
+      xlsxListOnly: true,
       landscape: true,
       scope: [
         _scope(scope),
@@ -197,7 +213,7 @@ final class DocumentSources {
     bool contacts = false,
   }) async {
     final term = all ? '' : search;
-    final rows = <List<String>>[];
+    final rows = <List<Object>>[];
     final balances = <Currency, Money>{};
     var total = 0;
     var debtors = 0;
@@ -237,8 +253,8 @@ final class DocumentSources {
       l.customersTitle,
       [
         _metrics(l.reportDebt, [
-          [l.pdfRecordCount, '$total'],
-          [l.reportDebtors, '$debtors'],
+          [l.pdfRecordCount, total],
+          [l.reportDebtors, debtors],
           for (final value in balances.values)
             [l.customerOutstanding, amount(value)],
         ]),
@@ -259,6 +275,7 @@ final class DocumentSources {
           numeric: {contacts ? 5 : 2},
         ),
       ],
+      xlsxListOnly: true,
       scope: [
         archived ? l.customerArchived : l.customerActive,
         if (term.isNotEmpty) '${l.pdfSearch}: $term',
@@ -268,9 +285,9 @@ final class DocumentSources {
     );
   }
 
-  List<List<String>> salesMetrics(SalesReport r) => [
-    [l.reportSaleCount, '${r.count}'],
-    [l.reportReturnCount, '${r.returnCount}'],
+  List<List<Object>> salesMetrics(SalesReport r) => [
+    [l.reportSaleCount, r.count],
+    [l.reportReturnCount, r.returnCount],
     [l.reportBeforeDiscounts, amount(r.gross)],
     [l.reportDiscounts, amount(r.discounts)],
     [l.reportBilled, amount(r.invoiced)],
@@ -279,7 +296,7 @@ final class DocumentSources {
     [l.reportNetTax, amount(r.tax)],
     [l.reportRevenue, amount(r.netRevenue)],
     [l.reportKnownCost, amount(r.knownCost)],
-    [l.reportMissingCosts, '${r.missingCosts}'],
+    [l.reportMissingCosts, r.missingCosts],
     [l.reportGrossProfit, amount(r.grossProfit)],
     [l.reportCredit, amount(r.credit)],
   ];
@@ -294,7 +311,7 @@ final class DocumentSources {
     String? customerName,
   }) async {
     final selected = all ? const SaleHistoryFilter() : filter;
-    final rows = <List<String>>[];
+    final rows = <List<Object>>[];
     SaleHistoryCursor? before;
     while (true) {
       final page = await repo.history(
@@ -354,6 +371,7 @@ final class DocumentSources {
           numeric: {4, 5, 6, 7},
         ),
       ],
+      xlsxListOnly: true,
       landscape: true,
       scope: [
         ...dates(selected.fromUtcMs, selected.untilUtcMs),
@@ -474,7 +492,7 @@ final class DocumentSources {
       receipt: true,
       scope: [
         '${l.pdfSaleId}: $id',
-        date(sale.finalizedAtUtcMs),
+        date(sale.finalizedAtUtcMs).label,
         sale.customer?.name ?? l.salesNoCustomer,
         l.pdfNonFiscal,
       ],
@@ -509,7 +527,7 @@ final class DocumentSources {
     bool all,
   ) async {
     final chosen = all ? ExpenseFilter(currency: filter.currency) : filter;
-    final rows = <List<String>>[];
+    final rows = <List<Object>>[];
     int? before;
     while (true) {
       final page = await repo.history(before: before, filter: chosen);
@@ -529,7 +547,13 @@ final class DocumentSources {
               ? l.expenseReversed
               : l.expenseStatusActive,
           _optional(e.reference),
-          '${e.isReversal ? '+' : '-'} ${amount(e.amount)}',
+          DocumentValue(
+            '${e.isReversal ? '+' : '-'} ${amount(e.amount)}',
+            Money(
+              e.isReversal ? e.amount.minorUnits : -e.amount.minorUnits,
+              e.amount.currency,
+            ),
+          ),
         ]);
       }
       if (page.length <= ExpenseRepository.pageSize) {
@@ -549,7 +573,7 @@ final class DocumentSources {
       l.expenseTitle,
       [
         _metrics(l.expenseNet, [
-          [l.pdfRecordCount, '${rows.length}'],
+          [l.pdfRecordCount, rows.length],
           [l.expenseGross, amount(summary.gross)],
           [l.expenseRefunds, amount(summary.refunds)],
           [l.expenseNet, amount(summary.net)],
@@ -573,6 +597,7 @@ final class DocumentSources {
           numeric: {8},
         ),
       ],
+      xlsxListOnly: true,
       landscape: true,
       scope: [
         ...dates(chosen.fromUtcMs, chosen.untilUtcMs),
@@ -592,7 +617,7 @@ final class DocumentSources {
     if (current == null || current.id != selected.id) {
       throw StateError('Cash session changed');
     }
-    final rows = <List<String>>[];
+    final rows = <List<Object>>[];
     int? before;
     while (true) {
       final page = await repo.movements(current, beforeId: before);
@@ -632,7 +657,7 @@ final class DocumentSources {
             [l.cashDifference, amount(current.difference)],
           [l.cashNonCash, amount(current.nonCashSales)],
           [l.cashCredit, amount(current.creditSales)],
-          [l.reportSaleCount, '${current.saleCount}'],
+          [l.reportSaleCount, current.saleCount],
         ]),
         _metrics(l.cashPaymentBreakdown, [
           for (final entry in payments.entries)
@@ -693,10 +718,10 @@ final class DocumentSources {
                 : l.reportPartialCostShort,
             amount(r.inventory.knownCost),
           ],
-          [l.reportActiveProducts, '${r.inventory.products}'],
-          [l.reportStockMissingCost, '${r.inventory.missingCosts}'],
-          [l.reportArchivedStock, '${r.inventory.archivedWithStock}'],
-          [l.reportUnavailableProducts, '${r.inventory.unavailableProducts}'],
+          [l.reportActiveProducts, r.inventory.products],
+          [l.reportStockMissingCost, r.inventory.missingCosts],
+          [l.reportArchivedStock, r.inventory.archivedWithStock],
+          [l.reportUnavailableProducts, r.inventory.unavailableProducts],
         ]),
         _metrics(l.reportDebt, [
           for (final d in r.debts) ...[
@@ -713,7 +738,7 @@ final class DocumentSources {
           [l.expenseNatureInvestment, amount(r.expenses.investment)],
           [l.expenseNatureOther, amount(r.expenses.other)],
           [l.expenseNatureUnclassified, amount(r.expenses.unclassified)],
-          [l.reportUnclassifiedCount, '${r.expenses.unclassifiedCount}'],
+          [l.reportUnclassifiedCount, r.expenses.unclassifiedCount],
         ]),
         _metrics(l.cashTitle, [
           [l.reportOpenCash, amount(r.cash.openExpected)],
@@ -722,7 +747,7 @@ final class DocumentSources {
           [l.reportCashWithdrawals, amount(r.cash.withdrawals)],
           [l.reportCashRefunds, amount(r.cash.refunds)],
           [l.reportCashDifference, amount(r.cash.difference)],
-          [l.reportCashClosures, '${r.cash.closedCount}'],
+          [l.reportCashClosures, r.cash.closedCount],
         ]),
         _metrics(l.reportPayments, [
           for (final p in r.sales.payments.entries)
@@ -770,8 +795,8 @@ final class DocumentSources {
                   .format(b.start),
               b.revenue.minorUnits,
               b.expenses.minorUnits,
-              amount(b.revenue),
-              amount(b.expenses),
+              amount(b.revenue).label,
+              amount(b.expenses).label,
             ),
         ],
       ),
@@ -783,6 +808,141 @@ final class DocumentSources {
         if (r.sales.missingCosts > 0) l.reportProfitIncomplete,
         if (r.expenses.unclassifiedCount > 0) l.reportUnclassifiedHint,
       ],
+    );
+  }
+
+  Future<PdfContent> inventoryHistory(
+    InventoryHistoryRepository repo,
+    bool all, {
+    String? productId,
+    String? productName,
+    String search = '',
+    InventoryMovementKind? kind,
+    int? fromUtcMs,
+    int? untilUtcMs,
+  }) async {
+    final term = all ? '' : search;
+    final type = all ? null : kind;
+    final from = all ? null : fromUtcMs;
+    final until = all ? null : untilUtcMs;
+    final rows = <List<Object>>[];
+    int? before;
+    while (true) {
+      final page = await repo.history(
+        productId: productId,
+        search: term,
+        kind: type,
+        fromUtcMs: from,
+        untilUtcMs: until,
+        beforeId: before,
+        limit: 100,
+      );
+      for (final movement in page) {
+        _check(rows.length + 1);
+        rows.add([
+          '#${movement.id}',
+          date(movement.recordedAtUtcMs),
+          movement.productName,
+          inventoryKindLabel(l, movement.kind),
+          _qty(movement.previousSteps, movement.unit),
+          _qty(movement.resultingSteps, movement.unit),
+          movement.kind == InventoryMovementKind.baseline
+              ? DocumentValue(l.pdfUnknown, null, unit: movement.unit)
+              : _qty(movement.deltaSteps, movement.unit),
+          _optional(movement.reason),
+          _optional(movement.saleId),
+        ]);
+      }
+      if (page.length < 100) {
+        break;
+      }
+      before = page.last.id;
+    }
+    return PdfContent(
+      l.inventoryHistory,
+      [
+        _metrics(l.inventoryHistory, [
+          [l.pdfRecordCount, rows.length],
+        ]),
+        PdfTableData(
+          l.inventoryHistory,
+          [
+            l.pdfNumber,
+            l.inventoryDateTime,
+            l.productName,
+            l.inventoryMovementType,
+            l.inventoryPrevious,
+            l.inventoryResult,
+            l.xlsxStockChange,
+            l.inventoryReason,
+            l.pdfSaleId,
+          ],
+          rows,
+          weights: [.65, 1.4, 1.8, 1.15, 1, 1, 1, 1.7, 1.4],
+          numeric: {4, 5, 6},
+        ),
+      ],
+      xlsxListOnly: true,
+      landscape: true,
+      scope: [
+        ...dates(from, until),
+        if (productId != null) '${l.productName}: ${productName ?? productId}',
+        if (term.isNotEmpty) '${l.pdfSearch}: $term',
+        type == null ? l.inventoryAllTypes : inventoryKindLabel(l, type),
+      ],
+      notes: [l.xlsxBaselineNote],
+    );
+  }
+
+  Future<PdfContent> customerAccount(
+    CustomerRepository repo,
+    Customer customer,
+  ) async {
+    final rows = <List<Object>>[];
+    for (var offset = 0; ; offset += customerPageSize) {
+      final page = await repo.history(customer.id, offset);
+      for (final entry in page.take(customerPageSize)) {
+        _check(rows.length + 1);
+        rows.add([
+          date(entry.createdAt.millisecondsSinceEpoch),
+          entry.kind == AccountEntryKind.debt
+              ? l.customerDebtEntry
+              : l.customerRepaymentEntry,
+          amount(entry.amount),
+          amount(entry.balanceAfter),
+          _optional(entry.note),
+          _optional(entry.saleId),
+        ]);
+      }
+      if (page.length <= customerPageSize) {
+        break;
+      }
+    }
+    return PdfContent(
+      l.customerHistory,
+      [
+        _metrics(l.customerHistory, [
+          [l.pdfRecordCount, rows.length],
+        ]),
+        PdfTableData(
+          l.customerHistory,
+          [
+            l.inventoryDateTime,
+            l.managementStatus,
+            l.customerAmount,
+            l.xlsxBalanceAfter,
+            l.customerNote,
+            l.pdfSaleId,
+          ],
+          rows,
+          weights: [1.3, 1.2, 1.2, 1.2, 2, 1.4],
+          numeric: {2, 3},
+        ),
+      ],
+      xlsxListOnly: true,
+      landscape: true,
+      scope: ['${l.customersTitle}: ${customer.details.name}', l.salesAllDates],
+      notes: [l.pdfPrivateDocument, l.xlsxAccountNote],
     );
   }
 }

@@ -22,6 +22,56 @@ Future<Uint8List> _unavailablePreview() async =>
     throw StateError('No raster plugin in widget test');
 
 void main() {
+  testWidgets('Excel defaults to contacts and respects explicit exclusion', (
+    tester,
+  ) async {
+    (bool, bool, bool)? result;
+    await tester.pumpWidget(
+      _app(
+        (context) => TextButton(
+          onPressed: () async {
+            result = await showDialog<(bool, bool, bool)>(
+              context: context,
+              builder: (_) => const PdfScopeDialog(
+                allLabel: 'All customers',
+                customerContacts: true,
+                chooseFormat: true,
+              ),
+            );
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final contacts = find.byType(CheckboxListTile);
+    expect(tester.widget<CheckboxListTile>(contacts).value, isFalse);
+    await tester.tap(find.text('Excel (.xlsx)'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(contacts).value, isTrue);
+    final confirm = find.byKey(const Key('pdf-scope-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(result, (false, true, true));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excel (.xlsx)'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(contacts);
+    await tester.pumpAndSettle();
+    await tester.tap(contacts);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(result, (false, false, true));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'scope defaults to filtered and contacts require explicit consent',
     (tester) async {
@@ -200,6 +250,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PDF saved.').hitTestable(), findsOneWidget);
     expect(find.text('/tmp/receipt.pdf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('combined export selects Excel and preserves scope', (
+    tester,
+  ) async {
+    (bool, bool, bool)? result;
+    await tester.binding.setSurfaceSize(const Size(440, 650));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _app(
+        (context) => TextButton(
+          onPressed: () async {
+            result = await showDialog<(bool, bool, bool)>(
+              context: context,
+              builder: (_) => const PdfScopeDialog(
+                allLabel: 'All products',
+                customerContacts: false,
+                chooseFormat: true,
+              ),
+            );
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excel (.xlsx)'));
+    await tester.pumpAndSettle();
+    final all = find.byKey(const Key('pdf-scope-all'));
+    await tester.ensureVisible(all);
+    await tester.pumpAndSettle();
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pdf-scope-confirm')));
+    await tester.pumpAndSettle();
+    expect(result, (true, false, true));
     expect(tester.takeException(), isNull);
   });
 }

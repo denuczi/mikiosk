@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/documents/pdf_export_button.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/customer.dart';
@@ -162,11 +163,25 @@ final class _CustomerDetailDialogState
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text(
-                    l10n.customerHistory,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.customerHistory,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      PdfExportButton(
+                        compact: true,
+                        enabled: !_busy,
+                        load: (sources, _, _) => sources.customerAccount(
+                          ref.read(customerRepositoryProvider),
+                          _customer,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   history.when(

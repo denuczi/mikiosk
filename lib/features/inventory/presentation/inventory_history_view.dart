@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/documents/pdf_export_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/inventory_history.dart';
 import 'inventory_format.dart';
@@ -164,6 +165,28 @@ final class _InventoryHistoryViewState
                           onSubmit: _refresh,
                         ),
                         actions: [
+                          PdfExportButton(
+                            compact: true,
+                            allLabel: l10n.xlsxAllMovements,
+                            load: (sources, all, _) => sources.inventoryHistory(
+                              ref.read(inventoryHistoryRepositoryProvider),
+                              all,
+                              productId: widget.productId,
+                              productName: widget.productName,
+                              search: _search.text.trim(),
+                              kind: _kind,
+                              fromUtcMs: _dates?.start
+                                  .toUtc()
+                                  .millisecondsSinceEpoch,
+                              untilUtcMs: _dates == null
+                                  ? null
+                                  : DateTime(
+                                      _dates!.end.year,
+                                      _dates!.end.month,
+                                      _dates!.end.day + 1,
+                                    ).toUtc().millisecondsSinceEpoch,
+                            ),
+                          ),
                           InventoryFilterButton<String>(
                             key: const Key('inventory-kind-filter'),
                             label: kinds[_kind?.name ?? '']!,

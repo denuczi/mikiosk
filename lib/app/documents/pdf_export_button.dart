@@ -15,6 +15,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers.dart';
 import 'document_sources.dart';
 import 'pdf_document.dart';
+import 'xlsx_document.dart';
 import 'pdf_export_dialogs.dart';
 import '../widgets/commerce_editor_dialog.dart';
 import 'pdf_font_assets.dart';
@@ -60,23 +61,18 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       if (!mounted) {
         return;
       }
-      var all = false;
-      var contacts = false;
-      final allLabel = widget.allLabel;
-      if (allLabel != null) {
-        final selected = await showDialog<(bool, bool)>(
-          context: context,
-          builder: (_) => PdfScopeDialog(
-            allLabel: allLabel,
-            customerContacts: widget.customerContacts,
-          ),
-        );
-        if (!mounted || selected == null) {
-          return;
-        }
-        all = selected.$1;
-        contacts = selected.$2;
+      final selection = await showDialog<(bool, bool, bool)>(
+        context: context,
+        builder: (_) => PdfScopeDialog(
+          allLabel: widget.allLabel,
+          customerContacts: widget.customerContacts,
+          chooseFormat: true,
+        ),
+      );
+      if (!mounted || selection == null) {
+        return;
       }
+      final (all, contacts, xlsx) = selection;
       final container = ProviderScope.containerOf(context, listen: false);
       final db = container.read(appDatabaseProvider);
       final profiles = container.read(storeProfileRepositoryProvider);
@@ -129,6 +125,26 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
               : '',
         );
       });
+      if (xlsx) {
+        final bytes = await compute(
+          renderXlsx,
+          XlsxRequest(
+            snapshot,
+            summary: l.xlsxSummary,
+            currency: l.expenseCurrency,
+            unit: l.xlsxUnit,
+            unknown: l.xlsxUnknown,
+          ),
+        );
+        if (!mounted) {
+          return;
+        }
+        final path = await _savePdf(context, bytes, xlsx: true);
+        if (mounted && path != null) {
+          await showPdfSavedConfirmation(context, path, title: l.xlsxSaved);
+        }
+        return;
+      }
       final fonts = await loadPdfFonts();
       if (!mounted) {
         return;
@@ -162,13 +178,31 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       await showPdfSavedConfirmation(context, savedPath);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is PdfLimitException ? l.pdfTooMany : l.pdfFailed,
+        final message = error is XlsxPrecisionException
+            ? l.xlsxPrecision
+            : error is PdfLimitException
+            ? l.pdfTooMany
+            : l.documentExportFailed;
+        if (ModalRoute.of(context)?.opaque == false) {
+          await showDialog<void>(
+            context: context,
+            builder: (context) => CommerceEditorDialog(
+              title: l.documentExport,
+              busy: false,
+              maxWidth: 440,
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l.close),
+                ),
+              ],
+              children: [Text(message)],
             ),
-          ),
-        );
+          );
+        } else {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        }
       }
     } finally {
       if (mounted) {
@@ -185,34 +219,39 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
             dimension: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : const Icon(Icons.picture_as_pdf_outlined);
+        : const Icon(Icons.file_download_outlined);
     final action = _busy || !widget.enabled ? null : _export;
     return widget.compact
-        ? IconButton(tooltip: l.pdfExport, onPressed: action, icon: icon)
+        ? IconButton(tooltip: l.documentExport, onPressed: action, icon: icon)
         : OutlinedButton.icon(
             onPressed: action,
             icon: icon,
-            label: Text(l.pdfExport),
+            label: Text(l.documentExport),
           );
   }
 }
 
 /// Saving and printing always use the same bytes that were previewed.
-Future<String?> _savePdf(BuildContext context, Uint8List bytes) async {
+Future<String?> _savePdf(
+  BuildContext context,
+  Uint8List bytes, {
+  bool xlsx = false,
+}) async {
+  final extension = xlsx ? "xlsx" : "pdf";
   final l = AppLocalizations.of(context)!;
   final selected = await getSaveLocation(
     suggestedName:
-        'mikiosk-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.pdf',
-    acceptedTypeGroups: const [
-      XTypeGroup(label: 'PDF', extensions: ['pdf']),
+        'mikiosk-${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.$extension',
+    acceptedTypeGroups: [
+      XTypeGroup(label: xlsx ? 'Excel' : 'PDF', extensions: [extension]),
     ],
   );
   if (selected == null || !context.mounted) {
     return null;
   }
-  final path = selected.path.toLowerCase().endsWith('.pdf')
+  final path = selected.path.toLowerCase().endsWith('.$extension')
       ? selected.path
-      : '${selected.path}.pdf';
+      : '${selected.path}.$extension';
   final file = File(path);
   if (await file.exists()) {
     if (!context.mounted) {
@@ -221,7 +260,7 @@ Future<String?> _savePdf(BuildContext context, Uint8List bytes) async {
     final replace = await showDialog<bool>(
       context: context,
       builder: (context) => CommerceEditorDialog(
-        title: l.pdfReplaceTitle,
+        title: xlsx ? l.xlsxReplaceTitle : l.pdfReplaceTitle,
         busy: false,
         maxWidth: 440,
         actions: [
@@ -248,7 +287,7 @@ Future<String?> _savePdf(BuildContext context, Uint8List bytes) async {
   try {
     // Only report success once the destination has been written and renamed.
     final staged = await File(
-      '${temporary.path}${Platform.pathSeparator}document.pdf',
+      '${temporary.path}${Platform.pathSeparator}document.$extension',
     ).writeAsBytes(bytes, flush: true);
     await staged.rename(file.path);
     return file.path;

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 import 'package:mikiosk/app/documents/document_sources.dart';
+import 'package:mikiosk/app/documents/document_value.dart';
 import 'package:mikiosk/core/presentation/money_display.dart';
 import 'package:mikiosk/l10n/generated/app_localizations_en.dart';
 import 'package:mikiosk/core/data/uuid_v7_generator.dart';
@@ -195,6 +196,11 @@ void main() {
         ),
       );
       expect(full.tables.last.rows.length, 102);
+      final coffee = full.tables.last.values.singleWhere(
+        (row) => row.first == 'Coffee',
+      );
+      expect((coffee.last as DocumentValue).value, Money(10000, currency));
+      expect((coffee[7] as DocumentValue).value, isNull);
       expect(
         full.tables.last.rows.singleWhere((r) => r.first == 'Coffee').last,
         'USD 100.00',

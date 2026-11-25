@@ -26,6 +26,8 @@ dependencies:
   # Offline PDF generation and native desktop preview/printing.
   pdf: 3.13.1
   printing: 5.15.1
+  # Local native XLSX documents; no office installation required.
+  excel_community: 2.6.2
   path_provider: 2.1.6
   # Portable path composition for application-managed product images.
   path: 1.9.1
@@ -48,6 +50,7 @@ flutter:
   generate: true
   assets:
     - assets/country_packs/generic.v1.json
+    - assets/branding/mikiosk-symbol.png
     - assets/fonts/pdf/NotoSans-Regular.ttf
     - assets/fonts/pdf/NotoSans-Bold.ttf
     - assets/fonts/pdf/OFL-NOTICE.txt

@@ -1094,5 +1094,20 @@
   "pdfContinue": "Generar vista previa",
   "pdfFirstPage": "Primera página",
   "pdfZoomIn": "Ampliar vista previa",
-  "pdfZoomOut": "Ajustar al ancho"
+  "pdfZoomOut": "Ajustar al ancho",
+  "documentExport": "Exportar",
+  "documentFormat": "Formato del archivo",
+  "documentExportFailed": "No se pudo exportar el documento. Comprueba el destino e inténtalo de nuevo.",
+  "xlsxSummary": "Resumen",
+  "xlsxUnit": "Unidad",
+  "xlsxUnknown": "Los importes vacíos no están disponibles. Respeta las columnas de moneda y unidad al sumar. Las fechas usan la hora local al exportar.",
+  "xlsxPrecision": "Un importe supera la precisión segura de Excel (15 dígitos). Reduce la selección o exporta en PDF. No se guardó ningún archivo.",
+  "xlsxSaved": "Archivo Excel guardado.",
+  "xlsxReplaceTitle": "¿Reemplazar el archivo Excel existente?",
+  "xlsxSave": "Guardar Excel",
+  "xlsxAllMovements": "Todos los movimientos de esta vista",
+  "xlsxStockChange": "Cambio de existencias",
+  "xlsxBaselineNote": "Los saldos iniciales de migración registran existencias observadas, no ingresos de mercadería.",
+  "xlsxBalanceAfter": "Saldo después del movimiento",
+  "xlsxAccountNote": "Cada saldo histórico conserva su moneda registrada. Es un historial de cuenta, no un comprobante de cobro."
 }

@@ -1150,5 +1150,20 @@
   "pdfContinue": "Generate preview",
   "pdfFirstPage": "First page",
   "pdfZoomIn": "Enlarge preview",
-  "pdfZoomOut": "Fit preview to width"
+  "pdfZoomOut": "Fit preview to width",
+  "documentExport": "Export",
+  "documentFormat": "File format",
+  "documentExportFailed": "Could not export the document. Check the destination and try again.",
+  "xlsxSummary": "Summary",
+  "xlsxUnit": "Unit",
+  "xlsxUnknown": "Blank amounts mean unavailable. Currency and unit columns must be respected when aggregating. Dates use the local time at export.",
+  "xlsxPrecision": "An amount exceeds the safe 15-digit Excel precision. Narrow the selection or export as PDF. Nothing was saved.",
+  "xlsxSaved": "Excel file saved.",
+  "xlsxReplaceTitle": "Replace existing Excel file?",
+  "xlsxSave": "Save Excel",
+  "xlsxAllMovements": "All movements of this view",
+  "xlsxStockChange": "Stock change",
+  "xlsxBaselineNote": "Migration baselines observe stock; they are not stock additions.",
+  "xlsxBalanceAfter": "Balance after entry",
+  "xlsxAccountNote": "Historical balances use the currency recorded at each entry. This is account history, not cash receipts."
 }

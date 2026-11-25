@@ -10,9 +10,11 @@ final class PdfScopeDialog extends StatefulWidget {
   const PdfScopeDialog({
     required this.allLabel,
     required this.customerContacts,
+    this.chooseFormat = false,
     super.key,
   });
-  final String allLabel;
+  final String? allLabel;
+  final bool chooseFormat;
   final bool customerContacts;
 
   @override
@@ -21,7 +23,11 @@ final class PdfScopeDialog extends StatefulWidget {
 
 final class _PdfScopeDialogState extends State<PdfScopeDialog> {
   bool _all = false;
-  bool _contacts = false;
+  bool? _contacts;
+  // Explicit choices survive format switches. Excel contact lists default to
+  // including contact fields, while PDF preserves the existing privacy default.
+  bool get _includeContacts => _contacts ?? _xlsx;
+  bool _xlsx = false;
 
   Widget _option(bool all, String label, IconData icon) {
     final colors = Theme.of(context).colorScheme;
@@ -90,21 +96,48 @@ final class _PdfScopeDialogState extends State<PdfScopeDialog> {
           ),
           FilledButton(
             key: const Key('pdf-scope-confirm'),
-            onPressed: () => Navigator.of(context).pop((_all, _contacts)),
-            child: Text(l.pdfContinue),
+            onPressed: () => Navigator.of(context).pop(
+              widget.chooseFormat
+                  ? (_all, widget.customerContacts && _includeContacts, _xlsx)
+                  : (_all, widget.customerContacts && _includeContacts),
+            ),
+            child: Text(_xlsx ? l.xlsxSave : l.pdfContinue),
           ),
         ],
         children: [
           Text(l.pdfScopeHint, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 16),
-          _option(false, l.pdfFiltered, Icons.filter_list),
-          const SizedBox(height: 8),
-          _option(true, widget.allLabel, Icons.list_alt_outlined),
+          if (widget.chooseFormat) ...[
+            Text(l.documentFormat, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('PDF'),
+                  selected: !_xlsx,
+                  onSelected: (_) => setState(() => _xlsx = false),
+                ),
+                ChoiceChip(
+                  label: const Text('Excel (.xlsx)'),
+                  selected: _xlsx,
+                  onSelected: (_) => setState(() => _xlsx = true),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (widget.allLabel != null) ...[
+            _option(false, l.pdfFiltered, Icons.filter_list),
+            const SizedBox(height: 8),
+            _option(true, widget.allLabel!, Icons.list_alt_outlined),
+          ],
           if (widget.customerContacts) ...[
             const SizedBox(height: 12),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              value: _contacts,
+              value: _includeContacts,
               onChanged: (value) => setState(() => _contacts = value ?? false),
               title: Text(l.pdfIncludeContacts),
               subtitle: Text(l.pdfPrivateDocument),
@@ -453,7 +486,11 @@ final class _PdfPreviewDialogState extends State<PdfPreviewDialog> {
 
 /// Feedback belongs to the originating screen, not to the removed preview.
 /// A snackbar underneath an existing detail dialog would not be visible.
-Future<void> showPdfSavedConfirmation(BuildContext context, String path) async {
+Future<void> showPdfSavedConfirmation(
+  BuildContext context,
+  String path, {
+  String? title,
+}) async {
   final l = AppLocalizations.of(context)!;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final fileName = path.split(RegExp(r'[/\\]')).last;
@@ -471,7 +508,7 @@ Future<void> showPdfSavedConfirmation(BuildContext context, String path) async {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l.pdfSaved),
+                    Text(title ?? l.pdfSaved),
                     Text(
                       fileName,
                       maxLines: 2,
@@ -489,7 +526,7 @@ Future<void> showPdfSavedConfirmation(BuildContext context, String path) async {
   await showDialog<void>(
     context: context,
     builder: (context) => CommerceEditorDialog(
-      title: l.pdfSaved,
+      title: title ?? l.pdfSaved,
       busy: false,
       maxWidth: 440,
       actions: [
