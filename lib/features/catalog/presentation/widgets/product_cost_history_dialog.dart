@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/domain/quantity.dart';
 import '../../../../core/presentation/money_display.dart';
+import '../../../../core/presentation/quantity_unit_label.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/catalog_models.dart';
 import '../../domain/catalog_repository.dart';
@@ -170,11 +171,7 @@ final class _ProductCostHistoryDialogState
                           itemBuilder: (context, index) {
                             final entry = items[index];
                             final amount = entry.amount;
-                            final unit = switch (entry.unit) {
-                              QuantityUnit.each => l10n.unitEach,
-                              QuantityUnit.kilogram => l10n.unitKilogram,
-                              QuantityUnit.liter => l10n.unitLiter,
-                            };
+                            final unit = quantityUnitLabel(entry.unit, l10n);
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
                               title: Text(

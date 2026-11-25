@@ -11,7 +11,7 @@ CREATE TABLE inventory_movements (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  product_id TEXT NOT NULL REFERENCES catalog_products(id) ON DELETE RESTRICT,
  product_name TEXT NOT NULL,
- unit_code TEXT NOT NULL CHECK (unit_code IN ('each', 'kilogram', 'liter')),
+ unit_code TEXT NOT NULL CHECK (unit_code IN ('each', 'kilogram', 'liter', 'gram', 'pound', 'ounce', 'milliliter', 'us_gallon', 'meter', 'centimeter')),
  previous_steps INTEGER NOT NULL,
  resulting_steps INTEGER NOT NULL,
  kind TEXT NOT NULL CHECK (kind IN ('baseline', 'opening', 'adjustment', 'sale')),

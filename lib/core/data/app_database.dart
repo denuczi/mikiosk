@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import 'app_storage.dart';
 import 'inventory_ledger_schema.dart';
+import 'inventory_unit_migration.dart';
 import 'inventory_adjustment_schema.dart';
 import 'store_profile_schema.dart';
 import 'store_currency_schema.dart';
@@ -376,7 +377,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -403,125 +404,149 @@ final class AppDatabase extends _$AppDatabase {
       await createExpenseReportingSchema(this);
       await createSaleReturnSchema(this);
     },
-    onUpgrade: (migrator, from, to) => transaction(() async {
-      // Each step is additive and preserves merchant data. A fresh catalog
-      // table from v1 already carries the columns introduced by later steps.
-      if (to != 22 || from < 1 || from >= to) {
-        throw StateError('Unsupported database migration $from → $to');
+    onUpgrade: (migrator, from, to) async {
+      // SQLite cannot change foreign_keys inside a transaction. Rebuilding the
+      // referenced ledger requires disabling enforcement on this connection
+      // before BEGIN and validating all references before COMMIT.
+      final rebuildLedger = from >= 14;
+      if (rebuildLedger) {
+        await customStatement('PRAGMA foreign_keys = OFF');
       }
-      var version = from;
-      if (version < 2) {
-        await migrator.createTable(catalogCategories);
-        await migrator.createTable(catalogProducts);
-        await migrator.createTable(catalogBarcodes);
-        await _createCatalogIndexes();
-        version = 2;
-      }
-      if (version < 3) {
-        await migrator.createTable(discountRules);
-        await _createDiscountIndexes();
-        version = 3;
-      }
-      if (version < 4) {
-        await migrator.createTable(taxRuleRecords);
-        await _createTaxIndexes();
-        version = 4;
-      }
-      if (version < 5) {
-        if (from >= 2) {
-          await migrator.addColumn(catalogProducts, catalogProducts.unitCode);
-        }
-        await migrator.createTable(savedDraftRecords);
-        await _createDraftIndexes();
-        version = 5;
-      }
-      if (version < 6 && from >= 2) {
-        await migrator.addColumn(catalogProducts, catalogProducts.imagePath);
-      }
-      if (version < 7) {
-        await migrator.createTable(saleRecords);
-        await migrator.createTable(saleLineRecords);
-        await migrator.createTable(salePaymentRecords);
-        await _createSaleIndexes();
-      }
-      if (from < 8) {
-        await migrator.createTable(checkoutAttemptRecords);
-        await _createCheckoutGuards();
-      }
-      if (from < 9) {
-        // A v8 payment may already have been received, but has no stock
-        // reservation. Never invent opening balances for such a transaction.
-        final open = await customSelect(
-          "SELECT id FROM checkout_attempt_records WHERE state = 'open' LIMIT 1",
-        ).getSingleOrNull();
-        if (open != null) {
-          throw StateError(
-            'Resolve the pending checkout using v8 before upgrading',
-          );
-        }
-        if (from >= 2) {
-          await migrator.addColumn(catalogProducts, catalogProducts.stockSteps);
-          await migrator.addColumn(
-            catalogProducts,
-            catalogProducts.reservedSteps,
-          );
-        }
-        await _createStockGuards();
-      }
-      if (from < 10) {
-        await migrator.createTable(customerRecords);
-        await migrator.createTable(customerAccountEntries);
-        await _createCustomerGuards();
-      }
-      // Newly created tables already contain the current nullable columns.
-      if (from >= 7 && from < 11) {
-        await migrator.addColumn(saleRecords, saleRecords.customerId);
-        await migrator.addColumn(saleRecords, saleRecords.customerName);
-        await migrator.addColumn(saleRecords, saleRecords.creditMinor);
-      }
-      if (from >= 8 && from < 11) {
-        await migrator.addColumn(
-          checkoutAttemptRecords,
-          checkoutAttemptRecords.customerId,
-        );
-        await migrator.addColumn(
-          checkoutAttemptRecords,
-          checkoutAttemptRecords.customerName,
-        );
-        await migrator.addColumn(
-          checkoutAttemptRecords,
-          checkoutAttemptRecords.creditMinor,
-        );
-      }
-      if (from == 10) {
-        await migrator.addColumn(customerRecords, customerRecords.archivedAt);
-        await migrator.addColumn(
-          customerAccountEntries,
-          customerAccountEntries.saleId,
-        );
-      }
-      if (from < 11) {
-        await _createCustomerCreditGuards();
-      }
-      // Freshly created catalog/sale tables already have the nullable columns.
-      if (from < 12) {
-        if (from >= 2) {
-          await migrator.addColumn(catalogProducts, catalogProducts.costMinor);
-        }
-        if (from >= 7) {
-          await migrator.addColumn(
-            saleLineRecords,
-            saleLineRecords.unitCostMinor,
-          );
-        }
-        await migrator.createTable(productCostRecords);
-        await _createCostGuards();
-      }
-      if (from < 13) {
-        await migrator.createTable(productPriceRecords);
-        // The original price-change dates are unknown. Record only the price
-        // observed at migration, including archived products.
-        await customStatement('''
+      try {
+        await transaction(() async {
+          // Each step is additive and preserves merchant data. A fresh catalog
+          // table from v1 already carries the columns introduced by later steps.
+          if (to != 23 || from < 1 || from >= to) {
+            throw StateError('Unsupported database migration $from → $to');
+          }
+          var version = from;
+          if (version < 2) {
+            await migrator.createTable(catalogCategories);
+            await migrator.createTable(catalogProducts);
+            await migrator.createTable(catalogBarcodes);
+            await _createCatalogIndexes();
+            version = 2;
+          }
+          if (version < 3) {
+            await migrator.createTable(discountRules);
+            await _createDiscountIndexes();
+            version = 3;
+          }
+          if (version < 4) {
+            await migrator.createTable(taxRuleRecords);
+            await _createTaxIndexes();
+            version = 4;
+          }
+          if (version < 5) {
+            if (from >= 2) {
+              await migrator.addColumn(
+                catalogProducts,
+                catalogProducts.unitCode,
+              );
+            }
+            await migrator.createTable(savedDraftRecords);
+            await _createDraftIndexes();
+            version = 5;
+          }
+          if (version < 6 && from >= 2) {
+            await migrator.addColumn(
+              catalogProducts,
+              catalogProducts.imagePath,
+            );
+          }
+          if (version < 7) {
+            await migrator.createTable(saleRecords);
+            await migrator.createTable(saleLineRecords);
+            await migrator.createTable(salePaymentRecords);
+            await _createSaleIndexes();
+          }
+          if (from < 8) {
+            await migrator.createTable(checkoutAttemptRecords);
+            await _createCheckoutGuards();
+          }
+          if (from < 9) {
+            // A v8 payment may already have been received, but has no stock
+            // reservation. Never invent opening balances for such a transaction.
+            final open = await customSelect(
+              "SELECT id FROM checkout_attempt_records WHERE state = 'open' LIMIT 1",
+            ).getSingleOrNull();
+            if (open != null) {
+              throw StateError(
+                'Resolve the pending checkout using v8 before upgrading',
+              );
+            }
+            if (from >= 2) {
+              await migrator.addColumn(
+                catalogProducts,
+                catalogProducts.stockSteps,
+              );
+              await migrator.addColumn(
+                catalogProducts,
+                catalogProducts.reservedSteps,
+              );
+            }
+            await _createStockGuards();
+          }
+          if (from < 10) {
+            await migrator.createTable(customerRecords);
+            await migrator.createTable(customerAccountEntries);
+            await _createCustomerGuards();
+          }
+          // Newly created tables already contain the current nullable columns.
+          if (from >= 7 && from < 11) {
+            await migrator.addColumn(saleRecords, saleRecords.customerId);
+            await migrator.addColumn(saleRecords, saleRecords.customerName);
+            await migrator.addColumn(saleRecords, saleRecords.creditMinor);
+          }
+          if (from >= 8 && from < 11) {
+            await migrator.addColumn(
+              checkoutAttemptRecords,
+              checkoutAttemptRecords.customerId,
+            );
+            await migrator.addColumn(
+              checkoutAttemptRecords,
+              checkoutAttemptRecords.customerName,
+            );
+            await migrator.addColumn(
+              checkoutAttemptRecords,
+              checkoutAttemptRecords.creditMinor,
+            );
+          }
+          if (from == 10) {
+            await migrator.addColumn(
+              customerRecords,
+              customerRecords.archivedAt,
+            );
+            await migrator.addColumn(
+              customerAccountEntries,
+              customerAccountEntries.saleId,
+            );
+          }
+          if (from < 11) {
+            await _createCustomerCreditGuards();
+          }
+          // Freshly created catalog/sale tables already have the nullable columns.
+          if (from < 12) {
+            if (from >= 2) {
+              await migrator.addColumn(
+                catalogProducts,
+                catalogProducts.costMinor,
+              );
+            }
+            if (from >= 7) {
+              await migrator.addColumn(
+                saleLineRecords,
+                saleLineRecords.unitCostMinor,
+              );
+            }
+            await migrator.createTable(productCostRecords);
+            await _createCostGuards();
+          }
+          if (from < 13) {
+            await migrator.createTable(productPriceRecords);
+            // The original price-change dates are unknown. Record only the price
+            // observed at migration, including archived products.
+            await customStatement('''
 INSERT INTO product_price_records
  (product_id, price_minor, currency_code, currency_fraction_digits,
  unit_code, recorded_at, is_baseline, device_id)
@@ -529,34 +554,45 @@ INSERT INTO product_price_records
  unit_code, CAST(strftime('%s', 'now') AS INTEGER) * 1000, 1, device_id
  FROM catalog_products
 ''');
-        await _createPriceGuards();
+            await _createPriceGuards();
+          }
+          if (from < 14) {
+            await createInventoryLedger(this, migrating: true);
+          }
+          if (from < 15) {
+            await createInventoryAdjustmentDetails(this);
+          }
+          if (from < 16) {
+            await createStoreProfileDetails(this);
+          }
+          if (from < 17) {
+            await createStoreCurrencySchema(this);
+          }
+          if (from < 18) {
+            await createStoreCurrencyIntegritySchema(this);
+          }
+          if (from < 19) {
+            await createCashRegisterSchema(this);
+          }
+          if (from < 20) {
+            await createExpenseSchema(this);
+          }
+          if (from < 21) {
+            await createExpenseReportingSchema(this);
+          }
+          if (from < 22) {
+            await createSaleReturnSchema(this);
+          }
+          if (rebuildLedger) {
+            await expandInventoryUnits(this);
+          }
+        });
+      } finally {
+        if (rebuildLedger) {
+          await customStatement('PRAGMA foreign_keys = ON');
+        }
       }
-      if (from < 14) {
-        await createInventoryLedger(this, migrating: true);
-      }
-      if (from < 15) {
-        await createInventoryAdjustmentDetails(this);
-      }
-      if (from < 16) {
-        await createStoreProfileDetails(this);
-      }
-      if (from < 17) {
-        await createStoreCurrencySchema(this);
-      }
-      if (from < 18) {
-        await createStoreCurrencyIntegritySchema(this);
-      }
-      if (from < 19) {
-        await createCashRegisterSchema(this);
-      }
-      if (from < 20) {
-        await createExpenseSchema(this);
-      }
-      if (from < 21) {
-        await createExpenseReportingSchema(this);
-      }
-      await createSaleReturnSchema(this);
-    }),
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA busy_timeout = 5000');

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:excel_community/excel_community.dart';
 
 import '../../core/domain/money.dart';
+import '../../core/domain/quantity.dart';
 import 'document_value.dart';
 import 'pdf_document.dart';
 
@@ -19,9 +20,11 @@ final class XlsxRequest {
     required this.currency,
     required this.unit,
     required this.unknown,
+    required this.unitLabels,
   });
   final PdfSnapshot snapshot;
   final String summary, currency, unit, unknown;
+  final Map<QuantityUnit, String> unitLabels;
 }
 
 const _maxExact = 999999999999999;
@@ -170,7 +173,9 @@ Uint8List renderXlsx(XlsxRequest request) {
               c,
               extra == request.currency
                   ? cell.currency?.code ?? ''
-                  : cell.unit?.code ?? '',
+                  : cell.unit == null
+                  ? ''
+                  : request.unitLabels[cell.unit]!,
               style,
             );
           }

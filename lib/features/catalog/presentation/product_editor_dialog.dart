@@ -10,6 +10,7 @@ import '../../../app/widgets/category_picker_dialog.dart';
 import '../../../app/widgets/product_image_view.dart';
 import '../../../core/domain/quantity.dart';
 import '../../../core/presentation/money_display.dart';
+import '../../../core/presentation/quantity_unit_label.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
 import '../domain/product_image.dart';
@@ -550,11 +551,7 @@ final class _EditorFields extends StatelessWidget {
         for (final value in QuantityUnit.values)
           DropdownMenuItem(
             value: value,
-            child: Text(switch (value) {
-              QuantityUnit.each => l10n.unitEach,
-              QuantityUnit.kilogram => l10n.unitKilogram,
-              QuantityUnit.liter => l10n.unitLiter,
-            }),
+            child: Text(quantityUnitLabel(value, l10n)),
           ),
       ],
       onChanged: enabled ? onUnitChanged : null,
@@ -656,11 +653,9 @@ final class _EditorFields extends StatelessWidget {
                 decimal: unit != QuantityUnit.each,
               ),
               decoration: InputDecoration(
-                suffixText: switch (unit) {
-                  QuantityUnit.each => l10n.unitEach,
-                  QuantityUnit.kilogram => 'kg',
-                  QuantityUnit.liter => 'L',
-                },
+                suffixText: unit == QuantityUnit.each
+                    ? l10n.unitEach
+                    : unit.symbol,
               ),
             ),
           ),

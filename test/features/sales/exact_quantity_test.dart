@@ -6,6 +6,25 @@ import 'package:mikiosk/features/sales/domain/draft_cart.dart';
 import 'package:mikiosk/features/sales/domain/price_calculation.dart';
 
 void main() {
+  test(
+    'measured selling units retain exact thousandths and per-unit pricing',
+    () {
+      final price = Money(2000, Currency('USD', 2));
+      for (final unit in QuantityUnit.values.where(
+        (unit) => unit != QuantityUnit.each,
+      )) {
+        final quantity = ExactQuantity.parse('2,375', unit);
+        expect(quantity.steps, 2375);
+        expect(QuantityUnit.fromCode(unit.code), unit);
+        expect(PricingMath.extendedPrice(price, quantity).minorUnits, 4750);
+        expect(
+          () => ExactQuantity.parse('0.0001', unit),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+
   final currency = Currency('USD', 2);
 
   test('whole pieces reject fractions and zero', () {

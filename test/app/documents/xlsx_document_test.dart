@@ -5,6 +5,15 @@ import 'package:mikiosk/app/documents/pdf_document.dart';
 import 'package:mikiosk/app/documents/xlsx_document.dart';
 import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/core/domain/quantity.dart';
+import 'package:mikiosk/core/presentation/quantity_unit_label.dart';
+import 'package:mikiosk/l10n/generated/app_localizations_en.dart';
+import 'package:mikiosk/l10n/generated/app_localizations_es.dart';
+import 'package:mikiosk/l10n/generated/app_localizations_pt.dart';
+
+final englishUnits = {
+  for (final unit in QuantityUnit.values)
+    unit: quantityUnitLabel(unit, AppLocalizationsEn()),
+};
 
 XlsxRequest request(List<List<Object>> rows) => XlsxRequest(
   PdfSnapshot(
@@ -22,9 +31,53 @@ XlsxRequest request(List<List<Object>> rows) => XlsxRequest(
   currency: 'Currency',
   unit: 'Unit',
   unknown: 'Blank means unavailable',
+  unitLabels: englishUnits,
 );
 
 void main() {
+  test('all selling units are localized in native XLSX cells', () {
+    for (final (l10n, poundLabel) in [
+      (AppLocalizationsEn(), 'Pound (lb)'),
+      (AppLocalizationsEs(), 'Libra (lb)'),
+      (AppLocalizationsPt(), 'Libra (lb)'),
+    ]) {
+      final base = request([
+        for (final unit in QuantityUnit.values)
+          [
+            unit.code,
+            const DocumentValue('Unknown', null),
+            DocumentValue('Quantity', unit.scale, unit: unit),
+            '',
+          ],
+      ]);
+      final labels = {
+        for (final unit in QuantityUnit.values)
+          unit: quantityUnitLabel(unit, l10n),
+      };
+      final workbook = Excel.decodeBytes(
+        renderXlsx(
+          XlsxRequest(
+            base.snapshot,
+            summary: base.summary,
+            currency: base.currency,
+            unit: base.unit,
+            unknown: base.unknown,
+            unitLabels: labels,
+          ),
+        ),
+      );
+      final sheet = workbook['Products'];
+      for (var i = 0; i < QuantityUnit.values.length; i++) {
+        final unit = QuantityUnit.values[i];
+        expect(
+          sheet.cell(CellIndex.indexByString('D${i + 2}')).value,
+          TextCellValue(labels[unit]!),
+        );
+      }
+      expect(labels[QuantityUnit.pound], poundLabel);
+    }
+  });
+
   test('simple lists open directly on the only data sheet', () {
     final base = request([
       [
@@ -65,6 +118,7 @@ void main() {
           currency: 'Currency',
           unit: 'Unit',
           unknown: 'Note',
+          unitLabels: englishUnits,
         ),
       ),
     );
@@ -106,6 +160,7 @@ void main() {
           currency: base.currency,
           unit: base.unit,
           unknown: base.unknown,
+          unitLabels: englishUnits,
         ),
       ),
     );
@@ -159,7 +214,7 @@ void main() {
     expect(value('C2'), TextCellValue('USD'));
     expect(value('B3'), isNull);
     expect(value('D2'), DoubleCellValue(2.5));
-    expect(value('E2'), TextCellValue('kilogram'));
+    expect(value('E2'), TextCellValue('Kilogram (kg)'));
     expect(value('F2'), isA<DateTimeCellValue>());
     expect(sheet.frozenRows, 1);
   });

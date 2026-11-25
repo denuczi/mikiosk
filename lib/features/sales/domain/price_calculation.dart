@@ -93,7 +93,7 @@ abstract final class PricingMath {
     return whole + (increment ? BigInt.one : BigInt.zero);
   }
 
-  /// Price is per full kilogram/liter or piece. Round half-up only after
+  /// Price is per full selected selling unit. Round half-up only after
   /// multiplying the unit price by the exact scaled quantity.
   static Money extendedPrice(Money unitPrice, ExactQuantity quantity) {
     if (unitPrice.minorUnits < 0) {

@@ -135,8 +135,87 @@ void removeV20Expenses(Database db) {
   db.execute('DROP TABLE IF EXISTS expense_categories');
 }
 
+/// Restore the pre-v23 unit constraint in a historical test fixture only.
+/// Keep movement IDs, dependent references, triggers and indexes intact.
+void removeV23InventoryUnits(Database db) {
+  final schema = db.select(
+    "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'inventory_movements'",
+  );
+  if (schema.length != 1) {
+    throw StateError('Missing inventory ledger in historical fixture');
+  }
+  final sql = schema.single['sql'] as String;
+  const legacyUnits = "'each', 'kilogram', 'liter'";
+  const currentUnits =
+      "'each', 'kilogram', 'liter', 'gram', 'pound', 'ounce', 'milliliter', 'us_gallon', 'meter', 'centimeter'";
+  const legacyCheck = 'CHECK (unit_code IN ($legacyUnits))';
+  const currentCheck = 'CHECK (unit_code IN ($currentUnits))';
+  if (sql.contains(legacyCheck)) {
+    return;
+  }
+  const prefix = 'CREATE TABLE inventory_movements (';
+  if (!sql.startsWith(prefix) || !sql.contains(currentCheck)) {
+    throw StateError('Unexpected inventory schema in historical fixture');
+  }
+  if (db.select('PRAGMA foreign_keys').single['foreign_keys'] != 0) {
+    throw StateError('Fixture reconstruction requires foreign keys disabled');
+  }
+  final objects = db.select("""
+SELECT type, name, sql FROM sqlite_schema
+WHERE sql IS NOT NULL AND (
+ (type = 'index' AND tbl_name = 'inventory_movements') OR
+ (type = 'trigger' AND (tbl_name = 'inventory_movements' OR instr(lower(sql), 'inventory_movements') > 0))
+)
+ORDER BY type, name
+""");
+  final sequence = db.select(
+    "SELECT seq FROM sqlite_sequence WHERE name = 'inventory_movements'",
+  );
+  final before = db
+      .select('SELECT COUNT(*) AS n FROM inventory_movements')
+      .single['n'];
+  final legacySql = sql.replaceFirst(currentCheck, legacyCheck);
+  String quoteIdentifier(String name) => '"${name.replaceAll('"', '""')}"';
+  db.execute('SAVEPOINT legacy_inventory_units');
+  try {
+    for (final object in objects) {
+      if (object['type'] == 'trigger') {
+        db.execute('DROP TRIGGER ${quoteIdentifier(object['name'] as String)}');
+      }
+    }
+    db.execute(legacySql.replaceFirst(prefix, 'CREATE TABLE ledger_v22 ('));
+    db.execute('INSERT INTO ledger_v22 SELECT * FROM inventory_movements');
+    db.execute('DROP TABLE inventory_movements');
+    // Use the original CREATE TABLE spelling expected by the v23 migration.
+    db.execute(legacySql);
+    db.execute('INSERT INTO inventory_movements SELECT * FROM ledger_v22');
+    db.execute('DROP TABLE ledger_v22');
+    if (sequence.isNotEmpty) {
+      db.execute(
+        "UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = 'inventory_movements'",
+        [sequence.single['seq']],
+      );
+    }
+    for (final object in objects) {
+      db.execute(object['sql'] as String);
+    }
+    if (db
+            .select('SELECT COUNT(*) AS n FROM inventory_movements')
+            .single['n'] !=
+        before) {
+      throw StateError('Historical inventory fixture row count mismatch');
+    }
+    db.execute('RELEASE legacy_inventory_units');
+  } catch (_) {
+    db.execute('ROLLBACK TO legacy_inventory_units');
+    db.execute('RELEASE legacy_inventory_units');
+    rethrow;
+  }
+}
+
 /// Remove v22-only objects before testing older schemas.
 void removeV22Returns(Database db) {
+  removeV23InventoryUnits(db);
   final triggers = db.select(
     "SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'return_*'",
   );

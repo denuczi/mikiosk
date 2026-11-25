@@ -9,7 +9,9 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../core/domain/quantity.dart';
 import '../../core/presentation/money_display.dart';
+import '../../core/presentation/quantity_unit_label.dart';
 import '../../features/settings/domain/store_profile.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers.dart';
@@ -134,6 +136,10 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
             currency: l.expenseCurrency,
             unit: l.xlsxUnit,
             unknown: l.xlsxUnknown,
+            unitLabels: {
+              for (final unit in QuantityUnit.values)
+                unit: quantityUnitLabel(unit, l),
+            },
           ),
         );
         if (!mounted) {

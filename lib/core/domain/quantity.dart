@@ -1,9 +1,16 @@
 /// The unit in which a product is priced and a draft quantity is expressed.
-/// Weight is priced per kilogram and volume per liter, with 0.001 precision.
+/// Measured units have 0.001 precision, without implicit conversions.
 enum QuantityUnit {
   each('each', 'pc', 1),
   kilogram('kilogram', 'kg', 1000),
-  liter('liter', 'L', 1000);
+  liter('liter', 'L', 1000),
+  gram('gram', 'g', 1000),
+  pound('pound', 'lb', 1000),
+  ounce('ounce', 'oz', 1000),
+  milliliter('milliliter', 'mL', 1000),
+  usGallon('us_gallon', 'US gal', 1000),
+  meter('meter', 'm', 1000),
+  centimeter('centimeter', 'cm', 1000);
 
   const QuantityUnit(this.code, this.symbol, this.scale);
 
@@ -18,7 +25,7 @@ enum QuantityUnit {
 }
 
 /// Positive, bounded decimal quantity, stored as an exact integer number of
-/// base increments (pieces or thousandths of a kilogram/liter).
+/// base increments (pieces or thousandths of the selected unit).
 final class ExactQuantity {
   ExactQuantity(this.steps, this.unit) {
     if (steps < 1 || steps > 99999 * unit.scale) {
