@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/widgets/filters/history_filter_toolbar.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/sale_history_filter.dart';
@@ -23,12 +24,15 @@ final class SalesHistoryScreen extends ConsumerStatefulWidget {
     this.onOpenCash,
     this.onOpenSettings,
     this.onOpenPos,
+    this.onOpenTotals,
     super.key,
   });
   final String storeId;
   final String? customerId;
   final String? customerName;
   final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
+  final void Function(SaleHistoryFilter filter, String? customerId)?
+  onOpenTotals;
 
   @override
   ConsumerState<SalesHistoryScreen> createState() => _SalesHistoryScreenState();
@@ -36,6 +40,7 @@ final class SalesHistoryScreen extends ConsumerStatefulWidget {
 
 final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   final _previous = <SaleHistoryCursor?>[];
+  final _historyToolbar = GlobalKey<HistoryFilterToolbarState>();
   SaleHistoryCursor? _before;
   SaleHistoryFilter _filter = const SaleHistoryFilter();
   late Future<List<SaleHistoryEntry>> _page = _load();
@@ -173,7 +178,23 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
               );
             },
           ),
-          SalesHistoryFilters(onChanged: _applyFilter),
+          SalesHistoryFilters(
+            onChanged: _applyFilter,
+            toolbarKey: _historyToolbar,
+          ),
+          if (widget.onOpenTotals != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('sales-history-totals'),
+                onPressed: () {
+                  _historyToolbar.currentState?.applyPendingFilter();
+                  widget.onOpenTotals!(_filter, widget.customerId);
+                },
+                icon: const Icon(Icons.bar_chart),
+                label: Text(l10n.reportHistoryTitle),
+              ),
+            ),
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<List<SaleHistoryEntry>>(

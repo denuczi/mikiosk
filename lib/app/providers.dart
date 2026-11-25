@@ -49,6 +49,8 @@ import '../features/cash/data/drift_cash_repository.dart';
 import '../features/cash/domain/cash_session.dart';
 import '../features/expenses/data/drift_expense_repository.dart';
 import '../features/expenses/domain/expense.dart';
+import '../features/reports/data/drift_business_report_repository.dart';
+import '../features/reports/domain/business_report.dart';
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.
 /// main.dart overrides this provider with a disk-backed controller.
@@ -402,5 +404,21 @@ final cashAccessProvider = FutureProvider.autoDispose<CashAccess>((ref) async {
     availableMinor: session?.expected.minorUnits ?? 0,
     pendingReturnSaleId: pending,
     pendingCheckout: pending == null && await cash.hasPendingCheckout(),
+  );
+});
+
+/// Reports are read-only and only requested from the reporting surface.
+final businessReportRepositoryProvider = Provider<BusinessReportRepository>((
+  ref,
+) {
+  final store = ref.watch(storeConfigurationProvider).requireValue;
+  if (store == null) {
+    throw StateError('The store must be configured first');
+  }
+  return DriftBusinessReportRepository(
+    ref.watch(appDatabaseProvider),
+    store.id,
+    ref.watch(countryPackProvider).currency,
+    const SystemClock(),
   );
 });

@@ -20,6 +20,9 @@ import 'design/pos_theme.dart';
 import 'widgets/workspace_background.dart';
 import '../features/cash/presentation/cash_screen.dart';
 import '../features/expenses/presentation/expenses_screen.dart';
+import '../features/reports/presentation/business_reports_screen.dart';
+import '../features/reports/presentation/history_report_dialog.dart';
+import '../features/sales/domain/sale_history_filter.dart';
 
 /// Keeps the draft POS mounted while administrators maintain the catalog.
 /// Switching sections must not dispose the draft cart or trigger checkout.
@@ -40,6 +43,7 @@ enum _WorkspaceSection {
   history,
   cash,
   expenses,
+  reports,
   promotions,
   taxes,
   appSettings,
@@ -121,6 +125,16 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
     );
   }
 
+  void _openHistoryTotals(SaleHistoryFilter filter, String? customerId) {
+    final repository = ref.read(businessReportRepositoryProvider);
+    showDialog<void>(
+      context: context,
+      builder: (_) => HistoryReportDialog(
+        load: () => repository.history(filter, customerId: customerId),
+      ),
+    );
+  }
+
   Future<void> _openCustomerPurchases(
     BuildContext context,
     Customer customer,
@@ -149,6 +163,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                   storeId: widget.store.id,
                   customerId: customer.id,
                   customerName: customer.details.name,
+                  onOpenTotals: _openHistoryTotals,
                   onOpenCash: () {
                     Navigator.of(dialogContext).pop();
                     _select(_WorkspaceSection.cash);
@@ -231,6 +246,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               if (_selected == _WorkspaceSection.history)
                                 SalesHistoryScreen(
                                   storeId: widget.store.id,
+                                  onOpenTotals: _openHistoryTotals,
                                   onOpenCash: () =>
                                       _select(_WorkspaceSection.cash),
                                   onOpenSettings: () =>
@@ -258,6 +274,23 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                   currency: ref
                                       .watch(countryPackProvider)
                                       .currency,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.reports)
+                                BusinessReportsScreen(
+                                  repository: ref.watch(
+                                    businessReportRepositoryProvider,
+                                  ),
+                                  currency: ref
+                                      .watch(countryPackProvider)
+                                      .currency,
+                                  onOpenHistory: () =>
+                                      _select(_WorkspaceSection.history),
+                                  onOpenInventory: () =>
+                                      _select(_WorkspaceSection.inventory),
+                                  onOpenCustomers: () =>
+                                      _select(_WorkspaceSection.customers),
                                 )
                               else
                                 const SizedBox.shrink(),
@@ -403,6 +436,15 @@ final class _WorkspaceRail extends StatelessWidget {
                   expanded: expanded,
                   key: const Key('nav-expenses'),
                   onTap: () => onSelect(_WorkspaceSection.expenses),
+                ),
+                const SizedBox(height: 8),
+                _RailDestination(
+                  label: l10n.reportTitle,
+                  icon: Icons.bar_chart,
+                  selected: selected == _WorkspaceSection.reports,
+                  expanded: expanded,
+                  key: const Key('nav-reports'),
+                  onTap: () => onSelect(_WorkspaceSection.reports),
                 ),
                 const SizedBox(height: 8),
                 _RailDestination(
@@ -576,6 +618,13 @@ final class _CompactNavigation extends StatelessWidget {
         icon: const Icon(Icons.receipt_outlined),
       ),
       IconButton(
+        key: const Key('nav-reports'),
+        tooltip: l10n.reportTitle,
+        isSelected: selected == _WorkspaceSection.reports,
+        onPressed: () => onSelect(_WorkspaceSection.reports),
+        icon: const Icon(Icons.bar_chart),
+      ),
+      IconButton(
         key: const Key('nav-promotions'),
         tooltip: l10n.promotionsTitle,
         icon: const Icon(Icons.local_offer_outlined),
@@ -612,7 +661,7 @@ final class _CompactNavigation extends StatelessWidget {
             runSpacing: 4,
             children: destinations,
           );
-          if (constraints.maxWidth < 760 ||
+          if (constraints.maxWidth < 860 ||
               MediaQuery.textScalerOf(context).scale(1) > 1.3) {
             return Column(
               mainAxisSize: MainAxisSize.min,

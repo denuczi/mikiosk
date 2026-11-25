@@ -5,13 +5,19 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/sale_history_filter.dart';
 
 final class SalesHistoryFilters extends StatelessWidget {
-  const SalesHistoryFilters({required this.onChanged, super.key});
+  const SalesHistoryFilters({
+    required this.onChanged,
+    this.toolbarKey,
+    super.key,
+  });
+  final GlobalKey<HistoryFilterToolbarState>? toolbarKey;
   final ValueChanged<SaleHistoryFilter> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return HistoryFilterToolbar(
+      key: toolbarKey,
       keyPrefix: 'sales-history',
       searchHint: l10n.salesSearchId,
       invalidSearchMessage: l10n.salesInvalidId,

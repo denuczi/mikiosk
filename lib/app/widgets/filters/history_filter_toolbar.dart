@@ -17,6 +17,9 @@ final class HistoryFilterToolbar extends StatefulWidget {
     this.isValidSearch,
     this.initialPeriod = HistoryPeriod.all,
     this.onReset,
+    this.showSearch = true,
+    this.additionalActions = const [],
+    this.resetPeriod = HistoryPeriod.all,
     super.key,
   });
 
@@ -27,6 +30,9 @@ final class HistoryFilterToolbar extends StatefulWidget {
   final bool Function(String)? isValidSearch;
   final HistoryPeriod initialPeriod;
   final VoidCallback? onReset;
+  final bool showSearch;
+  final List<Widget> additionalActions;
+  final HistoryPeriod resetPeriod;
 
   @override
   State<HistoryFilterToolbar> createState() => HistoryFilterToolbarState();
@@ -58,6 +64,12 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
       end: _range?.end,
     );
     widget.onChanged(_search.text, bounds);
+  }
+
+  void applyPendingFilter() {
+    if (_debounce?.isActive ?? false) {
+      _emit();
+    }
   }
 
   void _searchChanged(String _) {
@@ -109,7 +121,7 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
   void _reset() {
     setState(() {
       _search.clear();
-      _period = HistoryPeriod.all;
+      _period = widget.resetPeriod;
       _range = null;
     });
     widget.onReset?.call();
@@ -185,7 +197,9 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
         final actions = Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
+          runSpacing: 8,
           children: [
+            ...widget.additionalActions,
             Material(
               color: Theme.of(context).colorScheme.surface,
               shape: RoundedRectangleBorder(
@@ -194,7 +208,7 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
               ),
               child: dates,
             ),
-            if (_period != HistoryPeriod.all ||
+            if (_period != widget.resetPeriod ||
                 _search.text.isNotEmpty ||
                 widget.onReset != null)
               TextButton(onPressed: _reset, child: Text(l10n.clearFilters)),
@@ -203,7 +217,9 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (constraints.maxWidth >= 760 &&
+            if (!widget.showSearch)
+              actions
+            else if (constraints.maxWidth >= 760 &&
                 MediaQuery.textScalerOf(context).scale(14) <= 18)
               Row(
                 children: [
