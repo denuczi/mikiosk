@@ -7,6 +7,7 @@ final class ReceiptBlock {
     this.text, {
     this.strong = false,
     this.large = false,
+    this.small = false,
     this.center = false,
     this.right = false,
     this.amount,
@@ -14,7 +15,7 @@ final class ReceiptBlock {
     this.rule = false,
   });
   final String text;
-  final bool strong, large, center, right, qr, rule;
+  final bool strong, large, small, center, right, qr, rule;
   final String? amount;
 }
 

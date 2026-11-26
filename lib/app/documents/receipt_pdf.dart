@@ -64,7 +64,11 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
   var used = image == null ? 0.0 : logoHeight;
   var maxUsed = used;
 
-  double sizeOf(ReceiptBlock line) => line.large ? fontSize * 1.2 : fontSize;
+  double sizeOf(ReceiptBlock line) => line.large
+      ? fontSize * 1.2
+      : line.small
+      ? fontSize * .8
+      : fontSize;
   double heightOf(ReceiptBlock line) => line.qr
       ? qrHeight
       : line.rule
@@ -102,6 +106,7 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
           line,
           strong: block.strong,
           large: block.large,
+          small: block.small,
           center: block.center,
           right: block.right,
         ),
@@ -139,18 +144,25 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
           typography.safeText(block.text),
           strong: block.strong,
           large: block.large,
+          small: block.small,
           amount: typography.safeText(amount),
         ),
       ]);
     } else {
       addGroup([
         ...wrap(
-          ReceiptBlock(block.text, strong: block.strong, large: block.large),
+          ReceiptBlock(
+            block.text,
+            strong: block.strong,
+            large: block.large,
+            small: block.small,
+          ),
         ),
         ReceiptBlock(
           typography.safeText(amount),
           strong: block.strong,
           large: block.large,
+          small: block.small,
           right: true,
         ),
       ]);

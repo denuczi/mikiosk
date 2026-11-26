@@ -67,7 +67,7 @@ WHERE r.return_id=? AND r.sale_id=? ORDER BY r.position
     ReceiptBlock('${l10n.pdfNumber}: $returnId'),
     ReceiptBlock('${l10n.pdfSaleId}: $saleId'),
     ReceiptBlock(
-      DateFormat.yMMMd(locale).add_jm().format(
+      DateFormat.yMMMd(locale).add_Hm().format(
         DateTime.fromMillisecondsSinceEpoch(
           event.read<int>('recorded_at'),
           isUtc: true,
@@ -151,7 +151,7 @@ ReceiptDocument repaymentReceipt({
       ReceiptBlock(l10n.receiptCopy, center: true),
       ReceiptBlock('${l10n.pdfNumber}: ${entry.id}'),
       ReceiptBlock(
-        DateFormat.yMMMd(locale).add_jm().format(entry.createdAt.toLocal()),
+        DateFormat.yMMMd(locale).add_Hm().format(entry.createdAt.toLocal()),
       ),
       ReceiptBlock('${l10n.receiptCurrentCustomer}: $customerName'),
       ReceiptBlock(
@@ -160,11 +160,11 @@ ReceiptDocument repaymentReceipt({
         amount: money.formatWithCode(entry.amount),
       ),
       ReceiptBlock(
-        l10n.customerOutstanding,
+        l10n.receiptBalanceAfterPayment,
         amount: money.formatWithCode(entry.balanceAfter),
       ),
       if (entry.note != null) ReceiptBlock(entry.note!),
-      ReceiptBlock(l10n.receiptRepaymentHint),
+      ReceiptBlock(l10n.receiptRepaymentHint, small: true),
       ...receiptFooter(profile, l10n),
     ],
   );

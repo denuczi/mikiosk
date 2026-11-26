@@ -12,7 +12,7 @@ Settings → Application → Point of sale → Printers and receipts configures 
 receipt printer independently of barcode labels. Default paper is 80 mm, with
 manual receipt action after checkout. Other formats: 58 mm, A4, Letter, and
 custom rolls 48–112 mm (0.5 mm steps in the UI). Side and vertical margins are
-separate. Customer name and sale identification QR are opt-in. The store
+separate. Customer name is opt-in, including credit purchases. The sale identification QR is enabled for new configurations and respects existing saved preferences. The store
 profile owns the logo, identity and footer; settings do not duplicate these.
 
 ## Architecture and guarantees
@@ -28,6 +28,19 @@ profile owns the logo, identity and footer; settings do not duplicate these.
   historical. Receipt settings disclose this limitation; the receipt footer
   retains only a brief non-fiscal notice and the optional merchant message.
   The schema does not snapshot issuer identity. No invented history.
+- Purchase receipts use customer-facing wording in ES/EN/PT. A single cash
+  payment shows received cash and change only when nonzero; a single noncash
+  payment identifies its method without repeating the total. Mixed payments
+  disclose their individual applied amounts.
+- Credit purchases use the original sale lines and settlement snapshot. The
+  paid amount and unpaid amount at purchase are explicit; later repayments and
+  returns are not included. From Customers → account history → View sale →
+  Receipt, the original document can be reprinted. Account repayment receipts
+  show the balance after that specific movement, not the current balance.
+  Manual debt entries without a linked sale have no itemized purchase receipt.
+- The non-invoice notice is a smaller line at the end of the document; it is
+  not the title. User-entered product names, tax names and store text remain
+  historical or merchant-entered data, not translated UI strings.
 - Checkout still returns `true` to existing callers. The optional completion
   callback provides the actual committed sale. Receipt generation and print
   submission take place after checkout and draft recovery, never inside their
