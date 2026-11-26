@@ -1241,7 +1241,7 @@
   "backupResetting": "Preparando a redefinição. Não feche o Mikiosk.",
   "backupClosingTitle": "Fechando o Mikiosk",
   "backupClosing": "A alteração está preparada. As conexões estão sendo fechadas; reabra o Mikiosk após o fechamento.",
-  "cashRecoveredNotice": "O caixa aberto em {date} continua ativo. Revise-o ou continue vendendo.",
+  "cashRecoveredNotice": "Aberto em {date}. Revise o caixa ou continue com esta sessão.",
   "cashRecoveredContinue": "Continuar vendendo",
   "appPrivacyTitle": "Privacidade e dados locais",
   "appPrivacyNotice": "O Mikiosk armazena os dados comerciais e de clientes neste dispositivo. O aplicativo não exige conta nem envia esses registros a um servidor do Mikiosk. Os backups e documentos exportados podem conter dados pessoais e não são criptografados pelo Mikiosk. Proteja os arquivos e use as Configurações para redefinir os dados locais. As cópias externas devem ser excluídas separadamente.",
@@ -1285,5 +1285,10 @@
   "purchaseLineTotal": "Total do item",
   "purchaseSearchSupplier": "Buscar fornecedores",
   "purchaseNoSuppliers": "Nenhum fornecedor encontrado. Cadastre um fornecedor ou altere a busca.",
-  "purchaseNoHistory": "Não há entradas de mercadorias nesta página."
+  "purchaseNoHistory": "Não há entradas de mercadorias nesta página.",
+  "cashRecoveredTitle": "Há um caixa anterior aberto",
+  "cashRecoveredReview": "Revisar caixa",
+  "receiptSaleTotal": "Total da venda",
+  "receiptPrintOrSave": "Imprimir ou salvar comprovante",
+  "receiptNextSale": "Nova venda"
 }

@@ -189,7 +189,9 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _openSaveCart() {
-    if (!_draftReady || _draftSaving || _cart.value.isEmpty) return;
+    if (!_draftReady || _draftSaving || _checkoutOpen || _cart.value.isEmpty) {
+      return;
+    }
     final l10n = AppLocalizations.of(context)!;
     final initialName = l10n.parkedDraftDefault(_parkedDrafts.length + 1);
     unawaited(
@@ -467,7 +469,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _addToCart(CatalogItem item) async {
-    if (!_draftReady) return;
+    if (!_draftReady || _checkoutOpen) return;
     if (!item.canSell) {
       _showStockError();
       return;
@@ -743,7 +745,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                   onClear: _confirmClearCart,
                   showClose: true,
                   onSave: _openSaveCart,
-                  busy: _draftSaving,
+                  busy: _draftSaving || _checkoutOpen,
                   promotionRules: promotions,
                   taxRules: taxData ?? const <TaxRule>[],
                   taxRulesReady: taxData != null && !taxState.hasError,
@@ -827,7 +829,9 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       );
     }
     final accessState = ref.watch(cashAccessProvider);
-    if (accessState.isLoading) {
+    // Keep the previously rendered workspace during checkout preflight.
+    // The fresh result is still awaited and validated before opening checkout.
+    if (accessState.isLoading && (!_checkoutOpen || !accessState.hasValue)) {
       return const Center(child: CircularProgressIndicator());
     }
     final access = accessState.value;
@@ -959,7 +963,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                   maxListHeight: double.infinity,
                                   drafts: _parkedDrafts,
                                   canResume: _cart.value.isEmpty,
-                                  busy: _draftSaving,
+                                  busy: _draftSaving || _checkoutOpen,
                                   onResume: _resumeSavedCart,
                                   onDiscard: _discardSavedCart,
                                   onClose: () {
@@ -1198,7 +1202,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             onClear: _confirmClearCart,
                             showClose: false,
                             onSave: _openSaveCart,
-                            busy: _draftSaving,
+                            busy: _draftSaving || _checkoutOpen,
                             promotionRules: promotions,
                             taxRules: taxRules,
                             taxRulesReady:
@@ -1407,40 +1411,80 @@ final class _RecoveredCashNotice extends StatelessWidget {
     final material = MaterialLocalizations.of(context);
     final date = material.formatShortDate(local);
     final time = material.formatTimeOfDay(TimeOfDay.fromDateTime(local));
-    return DecoratedBox(
+    final theme = Theme.of(context);
+    return Container(
       key: const Key('pos-recovered-cash'),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.primary),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.cashRecoveredNotice('$date · $time')),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                children: [
-                  if (onReview != null)
-                    TextButton(
-                      key: const Key('pos-recovered-cash-review'),
-                      onPressed: onReview,
-                      child: Text(l10n.cashAccessGoToCash),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final info = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, color: colors.primary, size: 24),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.cashRecoveredTitle,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  TextButton(
-                    key: const Key('pos-recovered-cash-continue'),
-                    onPressed: onContinue,
-                    child: Text(l10n.cashRecoveredContinue),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.cashRecoveredNotice('$date · $time'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+          final actions = Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (onReview != null)
+                FilledButton.icon(
+                  key: const Key('pos-recovered-cash-review'),
+                  onPressed: onReview,
+                  icon: const Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 18,
+                  ),
+                  label: Text(l10n.cashRecoveredReview),
+                ),
+              TextButton(
+                key: const Key('pos-recovered-cash-continue'),
+                onPressed: onContinue,
+                child: Text(l10n.cashRecoveredContinue),
+              ),
+            ],
+          );
+          if (constraints.maxWidth >= 760 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 18) {
+            return Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: 12),
+                actions,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [info, const SizedBox(height: 8), actions],
+          );
+        },
       ),
     );
   }

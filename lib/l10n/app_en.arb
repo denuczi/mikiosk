@@ -1317,7 +1317,7 @@
   "backupResetting": "Preparing the reset. Do not close Mikiosk.",
   "backupClosingTitle": "Closing Mikiosk",
   "backupClosing": "The change is staged. Connections are closing; reopen Mikiosk after it closes.",
-  "cashRecoveredNotice": "A cash session opened on {date} is still active. Review it or continue selling.",
+  "cashRecoveredNotice": "Opened on {date}. Review the register or continue with this session.",
   "cashRecoveredContinue": "Continue selling",
   "@cashRecoveredNotice": {
     "placeholders": {
@@ -1369,4 +1369,9 @@
   "purchaseSearchSupplier": "Search suppliers",
   "purchaseNoSuppliers": "No matching suppliers. Create a supplier or change the search.",
   "purchaseNoHistory": "No merchandise receipts on this page.",
+  "cashRecoveredTitle": "Previous cash session is open",
+  "cashRecoveredReview": "Review register",
+  "receiptSaleTotal": "Sale total",
+  "receiptPrintOrSave": "Print or save receipt",
+  "receiptNextSale": "Next sale"
 }

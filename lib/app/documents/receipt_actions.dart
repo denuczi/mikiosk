@@ -176,7 +176,12 @@ Future<bool> printCompletedSale(
 /// Shared guarded action for all document sources. Failures remain document
 /// errors, not payment failures. The callback snapshots its inputs on demand.
 final class ReceiptPreviewButton extends StatefulWidget {
-  const ReceiptPreviewButton({required this.load, super.key});
+  const ReceiptPreviewButton({
+    required this.load,
+    this.primary = false,
+    super.key,
+  });
+  final bool primary;
   final Future<ReceiptDocument> Function(BuildContext, ReceiptPreferences) load;
 
   @override
@@ -222,26 +227,44 @@ final class _ReceiptPreviewButtonState extends State<ReceiptPreviewButton> {
   }
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: _busy ? null : _open,
-    icon: _busy
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final icon = _busy
         ? const SizedBox.square(
             dimension: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : const Icon(Icons.receipt_long_outlined),
-    label: Text(AppLocalizations.of(context)!.receiptView),
-  );
+        : const Icon(Icons.receipt_long_outlined);
+    if (widget.primary) {
+      return FilledButton.icon(
+        onPressed: _busy ? null : _open,
+        icon: icon,
+        label: Text(l10n.receiptPrintOrSave),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _open,
+      icon: icon,
+      label: Text(l10n.receiptView),
+    );
+  }
 }
 
 final class SaleReceiptButton extends StatelessWidget {
-  const SaleReceiptButton({required this.load, this.copy = true, super.key});
+  const SaleReceiptButton({
+    required this.load,
+    this.copy = true,
+    this.primary = false,
+    super.key,
+  });
+  final bool primary;
   final Future<RecordedSale?> Function() load;
   final bool copy;
 
   @override
   Widget build(BuildContext context) => ReceiptPreviewButton(
     key: const Key('sale-receipt'),
+    primary: primary,
     load: (context, settings) async {
       final sale = await load();
       if (!context.mounted || sale == null) {
@@ -279,68 +302,89 @@ Future<void> offerCompletedSaleReceipt(
       // The transaction was already committed. Never report a checkout failure.
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          sent ? l10n.pdfPrintSent : l10n.receiptAutomaticUnconfirmed,
-        ),
-        action: SnackBarAction(
-          label: l10n.receiptView,
-          onPressed: () {
-            if (context.mounted) {
-              _showCompletedReceipt(context, sale, copy: true);
-            }
-          },
-        ),
-      ),
-    );
+    if (!sent) {
+      await _showCompletedReceipt(
+        context,
+        sale,
+        copy: true,
+        printUnconfirmed: true,
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.pdfPrintSent)));
     return;
   }
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(l10n.checkoutRegistered),
-      action: SnackBarAction(
-        label: l10n.receiptView,
-        onPressed: () {
-          if (context.mounted) {
-            _showCompletedReceipt(context, sale, copy: false);
-          }
-        },
-      ),
-    ),
-  );
+  await _showCompletedReceipt(context, sale, copy: false);
 }
 
 Future<void> _showCompletedReceipt(
   BuildContext context,
   RecordedSale sale, {
   required bool copy,
+  bool printUnconfirmed = false,
 }) async {
   if (!context.mounted) return;
   final l10n = AppLocalizations.of(context)!;
   await showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.checkoutRegistered),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            MoneyDisplay.of(context).formatWithCode(sale.quote.header.total),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 8),
-          Text(l10n.receiptCompletedHint),
-        ],
-      ),
-      actions: [
-        SaleReceiptButton(load: () async => sale, copy: copy),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.close),
+    barrierDismissible: false,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        key: const Key('sale-completed-receipt'),
+        title: Row(
+          children: [
+            Icon(
+              Icons.check_circle_outline,
+              color: theme.colorScheme.primary,
+              size: 32,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(l10n.checkoutRegistered)),
+          ],
         ),
-      ],
-    ),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.receiptSaleTotal, style: theme.textTheme.labelLarge),
+                const SizedBox(height: 4),
+                Text(
+                  MoneyDisplay.of(context)
+                      .formatWithCode(sale.quote.header.total),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (printUnconfirmed)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: theme.colorScheme.outline),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(l10n.receiptAutomaticUnconfirmed),
+                  )
+                else
+                  Text(l10n.receiptCompletedHint),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('receipt-next-sale'),
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.receiptNextSale),
+          ),
+          SaleReceiptButton(load: () async => sale, copy: copy, primary: true),
+        ],
+      );
+    },
   );
 }

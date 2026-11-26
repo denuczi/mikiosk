@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +37,7 @@ void main() {
     double scale = 1,
     List<CatalogItem> items = const [],
     bool Function()? cashOpen,
+    Future<void> Function()? beforeCashRead,
     int? sessionOpenedAt,
     int? startedAt,
     VoidCallback? onOpenCash,
@@ -75,6 +78,7 @@ void main() {
             applicationStartedAtProvider.overrideWithValue(startedAt),
           draftRepositoryProvider.overrideWith((ref) => drafts),
           cashAccessProvider.overrideWith((ref) async {
+            await beforeCashRead?.call();
             final currency = ref.watch(countryPackProvider).currency;
             return (
               baseCurrency: currency,
@@ -223,6 +227,37 @@ void main() {
         drafts.records.values.single.cart.lines.containsKey('coffee'),
         isTrue,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'checkout refresh retains the catalog until fresh cash access resolves',
+    (tester) async {
+      Completer<void>? pending;
+      var open = true;
+      await pumpPos(
+        tester,
+        size: const Size(1440, 900),
+        items: [coffee],
+        cashOpen: () => open,
+        beforeCashRead: () async {
+          await pending?.future;
+        },
+      );
+      await tester.tap(find.byKey(const Key('add-coffee')));
+      await tester.pumpAndSettle();
+      pending = Completer<void>();
+      await tester.tap(find.byKey(const Key('checkout-open')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+      expect(find.byKey(const Key('add-coffee')), findsOneWidget);
+      open = false;
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pos-cash-closed')), findsOneWidget);
+      expect(find.byKey(const Key('catalog-search')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
