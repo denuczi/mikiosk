@@ -85,88 +85,104 @@ void main() {
       }
     },
   );
-  test(
-    'restore a verified v23 backup into v24 without changing source',
-    () async {
-      final sandbox = Directory.systemTemp.createTempSync(
-        'mikiosk-v23-backup-',
-      );
-      addTearDown(() => sandbox.deleteSync(recursive: true));
-      final source = Directory('${sandbox.path}/legacy')..createSync();
-      final target = Directory('${sandbox.path}/current')..createSync();
-      AppDatabase open(Directory directory) =>
-          AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
-      final legacy = open(source);
-      await DriftStoreConfigurationRepository(
-        legacy,
-        access: const CommercialAccess.unprotected(),
-      ).create(
-        StoreConfiguration(
-          id: '59f819be-b15b-4717-b4b3-a09af110feba',
-          businessName: 'Legacy shop',
-          countryPackId: 'generic',
-          countryPackVersion: 1,
-          currencyCode: 'USD',
-          locale: 'en',
-          deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
-          createdAtUtcMs: 1000,
-          updatedAtUtcMs: 1000,
-          rowVersion: 1,
-        ),
-      );
-      await legacy.close();
-      final raw = sqlite3.open('${source.path}/mikiosk.sqlite');
-      try {
-        removeV24Purchases(raw);
-        raw.execute('PRAGMA user_version=23');
-      } finally {
-        raw.close();
-      }
-      final backup = File('${sandbox.path}/legacy.mikiosk-backup');
-      await BackupService(
-        root: source,
-        active: source,
-        schemaVersion: 23,
-      ).create(backup);
-      final current = open(target);
-      await current.customSelect('SELECT 1').get();
-      try {
-        await BackupService(
-          root: target,
-          active: target,
-          schemaVersion: 24,
-        ).restore(backup);
-      } finally {
-        await current.close();
-      }
-      final selected = StorageGenerations(target).prepareStartup()!;
-      final restored = open(selected);
-      try {
-        final store = await DriftStoreConfigurationRepository(
-          restored,
+  for (final legacyVersion in [23, 24]) {
+    test(
+      'restore a verified v$legacyVersion backup into v25 without changing source',
+      () async {
+        final sandbox = Directory.systemTemp.createTempSync(
+          'mikiosk-v23-backup-',
+        );
+        addTearDown(() => sandbox.deleteSync(recursive: true));
+        final source = Directory('${sandbox.path}/legacy')..createSync();
+        final target = Directory('${sandbox.path}/current')..createSync();
+        AppDatabase open(Directory directory) => AppDatabase(
+          NativeDatabase(File('${directory.path}/mikiosk.sqlite')),
+        );
+        final legacy = open(source);
+        await DriftStoreConfigurationRepository(
+          legacy,
           access: const CommercialAccess.unprotected(),
-        ).load();
-        expect(store?.businessName, 'Legacy shop');
-        expect(
-          await restored
-              .customSelect('SELECT * FROM procurement_receipts')
-              .get(),
-          isEmpty,
+        ).create(
+          StoreConfiguration(
+            id: '59f819be-b15b-4717-b4b3-a09af110feba',
+            businessName: 'Legacy shop',
+            countryPackId: 'generic',
+            countryPackVersion: 1,
+            currencyCode: 'USD',
+            locale: 'en',
+            deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+            createdAtUtcMs: 1000,
+            updatedAtUtcMs: 1000,
+            rowVersion: 1,
+          ),
         );
-        expect(
-          (await restored.customSelect('PRAGMA user_version').getSingle())
-              .read<int>('user_version'),
-          24,
-        );
-      } finally {
-        await restored.close();
-      }
-      final original = sqlite3.open('${source.path}/mikiosk.sqlite');
-      try {
-        expect(original.select('PRAGMA user_version').single.values.single, 23);
-      } finally {
-        original.close();
-      }
-    },
-  );
+        await legacy.close();
+        final raw = sqlite3.open('${source.path}/mikiosk.sqlite');
+        try {
+          if (legacyVersion == 23) {
+            removeV24Purchases(raw);
+          } else {
+            raw.execute('DROP TABLE commercial_audit_events');
+          }
+          raw.execute('PRAGMA user_version=$legacyVersion');
+        } finally {
+          raw.close();
+        }
+        final backup = File('${sandbox.path}/legacy.mikiosk-backup');
+        await BackupService(
+          root: source,
+          active: source,
+          schemaVersion: legacyVersion,
+        ).create(backup);
+        final current = open(target);
+        await current.customSelect('SELECT 1').get();
+        try {
+          await BackupService(
+            root: target,
+            active: target,
+            schemaVersion: 25,
+          ).restore(backup);
+        } finally {
+          await current.close();
+        }
+        final selected = StorageGenerations(target).prepareStartup()!;
+        final restored = open(selected);
+        try {
+          final store = await DriftStoreConfigurationRepository(
+            restored,
+            access: const CommercialAccess.unprotected(),
+          ).load();
+          expect(store?.businessName, 'Legacy shop');
+          expect(
+            await restored
+                .customSelect('SELECT * FROM commercial_audit_events')
+                .get(),
+            isEmpty,
+          );
+          expect(
+            await restored
+                .customSelect('SELECT * FROM procurement_receipts')
+                .get(),
+            isEmpty,
+          );
+          expect(
+            (await restored.customSelect('PRAGMA user_version').getSingle())
+                .read<int>('user_version'),
+            25,
+          );
+        } finally {
+          await restored.close();
+        }
+        final original = sqlite3.open('${source.path}/mikiosk.sqlite');
+        try {
+          expect(
+            original.select('PRAGMA user_version').single.values.single,
+            legacyVersion,
+          );
+        } finally {
+          original.close();
+        }
+      },
+    );
+  }
 }

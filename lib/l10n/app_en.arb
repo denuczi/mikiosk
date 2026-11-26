@@ -1463,5 +1463,9 @@
   "accessOperationDenied": "You do not have permission to perform this operation.",
   "accessOwnerRequired": "This operation requires owner approval.",
   "accessDiscountBlocked": "This cart contains manual discounts. Remove them or ask the owner to complete the sale.",
-  "accessRemoveManualDiscounts": "Remove manual discounts"
+  "accessRemoveManualDiscounts": "Remove manual discounts",
+  "accessApprovalTitle": "Authorize operation",
+  "accessApprovalHint": "The owner must approve this specific operation. The cashier session stays active.",
+  "accessDiscountApproval": "Manual discounts require owner approval before collecting payment.",
+  "accessRecordedBy": "Recorded by"
 }

@@ -2,6 +2,7 @@ import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/data/cash_register_guard.dart';
@@ -245,17 +246,27 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
     await _checkPending();
     _amount(opening);
     if (await current() != null) throw const CashException(CashFailure.stale);
-    await _db.customStatement(
+    _access.require(AccessAction.openCloseCash);
+    final actor = _access.actor;
+    final now = _now;
+    final id = await _db.customInsert(
       'INSERT INTO cash_sessions(store_id,device_id,currency_code,fraction_digits,currency_epoch,opened_at,opening_minor) VALUES (?,?,?,?,?,?,?)',
-      [
-        _store.id,
-        _store.deviceId,
-        _currency.code,
-        _currency.fractionDigits,
-        _store.currencyEpoch,
-        _now,
-        opening.minorUnits,
+      variables: [
+        Variable.withString(_store.id),
+        Variable.withString(_store.deviceId),
+        Variable.withString(_currency.code),
+        Variable.withInt(_currency.fractionDigits),
+        Variable.withInt(_store.currencyEpoch),
+        Variable.withInt(now),
+        Variable.withInt(opening.minorUnits),
       ],
+    );
+    await recordCommercialEvent(
+      _db,
+      kind: 'cash_open',
+      resourceId: '$id',
+      actor: actor?.snapshot,
+      occurredAt: now,
     );
   });
 
@@ -264,9 +275,10 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
     CashSession session,
     CashMovementKind kind,
     Money amount,
-    String reason,
-  ) => _db.transaction(() async {
-    _access.require(AccessAction.manualCashMovement);
+    String reason, {
+    OperationApproval? approval,
+  }) => _db.transaction(() async {
+    _access.require(AccessAction.openCloseCash);
     final actual = await _requireCurrent(session);
     await _checkPending();
     _amount(amount, positive: true);
@@ -281,9 +293,29 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
         throw const CashException(CashFailure.invalidAmount);
       }
     }
-    await _db.customStatement(
+    final approver = _access.authorize(
+      cashMovementApproval(actual, kind, amount, description),
+      approval,
+    );
+    final actor = _access.actor;
+    final now = _now;
+    final id = await _db.customInsert(
       'INSERT INTO cash_movements(session_id,kind,amount_minor,reason,recorded_at) VALUES (?,?,?,?,?)',
-      [actual.id, kind.name, amount.minorUnits, description, _now],
+      variables: [
+        Variable.withInt(actual.id),
+        Variable.withString(kind.name),
+        Variable.withInt(amount.minorUnits),
+        Variable.withString(description),
+        Variable.withInt(now),
+      ],
+    );
+    await recordCommercialEvent(
+      _db,
+      kind: 'cash_movement',
+      resourceId: '$id',
+      actor: actor?.snapshot,
+      approver: approver?.snapshot,
+      occurredAt: now,
     );
   });
 
@@ -297,6 +329,8 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
         final description = _reason(note, required: counted != actual.expected);
         final now = _now;
         if (now < actual.openedAt) throw const CashException(CashFailure.stale);
+        _access.require(AccessAction.openCloseCash);
+        final actor = _access.actor;
         await _db.customStatement(
           'UPDATE cash_sessions SET closed_at=?,counted_minor=?,expected_minor=?,closing_note=? WHERE id=? AND closed_at IS NULL',
           [
@@ -306,6 +340,13 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
             description,
             actual.id,
           ],
+        );
+        await recordCommercialEvent(
+          _db,
+          kind: 'cash_close',
+          resourceId: '${actual.id}',
+          actor: actor?.snapshot,
+          occurredAt: now,
         );
       });
 }

@@ -1,3 +1,6 @@
+import '../../access/domain/access_policy.dart';
+import '../../access/domain/commercial_access.dart';
+
 import '../../../core/domain/money.dart';
 
 /// Identity and contact data are independent of accounting operations.
@@ -120,8 +123,23 @@ abstract interface class CustomerRepository {
     AccountEntryKind kind,
     Money amount, {
     String? note,
+    OperationApproval? approval,
   });
   Future<List<CustomerAccountEntry>> history(String customerId, int offset);
 }
 
 const customerPageSize = 50;
+
+ApprovalRequest customerDebtApproval(
+  Customer customer,
+  Money amount,
+  String? note,
+) => ApprovalRequest(AccessAction.manualCustomerDebt, [
+  customer.id,
+  customer.rowVersion,
+  customer.balance.minorUnits,
+  amount.currency.code,
+  amount.currency.fractionDigits,
+  amount.minorUnits,
+  note?.trim() ?? '',
+]);

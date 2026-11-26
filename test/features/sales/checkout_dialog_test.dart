@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mikiosk/core/domain/money.dart';
@@ -83,6 +84,7 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
     List<PaymentInput> inputs, {
     String? customerId,
     Money? credit,
+    OperationApproval? approval,
   }) async {
     final created = CheckoutAttempt(
       id: 'attempt',
@@ -151,8 +153,9 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   @override
   Future<RecordedSale> finalize(
     SaleQuote expected,
-    List<PaymentInput> inputs,
-  ) => throw UnsupportedError('Checkout must use the durable attempt');
+    List<PaymentInput> inputs, {
+    OperationApproval? approval,
+  }) => throw UnsupportedError('Checkout must use the durable attempt');
 
   @override
   Future<void> abandonUnpaid(String storeId, String attemptId) =>

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../access/domain/commercial_access.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/domain/quantity.dart';
 import '../../../../core/presentation/money_display.dart';
@@ -38,6 +39,7 @@ final class SaleReturnDialog extends StatefulWidget {
     required this.kind,
     this.attempt,
     this.maximumRefundMinor,
+    this.approvalPrompt,
     super.key,
   });
   final SaleReturnRepository repository;
@@ -45,6 +47,7 @@ final class SaleReturnDialog extends StatefulWidget {
   final SaleReturnKind kind;
   final PendingSaleReturn? attempt;
   final int? maximumRefundMinor;
+  final OwnerApprovalPrompt? approvalPrompt;
 
   @override
   State<SaleReturnDialog> createState() => _SaleReturnDialogState();
@@ -176,10 +179,21 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
       _error = null;
     });
     try {
+      final plan = _plan!;
+      final reason = _reason.text.trim();
+      final prompt = widget.approvalPrompt;
+      final approval = prompt == null
+          ? null
+          : await prompt(
+              saleReturnApproval(plan, _id, reason),
+              '${_cancelSale ? l10n.returnCancelSale : l10n.returnNew} · ${MoneyDisplay.of(context).formatWithCode(plan.total)}\n${plan.saleId}\n$reason',
+            );
+      if (!mounted || (prompt != null && approval == null)) return;
       final attempt = await widget.repository.prepare(
-        _plan!,
+        plan,
         _id,
-        _reason.text,
+        reason,
+        approval: approval,
       );
       if (mounted) {
         setState(() {

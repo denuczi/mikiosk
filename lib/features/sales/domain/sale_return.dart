@@ -1,3 +1,6 @@
+import '../../access/domain/access_policy.dart';
+import '../../access/domain/commercial_access.dart';
+
 import '../../../core/domain/money.dart';
 import 'sale_payments.dart';
 import 'sale_quote.dart';
@@ -200,8 +203,9 @@ abstract interface class SaleReturnRepository {
   Future<PendingSaleReturn> prepare(
     SaleReturnPlan expected,
     String id,
-    String reason,
-  );
+    String reason, {
+    OperationApproval? approval,
+  });
   Future<void> abandon(String id, {required bool noRefundMade});
   Future<void> commit(
     SaleReturnPlan expected,
@@ -210,3 +214,18 @@ abstract interface class SaleReturnRepository {
     required bool confirmed,
   });
 }
+
+ApprovalRequest saleReturnApproval(
+  SaleReturnPlan plan,
+  String id,
+  String reason,
+) => ApprovalRequest(AccessAction.refundOrVoid, [
+  id,
+  plan.saleId,
+  plan.kind.name,
+  plan.signature,
+  plan.total.minorUnits,
+  plan.currency.code,
+  plan.currency.fractionDigits,
+  reason.trim(),
+]);

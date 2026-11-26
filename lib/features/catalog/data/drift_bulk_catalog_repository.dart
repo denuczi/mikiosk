@@ -2,6 +2,7 @@ import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
@@ -94,6 +95,8 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
     _access.require(AccessAction.manageCatalog);
     _requireCount(plan.lines.length);
     await _requireRevision(plan.revision);
+    _access.require(AccessAction.manageCatalog);
+    final actor = _access.actor;
     final ids = <String>{};
     final stamp = _clock.nowUtc().millisecondsSinceEpoch;
     for (final line in plan.lines) {
@@ -126,6 +129,13 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
         throw const CatalogException(CatalogErrorCode.staleRecord);
       }
     }
+    await recordCommercialEvent(
+      _db,
+      kind: 'bulk_prices',
+      resourceId: '${plan.revision}',
+      actor: actor?.snapshot,
+      occurredAt: stamp,
+    );
     return plan.lines.length;
   });
 
@@ -249,6 +259,8 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
         (await _matches(codes, barcodes: true)).isNotEmpty) {
       throw const CatalogException(CatalogErrorCode.staleRecord);
     }
+    _access.require(AccessAction.manageCatalog);
+    final actor = _access.actor;
     final stamp = _clock.nowUtc().millisecondsSinceEpoch;
     for (final item in items) {
       await _catalog.insertItem(
@@ -257,6 +269,13 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
         timestampUtcMs: stamp,
       );
     }
+    await recordCommercialEvent(
+      _db,
+      kind: 'bulk_import',
+      resourceId: '${plan.revision}',
+      actor: actor?.snapshot,
+      occurredAt: stamp,
+    );
     return items.length;
   });
 }

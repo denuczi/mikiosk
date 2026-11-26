@@ -2,6 +2,7 @@ import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
@@ -214,6 +215,8 @@ final class DriftPurchaseRepository implements PurchaseRepository {
     if (supplier == null) {
       throw StateError('Stale supplier');
     }
+    _access.require(AccessAction.managePurchases);
+    final actor = _access.actor;
     final timestamp = _now;
     // Unique receipt ID is the consumption key. A repeated submission fails
     // before any stock write, including a retry after an uncertain result.
@@ -308,5 +311,12 @@ final class DriftPurchaseRepository implements PurchaseRepository {
         ],
       );
     }
+    await recordCommercialEvent(
+      _db,
+      kind: 'purchase_received',
+      resourceId: draft.id,
+      actor: actor?.snapshot,
+      occurredAt: timestamp,
+    );
   });
 }

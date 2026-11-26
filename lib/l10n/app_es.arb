@@ -1379,5 +1379,9 @@
   "accessOperationDenied": "No tienes permiso para realizar esta operación.",
   "accessOwnerRequired": "Esta operación requiere la autorización del propietario.",
   "accessDiscountBlocked": "Este carrito contiene descuentos manuales. Quítalos o solicita al propietario que complete la venta.",
-  "accessRemoveManualDiscounts": "Quitar descuentos manuales"
+  "accessRemoveManualDiscounts": "Quitar descuentos manuales",
+  "accessApprovalTitle": "Autorizar operación",
+  "accessApprovalHint": "El propietario debe aprobar esta operación. La sesión del cajero se mantiene activa.",
+  "accessDiscountApproval": "Los descuentos manuales requieren autorización del propietario antes de cobrar.",
+  "accessRecordedBy": "Registrado por"
 }

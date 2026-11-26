@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mikiosk/app/design/pos_theme.dart';
@@ -69,8 +70,9 @@ final class _Repository implements CashRepository {
     CashSession session,
     CashMovementKind kind,
     Money amount,
-    String reason,
-  ) async {
+    String reason, {
+    OperationApproval? approval,
+  }) async {
     throw UnimplementedError();
   }
 }

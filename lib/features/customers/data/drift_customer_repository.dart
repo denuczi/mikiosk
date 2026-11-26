@@ -2,6 +2,7 @@ import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
@@ -176,12 +177,9 @@ final class DriftCustomerRepository implements CustomerRepository {
     AccountEntryKind kind,
     Money amount, {
     String? note,
+    OperationApproval? approval,
   }) => _db.transaction(() async {
-    _access.require(
-      kind == AccountEntryKind.debt
-          ? AccessAction.manualCustomerDebt
-          : AccessAction.receiveCustomerPayment,
-    );
+    _access.require(AccessAction.manageCustomers);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final current = _map(await _get(expected.id));
     if (current.archived || current.rowVersion != expected.rowVersion) {
@@ -194,6 +192,16 @@ final class DriftCustomerRepository implements CustomerRepository {
             RegExp(r'[\x00-\x1f\x7f]').hasMatch(description))) {
       throw const FormatException('Invalid account note');
     }
+    final approver = kind == AccountEntryKind.debt
+        ? _access.authorize(
+            customerDebtApproval(current, amount, description),
+            approval,
+          )
+        : null;
+    if (kind == AccountEntryKind.repayment) {
+      _access.require(AccessAction.receiveCustomerPayment);
+    }
+    final actor = _access.actor;
     final now = _clock.nowUtc().millisecondsSinceEpoch;
     final count =
         await (_db.update(_db.customerRecords)..where(
@@ -210,11 +218,12 @@ final class DriftCustomerRepository implements CustomerRepository {
               ),
             );
     if (count != 1) throw StateError('Customer changed');
+    final entryId = _ids.next();
     await _db
         .into(_db.customerAccountEntries)
         .insert(
           CustomerAccountEntriesCompanion.insert(
-            id: _ids.next(),
+            id: entryId,
             customerId: current.id,
             kind: kind.name,
             amountMinor: amount.minorUnits,
@@ -227,6 +236,14 @@ final class DriftCustomerRepository implements CustomerRepository {
             createdAt: now,
           ),
         );
+    await recordCommercialEvent(
+      _db,
+      kind: 'customer_${kind.name}',
+      resourceId: entryId,
+      actor: actor?.snapshot,
+      approver: approver?.snapshot,
+      occurredAt: now,
+    );
     return _map(await _get(current.id));
   });
 

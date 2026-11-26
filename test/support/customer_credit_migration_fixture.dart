@@ -237,6 +237,7 @@ void removeV22Returns(Database db) {
 
 /// Remove additive v24 objects from a fresh fixture, never production data.
 void removeV24Purchases(Database db) {
+  db.execute('DROP TABLE IF EXISTS commercial_audit_events');
   db.execute('DROP TABLE IF EXISTS procurement_lines');
   db.execute('DROP TABLE IF EXISTS procurement_receipts');
   db.execute('DROP TABLE IF EXISTS procurement_suppliers');

@@ -43,6 +43,7 @@ RecordedSale operationalSale(RecordedSale sale) {
     quote: quote,
     payments: sale.payments,
     customer: sale.customer,
+    recordedBy: sale.recordedBy,
   );
 }
 

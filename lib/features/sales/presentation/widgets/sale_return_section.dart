@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/owner_approval_dialog.dart';
 import '../../../access/domain/access_policy.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/documents/receipt_actions.dart';
@@ -45,6 +46,14 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
   }) async {
     if (_open) return;
     _open = true;
+    final scope = ref.read(commercialAccessProvider);
+    final prompt = scope.canRequest(AccessAction.refundOrVoid)
+        ? ownerApprovalPrompt(
+            context,
+            scope,
+            ref.read(ownerApprovalControllerProvider),
+          )
+        : null;
     try {
       await showDialog<bool>(
         context: context,
@@ -55,6 +64,7 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
           kind: kind,
           attempt: attempt,
           maximumRefundMinor: maximumRefundMinor,
+          approvalPrompt: prompt,
         ),
       );
     } finally {
@@ -72,9 +82,11 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
     final theme = Theme.of(context);
     final money = MoneyDisplay.of(context);
     final accessState = ref.watch(cashAccessProvider);
-    final canReturn = ref
-        .watch(commercialAccessProvider)
-        .allows(AccessAction.refundOrVoid);
+    final access = ref.watch(commercialAccessProvider);
+    final canReturn =
+        access.allows(AccessAction.refundOrVoid) ||
+        (ref.watch(ownerApprovalControllerProvider) != null &&
+            access.canRequest(AccessAction.refundOrVoid));
     return FutureBuilder<(SaleReturnState, PendingSaleReturn?)>(
       future: _state,
       builder: (context, snapshot) {

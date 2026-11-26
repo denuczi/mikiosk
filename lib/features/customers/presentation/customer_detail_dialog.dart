@@ -35,12 +35,14 @@ final class _CustomerDetailDialogState
   bool _busy = false;
 
   Future<void> _open(AccountEntryKind? kind) async {
+    final access = ref.read(commercialAccessProvider);
+    final canAddDebt =
+        access.allows(AccessAction.manualCustomerDebt) ||
+        (ref.read(ownerApprovalControllerProvider) != null &&
+            access.canRequest(AccessAction.manualCustomerDebt));
     if (_busy ||
         _customer.archived ||
-        (kind == AccountEntryKind.debt &&
-            !ref
-                .read(commercialAccessProvider)
-                .allows(AccessAction.manualCustomerDebt))) {
+        (kind == AccountEntryKind.debt && !canAddDebt)) {
       return;
     }
     setState(() => _busy = true);
@@ -84,9 +86,11 @@ final class _CustomerDetailDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final canAddDebt = ref
-        .watch(commercialAccessProvider)
-        .allows(AccessAction.manualCustomerDebt);
+    final access = ref.watch(commercialAccessProvider);
+    final canAddDebt =
+        access.allows(AccessAction.manualCustomerDebt) ||
+        (ref.watch(ownerApprovalControllerProvider) != null &&
+            access.canRequest(AccessAction.manualCustomerDebt));
     final money = MoneyDisplay.of(context);
     final details = _customer.details;
     final query = (id: _customer.id, offset: _offset);

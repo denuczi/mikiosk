@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../access/domain/commercial_access.dart';
+import '../../domain/sale_discount_approval.dart';
+import '../../domain/sale_customer.dart';
 import '../../../../core/domain/money.dart';
 import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -22,6 +25,7 @@ final class CheckoutDialog extends StatefulWidget {
     required this.sales,
     required this.checkout,
     this.customers,
+    this.discountApprovalPrompt,
     this.onCompleted,
     super.key,
   });
@@ -30,6 +34,7 @@ final class CheckoutDialog extends StatefulWidget {
   final SalesRepository sales;
   final CheckoutRepository checkout;
   final CustomerRepository? customers;
+  final OwnerApprovalPrompt? discountApprovalPrompt;
   final ValueChanged<RecordedSale>? onCompleted;
 
   @override
@@ -147,11 +152,34 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     if (_busy || _failed || _quote == null) return;
     unawaited(
       _run(() async {
+        final quote = _quote!;
+        final customer = _customer;
+        final prompt = widget.discountApprovalPrompt;
+        OperationApproval? approval;
+        if (quote.hasManualDiscounts && prompt != null) {
+          final l10n = AppLocalizations.of(context)!;
+          final money = MoneyDisplay.of(context);
+          final settled = PaymentEngine.settle(
+            payableTotal(quote.header.total, credit),
+            payments,
+          );
+          approval = await prompt(
+            saleDiscountApproval(
+              quote,
+              settled,
+              customerId: customer?.id,
+              creditMinor: credit?.minorUnits ?? 0,
+            ),
+            '${l10n.accessDiscountApproval}\n${l10n.orderDiscount}: ${money.formatWithCode(quote.header.orderDiscount)}\n${l10n.salesLineDiscount}: ${money.formatWithCode(quote.header.lineDiscount)}\n${l10n.paymentTotal}: ${money.formatWithCode(quote.header.total)}${customer == null ? '' : '\n${l10n.checkoutCustomer}: ${customer.details.name}'}${credit == null ? '' : '\n${l10n.checkoutCreditDue}: ${money.formatWithCode(credit)}'}',
+          );
+          if (!mounted || approval == null) return;
+        }
         final attempt = await widget.checkout.begin(
-          _quote!,
+          quote,
           payments,
-          customerId: _customer?.id,
+          customerId: customer?.id,
           credit: credit,
+          approval: approval,
         );
         if (!mounted) return;
         _attempt = attempt;
@@ -316,6 +344,15 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (attempt == null &&
+                    quote.hasManualDiscounts &&
+                    widget.discountApprovalPrompt != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.accessDiscountApproval,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 12),

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -64,6 +65,82 @@ void main() {
     await db.close();
     await directory.delete(recursive: true);
   });
+
+  test(
+    'manual debt requires scoped approval; ordinary repayment does not',
+    () async {
+      const owner = OperatorProfile(
+        id: 'owner',
+        name: 'Owner',
+        role: OperatorRole.owner,
+        active: true,
+      );
+      const cashier = OperatorProfile(
+        id: 'cashier',
+        name: 'Cashier',
+        role: OperatorRole.cashier,
+        active: true,
+      );
+      final access = CommercialAccess.session(
+        cashier,
+        () => true,
+        verifyOwner: (_) async => owner,
+      );
+      final restricted = DriftCustomerRepository(
+        db,
+        storeId,
+        deviceId,
+        currency,
+        const SystemClock(),
+        const UuidV7Generator(),
+        access: access,
+      );
+      final customer = await restricted.save(CustomerInput(name: 'Ana'));
+      final amount = Money(1000, currency);
+      await expectLater(
+        restricted.postEntry(customer, AccountEntryKind.debt, amount),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final grant = await access.approve(
+        customerDebtApproval(customer, amount, 'Test'),
+        'test',
+      );
+      await expectLater(
+        restricted.postEntry(
+          customer,
+          AccountEntryKind.debt,
+          Money(2000, currency),
+          note: 'Test',
+          approval: grant,
+        ),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final owed = await restricted.postEntry(
+        customer,
+        AccountEntryKind.debt,
+        amount,
+        note: 'Test',
+        approval: grant,
+      );
+      final paid = await restricted.postEntry(
+        owed,
+        AccountEntryKind.repayment,
+        Money(250, currency),
+      );
+      expect(paid.balance.minorUnits, 750);
+      final rows = await db
+          .customSelect(
+            'SELECT event_kind,operator_name,approver_name FROM commercial_audit_events ORDER BY event_kind',
+          )
+          .get();
+      expect(rows.map((r) => r.read<String>('event_kind')), [
+        'customer_debt',
+        'customer_repayment',
+      ]);
+      expect(rows.first.read<String>('approver_name'), 'Owner');
+      expect(rows.last.readNullable<String>('approver_name'), isNull);
+    },
+  );
 
   test('name is required; optional contact details can be absent', () async {
     expect(() => CustomerInput(name: ' '), throwsFormatException);

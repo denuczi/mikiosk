@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/app_database.dart';
 import '../features/access/domain/commercial_access.dart';
+import '../features/access/presentation/access_controller.dart';
 import '../core/data/app_storage.dart';
 import '../core/data/system_clock.dart';
 import '../core/data/uuid_v7_generator.dart';
@@ -64,6 +65,11 @@ import '../features/purchases/data/drift_purchase_repository.dart';
 /// a revocable, identity-bound session scope (never a mutable owner flag).
 final commercialAccessProvider = Provider<CommercialAccess>(
   (ref) => const CommercialAccess.unprotected(),
+);
+
+/// The production access gate will supply its controller in stage 20E.
+final ownerApprovalControllerProvider = Provider<AccessController?>(
+  (ref) => null,
 );
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.

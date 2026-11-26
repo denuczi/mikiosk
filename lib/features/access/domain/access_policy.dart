@@ -71,6 +71,9 @@ final class OperatorProfile {
   final String name;
   final OperatorRole role;
   final bool active;
+
+  ({String id, String name, String role}) get snapshot =>
+      (id: id, name: name, role: role.name);
 }
 
 enum AccessIssue {

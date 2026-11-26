@@ -50,6 +50,81 @@ void main() {
       expect(access.decision(action), AccessDecision.denied);
     }
   });
+  test(
+    'one-shot approval binds request, action and scope without elevating role',
+    () async {
+      const owner = OperatorProfile(
+        id: 'owner',
+        name: 'Owner',
+        role: OperatorRole.owner,
+        active: true,
+      );
+      var current = true;
+      final scope = CommercialAccess.session(
+        cashier,
+        () => current,
+        verifyOwner: (_) async => owner,
+      );
+      final other = CommercialAccess.session(
+        cashier,
+        () => current,
+        verifyOwner: (_) async => owner,
+      );
+      final request = ApprovalRequest(AccessAction.refundOrVoid, ['sale', 100]);
+      final grant = await scope.approve(request, 'test');
+      expect(scope.allows(AccessAction.refundOrVoid), isFalse);
+      expect(
+        () => other.authorize(request, grant),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      expect(
+        () => scope.authorize(
+          ApprovalRequest(AccessAction.refundOrVoid, ['sale', 200]),
+          grant,
+        ),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      expect(
+        () => scope.authorize(
+          ApprovalRequest(AccessAction.manageCatalog, ['sale', 100]),
+          grant,
+        ),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      expect(scope.authorize(request, grant)?.id, owner.id);
+      expect(
+        () => scope.authorize(request, grant),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final revoked = await scope.approve(request, 'test');
+      current = false;
+      expect(
+        () => scope.authorize(request, revoked),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      expect(scope.actor, isNull);
+    },
+  );
+  test(
+    'no verifier or a non-owner verifier cannot issue an approval',
+    () async {
+      final request = ApprovalRequest(AccessAction.manualDiscount, [100]);
+      final noVerifier = CommercialAccess.session(cashier, () => true);
+      final wrong = CommercialAccess.session(
+        cashier,
+        () => true,
+        verifyOwner: (_) async => cashier,
+      );
+      await expectLater(
+        noVerifier.approve(request, 'test'),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      await expectLater(
+        wrong.approve(request, 'test'),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+    },
+  );
   test('revoked scope cannot retain commercial permissions', () {
     var current = true;
     final access = CommercialAccess.session(cashier, () => current);

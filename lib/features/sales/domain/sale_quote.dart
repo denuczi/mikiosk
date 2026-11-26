@@ -181,6 +181,10 @@ final class SaleQuote {
   final SaleQuoteHeader header;
   final List<SaleLineSnapshot> lines;
 
+  bool get hasManualDiscounts =>
+      header.orderDiscountBasisPoints != 0 ||
+      lines.any((line) => line.lineDiscountBasisPoints != 0);
+
   bool matches(SaleQuote other) =>
       header == other.header && sameSnapshots(lines, other.lines);
 }

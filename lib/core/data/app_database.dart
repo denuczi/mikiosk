@@ -13,6 +13,7 @@ import 'expense_schema.dart';
 import 'expense_reporting_schema.dart';
 import 'sale_return_schema.dart';
 import 'purchase_schema.dart';
+import 'commercial_audit_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -378,7 +379,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -405,6 +406,7 @@ final class AppDatabase extends _$AppDatabase {
       await createExpenseReportingSchema(this);
       await createSaleReturnSchema(this);
       await createPurchaseSchema(this);
+      await createCommercialAuditSchema(this);
     },
     onUpgrade: (migrator, from, to) async {
       // SQLite cannot change foreign_keys inside a transaction. Rebuilding the
@@ -418,7 +420,7 @@ final class AppDatabase extends _$AppDatabase {
         await transaction(() async {
           // Each step is additive and preserves merchant data. A fresh catalog
           // table from v1 already carries the columns introduced by later steps.
-          if (to != 24 || from < 1 || from >= to) {
+          if (to != 25 || from < 1 || from >= to) {
             throw StateError('Unsupported database migration $from → $to');
           }
           var version = from;
@@ -588,7 +590,10 @@ INSERT INTO product_price_records
           if (rebuildLedger) {
             await expandInventoryUnits(this);
           }
-          await createPurchaseSchema(this);
+          if (from < 24) {
+            await createPurchaseSchema(this);
+          }
+          await createCommercialAuditSchema(this);
         });
       } finally {
         if (rebuildLedger) {

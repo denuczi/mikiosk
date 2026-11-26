@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mikiosk/app/design/pos_theme.dart';
@@ -124,8 +125,9 @@ final class _ReturnFake implements SaleReturnRepository {
   Future<PendingSaleReturn> prepare(
     SaleReturnPlan expected,
     String id,
-    String reason,
-  ) async {
+    String reason, {
+    OperationApproval? approval,
+  }) async {
     final pending = PendingSaleReturn(id, expected, reason, false);
     attempt = pending;
     return pending;

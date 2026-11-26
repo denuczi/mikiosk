@@ -1,3 +1,6 @@
+import '../../access/domain/access_policy.dart';
+import '../../access/domain/commercial_access.dart';
+
 import '../../../core/domain/money.dart';
 import '../../sales/domain/sale_payments.dart';
 
@@ -91,7 +94,31 @@ abstract interface class CashRepository {
     CashSession session,
     CashMovementKind kind,
     Money amount,
-    String reason,
-  );
+    String reason, {
+    OperationApproval? approval,
+  });
   Future<void> close(CashSession session, Money counted, String note);
 }
+
+ApprovalRequest cashMovementApproval(
+  CashSession session,
+  CashMovementKind kind,
+  Money amount,
+  String reason,
+) => ApprovalRequest(AccessAction.manualCashMovement, [
+  session.id,
+  session.openedAt,
+  session.saleCount,
+  session.movementCount,
+  session.opening.minorUnits,
+  session.cashSales.minorUnits,
+  session.nonCashSales.minorUnits,
+  session.creditSales.minorUnits,
+  session.deposits.minorUnits,
+  session.withdrawals.minorUnits,
+  kind.name,
+  amount.currency.code,
+  amount.currency.fractionDigits,
+  amount.minorUnits,
+  reason.trim(),
+]);

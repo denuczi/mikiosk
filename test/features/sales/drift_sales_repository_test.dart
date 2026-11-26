@@ -33,6 +33,7 @@ import 'package:mikiosk/features/sales/data/drift_draft_repository.dart';
 import 'package:mikiosk/features/sales/data/drift_sales_repository.dart';
 import 'package:mikiosk/features/sales/data/drift_sale_return_repository.dart';
 import 'package:mikiosk/features/sales/domain/sale_return.dart';
+import 'package:mikiosk/features/sales/domain/sale_discount_approval.dart';
 import 'package:mikiosk/features/sales/domain/draft_cart.dart';
 import 'package:mikiosk/features/sales/domain/price_calculation.dart';
 import 'package:mikiosk/features/sales/domain/sale_history_filter.dart';
@@ -206,6 +207,12 @@ void main() {
         access: const CommercialAccess.unprotected(),
       );
 
+  const ownerProfile = OperatorProfile(
+    id: 'owner',
+    name: 'Owner',
+    role: OperatorRole.owner,
+    active: true,
+  );
   final cashierAccess = CommercialAccess.session(
     const OperatorProfile(
       id: 'cashier',
@@ -214,6 +221,7 @@ void main() {
       active: true,
     ),
     () => true,
+    verifyOwner: (_) async => ownerProfile,
   );
 
   DriftSalesRepository cashierSales() => DriftSalesRepository(
@@ -258,6 +266,7 @@ void main() {
       await restricted.confirmPayment(storeId, attempt.id, 0);
       final sale = await restricted.complete(storeId, attempt.id);
       expect(sale.quote.lines.single.unitCost, isNull);
+      expect(sale.recordedBy, 'Cashier');
       expect(
         (await sales.find(
           storeId,
@@ -266,7 +275,282 @@ void main() {
         601,
       );
       expect((await restricted.complete(storeId, attempt.id)).id, sale.id);
+      final audit = await db
+          .customSelect(
+            'SELECT event_kind,operator_name FROM commercial_audit_events ORDER BY event_kind',
+          )
+          .get();
+      expect(audit.map((r) => r.read<String>('event_kind')), [
+        'checkout_started',
+        'payment_confirmed',
+        'sale_completed',
+      ]);
+      expect(
+        audit.every((r) => r.read<String>('operator_name') == 'Cashier'),
+        isTrue,
+      );
       expect(await balance(), (stock: 9625, reserved: 0));
+    },
+  );
+
+  test('cashier cannot forge a captured selling price', () async {
+    final draft = await makeDraft();
+    final restricted = DriftDraftRepository(db, access: cashierAccess);
+    SavedDraft edit(DraftCart cart) => SavedDraft(
+      id: draft.id,
+      storeId: storeId,
+      title: draft.title,
+      status: DraftStatus.active,
+      cart: cart,
+      createdAtUtcMs: draft.createdAtUtcMs,
+      updatedAtUtcMs: 2000,
+      rowVersion: draft.rowVersion,
+    );
+    final line = draft.cart.lines[productId]!;
+    final forged = DraftCart(
+      currency: currency,
+      lines: {
+        productId: line.copyWith(
+          quantity: line.quantity,
+          unitPrice: Money(1, currency),
+        ),
+      },
+    );
+    await expectLater(
+      restricted.saveActive(edit(forged)),
+      throwsA(isA<DraftStorageException>()),
+    );
+    final saved = await restricted.saveActive(
+      edit(draft.cart.withQuantity(productId, 500)),
+    );
+    expect(saved.cart.lines[productId]!.quantity, 500);
+    expect(saved.cart.lines[productId]!.unitPrice, product.price);
+  });
+
+  test(
+    'discount proposal cannot reserve or sell without exact owner approval',
+    () async {
+      final draft = await makeDraft();
+      final restrictedDrafts = DriftDraftRepository(db, access: cashierAccess);
+      await restrictedDrafts.saveActive(
+        SavedDraft(
+          id: draft.id,
+          storeId: storeId,
+          title: draft.title,
+          status: DraftStatus.active,
+          cart: draft.cart.withOrderDiscount(DiscountRate(1000)),
+          createdAtUtcMs: draft.createdAtUtcMs,
+          updatedAtUtcMs: 2000,
+          rowVersion: draft.rowVersion,
+        ),
+      );
+      final restricted = cashierSales();
+      final quote = await restricted.prepare(storeId);
+      expect(quote.hasManualDiscounts, isTrue);
+      final inputs = cash(quote);
+      await expectLater(
+        restricted.begin(quote, inputs),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      await expectLater(
+        restricted.finalize(quote, inputs),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      expect(await restricted.pending(storeId), isNull);
+      expect((await balance()).reserved, 0);
+      final settled = PaymentEngine.settle(quote.header.total, inputs);
+      final wrong = await cashierAccess.approve(
+        saleDiscountApproval(quote, settled, creditMinor: 1),
+        'test',
+      );
+      await expectLater(
+        restricted.begin(quote, inputs, approval: wrong),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final approval = await cashierAccess.approve(
+        saleDiscountApproval(quote, settled, creditMinor: 0),
+        'test',
+      );
+      final attempt = await restricted.begin(quote, inputs, approval: approval);
+      final replay = await restricted.begin(quote, inputs);
+      expect(replay.id, attempt.id);
+      await restricted.confirmPayment(storeId, attempt.id, 0);
+      await restricted.complete(storeId, attempt.id);
+      final audit = await db
+          .customSelect(
+            "SELECT operator_name,approver_name FROM commercial_audit_events WHERE event_kind='checkout_started' AND resource_id=?",
+            variables: [Variable.withString(attempt.id)],
+          )
+          .getSingle();
+      expect(audit.read<String>('operator_name'), 'Cashier');
+      expect(audit.read<String>('approver_name'), 'Owner');
+    },
+  );
+
+  test('cashier can resume a previously prepared refund but cannot start one without approval', () async {
+    final drawer = await register();
+    await drawer.open(Money(1000, currency));
+    await makeDraft();
+    await db
+        .update(db.catalogProducts)
+        .write(const CatalogProductsCompanion(costMinor: Value(601)));
+    final quote = await sales.prepare(storeId);
+    final sale = await sales.finalize(quote, cash(quote));
+    final owner = await returns();
+    const selections = [(position: 0, quantity: 125, restock: true)];
+    final restricted = DriftSaleReturnRepository(
+      db,
+      cashierSales(),
+      (await DriftStoreConfigurationRepository(
+        db,
+        access: cashierAccess,
+      ).load())!,
+      const _FixedClock(),
+      const UuidV7Generator(),
+      access: cashierAccess,
+    );
+    final preview = await restricted.preview(
+      sale.id,
+      SaleReturnKind.refund,
+      selections,
+    );
+    expect(preview.lines.single.recoveredCostMinor, isNull);
+    final id = owner.newId();
+    await expectLater(
+      restricted.prepare(preview, id, 'Test'),
+      throwsA(isA<CommercialAccessDenied>()),
+    );
+    final plan = await owner.preview(
+      sale.id,
+      SaleReturnKind.refund,
+      selections,
+    );
+    await owner.prepare(plan, id, 'Test');
+    final pending = (await restricted.pending(sale.id))!;
+    expect(pending.plan.lines.single.recoveredCostMinor, isNull);
+    await restricted.commit(pending.plan, id, 'Test', confirmed: true);
+    expect(await balance(), (stock: 9750, reserved: 0));
+  });
+
+  test(
+    'approved refund survives retry and preserves owner attribution',
+    () async {
+      final drawer = await register();
+      await drawer.open(Money(1000, currency));
+      await makeDraft();
+      final quote = await sales.prepare(storeId);
+      final sale = await sales.finalize(quote, cash(quote));
+      final restricted = DriftSaleReturnRepository(
+        db,
+        cashierSales(),
+        (await DriftStoreConfigurationRepository(
+          db,
+          access: cashierAccess,
+        ).load())!,
+        const _FixedClock(),
+        const UuidV7Generator(),
+        access: cashierAccess,
+      );
+      final plan = await restricted.preview(sale.id, SaleReturnKind.refund, [
+        (position: 0, quantity: 125, restock: true),
+      ]);
+      final id = restricted.newId();
+      final approval = await cashierAccess.approve(
+        saleReturnApproval(plan, id, 'Approved'),
+        'test',
+      );
+      await expectLater(
+        restricted.prepare(plan, id, 'Changed reason', approval: approval),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      await restricted.prepare(plan, id, 'Approved', approval: approval);
+      final pending = await restricted.prepare(plan, id, 'Approved');
+      await restricted.commit(pending.plan, id, 'Approved', confirmed: true);
+      await restricted.commit(pending.plan, id, 'Approved', confirmed: true);
+      final rows = await db
+          .customSelect(
+            'SELECT event_kind,operator_name,approver_name FROM commercial_audit_events WHERE resource_id=? ORDER BY event_kind',
+            variables: [Variable.withString(id)],
+          )
+          .get();
+      expect(rows.map((r) => r.read<String>('event_kind')), [
+        'return_completed',
+        'return_confirmed',
+        'return_prepared',
+      ]);
+      expect(rows.last.read<String>('approver_name'), 'Owner');
+      expect(await balance(), (stock: 9750, reserved: 0));
+    },
+  );
+
+  test(
+    'cash movement and its audit commit together; an audit failure rolls back',
+    () async {
+      final store = (await DriftStoreConfigurationRepository(
+        db,
+        access: cashierAccess,
+      ).load())!;
+      final drawer = DriftCashRepository(
+        db,
+        store,
+        currency,
+        const _FixedClock(),
+        access: cashierAccess,
+      );
+      await drawer.open(Money(1000, currency));
+      final session = (await drawer.current())!;
+      final amount = Money(100, currency);
+      await expectLater(
+        drawer.move(session, CashMovementKind.withdrawal, amount, 'Test'),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final request = cashMovementApproval(
+        session,
+        CashMovementKind.withdrawal,
+        amount,
+        'Test',
+      );
+      final first = await cashierAccess.approve(request, 'test');
+      await db.customStatement(
+        "CREATE TRIGGER fail_audit BEFORE INSERT ON commercial_audit_events WHEN NEW.event_kind='cash_movement' BEGIN SELECT RAISE(ABORT,'test'); END",
+      );
+      await expectLater(
+        drawer.move(
+          session,
+          CashMovementKind.withdrawal,
+          amount,
+          'Test',
+          approval: first,
+        ),
+        throwsA(anything),
+      );
+      expect((await drawer.current())!.withdrawals.minorUnits, 0);
+      await db.customStatement('DROP TRIGGER fail_audit');
+      await expectLater(
+        drawer.move(
+          session,
+          CashMovementKind.withdrawal,
+          amount,
+          'Test',
+          approval: first,
+        ),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final second = await cashierAccess.approve(request, 'test');
+      await drawer.move(
+        session,
+        CashMovementKind.withdrawal,
+        amount,
+        'Test',
+        approval: second,
+      );
+      expect((await drawer.current())!.withdrawals.minorUnits, 100);
+      final row = await db
+          .customSelect(
+            "SELECT approver_name FROM commercial_audit_events WHERE event_kind='cash_movement'",
+          )
+          .getSingle();
+      expect(row.read<String>('approver_name'), 'Owner');
     },
   );
 
@@ -384,91 +668,6 @@ void main() {
         unorderedEquals([75, 100]),
       );
       expect((await owner.load(sale.id)).refundedMinor, 250);
-    },
-  );
-
-  test(
-    'cashier cannot introduce discounts or forge a captured selling price',
-    () async {
-      final draft = await makeDraft();
-      final restricted = DriftDraftRepository(db, access: cashierAccess);
-      SavedDraft edit(DraftCart cart) => SavedDraft(
-        id: draft.id,
-        storeId: storeId,
-        title: draft.title,
-        status: DraftStatus.active,
-        cart: cart,
-        createdAtUtcMs: draft.createdAtUtcMs,
-        updatedAtUtcMs: 2000,
-        rowVersion: draft.rowVersion,
-      );
-      await expectLater(
-        restricted.saveActive(
-          edit(draft.cart.withOrderDiscount(DiscountRate(1000))),
-        ),
-        throwsA(isA<CommercialAccessDenied>()),
-      );
-      final line = draft.cart.lines[productId]!;
-      final forged = DraftCart(
-        currency: currency,
-        lines: {
-          productId: line.copyWith(
-            quantity: line.quantity,
-            unitPrice: Money(1, currency),
-          ),
-        },
-      );
-      await expectLater(
-        restricted.saveActive(edit(forged)),
-        throwsA(isA<DraftStorageException>()),
-      );
-      final saved = await restricted.saveActive(
-        edit(draft.cart.withQuantity(productId, 500)),
-      );
-      expect(saved.cart.lines[productId]!.quantity, 500);
-      expect(saved.cart.lines[productId]!.unitPrice, product.price);
-    },
-  );
-
-  test(
-    'cashier can resume a previously prepared refund but cannot start one',
-    () async {
-      final drawer = await register();
-      await drawer.open(Money(1000, currency));
-      await makeDraft();
-      await db
-          .update(db.catalogProducts)
-          .write(const CatalogProductsCompanion(costMinor: Value(601)));
-      final quote = await sales.prepare(storeId);
-      final sale = await sales.finalize(quote, cash(quote));
-      final owner = await returns();
-      const selections = [(position: 0, quantity: 125, restock: true)];
-      final restricted = DriftSaleReturnRepository(
-        db,
-        cashierSales(),
-        (await DriftStoreConfigurationRepository(
-          db,
-          access: cashierAccess,
-        ).load())!,
-        const _FixedClock(),
-        const UuidV7Generator(),
-        access: cashierAccess,
-      );
-      await expectLater(
-        restricted.preview(sale.id, SaleReturnKind.refund, selections),
-        throwsA(isA<CommercialAccessDenied>()),
-      );
-      final plan = await owner.preview(
-        sale.id,
-        SaleReturnKind.refund,
-        selections,
-      );
-      final id = owner.newId();
-      await owner.prepare(plan, id, 'Test');
-      final pending = (await restricted.pending(sale.id))!;
-      expect(pending.plan.lines.single.recoveredCostMinor, isNull);
-      await restricted.commit(pending.plan, id, 'Test', confirmed: true);
-      expect(await balance(), (stock: 9750, reserved: 0));
     },
   );
 

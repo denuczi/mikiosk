@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/owner_approval_dialog.dart';
 import '../features/access/domain/access_policy.dart';
 import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
@@ -246,6 +247,11 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   @override
   Widget build(BuildContext context) {
     final access = ref.watch(commercialAccessProvider);
+    final approvalPrompt = ownerApprovalPrompt(
+      context,
+      access,
+      ref.watch(ownerApprovalControllerProvider),
+    );
     final allowed = _WorkspaceSection.values
         .where((section) => access.allows(_sectionAction(section)))
         .toSet();
@@ -362,9 +368,20 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 const SizedBox.shrink(),
                               if (selected == _WorkspaceSection.cash)
                                 CashScreen(
-                                  allowManualMovements: access.allows(
-                                    AccessAction.manualCashMovement,
-                                  ),
+                                  allowManualMovements:
+                                      access.allows(
+                                        AccessAction.manualCashMovement,
+                                      ) ||
+                                      (approvalPrompt != null &&
+                                          access.canRequest(
+                                            AccessAction.manualCashMovement,
+                                          )),
+                                  approvalPrompt:
+                                      access.canRequest(
+                                        AccessAction.manualCashMovement,
+                                      )
+                                      ? approvalPrompt
+                                      : null,
                                   allowExport: access.allows(
                                     AccessAction.exportBulkData,
                                   ),

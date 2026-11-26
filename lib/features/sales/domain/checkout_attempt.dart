@@ -1,3 +1,5 @@
+import '../../access/domain/commercial_access.dart';
+
 import '../../../core/domain/money.dart';
 import 'sale_customer.dart';
 import 'sale_payments.dart';
@@ -60,6 +62,7 @@ abstract interface class CheckoutRepository {
     List<PaymentInput> inputs, {
     String? customerId,
     Money? credit,
+    OperationApproval? approval,
   });
 
   /// Mark exactly the next planned payment as received; replay is harmless.

@@ -22,6 +22,7 @@ final class AccessController extends ChangeNotifier {
   OperatorProfile? _operator;
   int? _epoch;
   int _generation = 0;
+  CommercialAccess? _scope;
   bool _disposed = false;
   bool _busy = false;
   bool _configured = false;
@@ -53,14 +54,83 @@ final class AccessController extends ChangeNotifier {
       return const CommercialAccess.locked();
     }
     final generation = _generation;
-    return CommercialAccess.session(
+    return _scope ??= CommercialAccess.session(
       profile,
       () =>
           !_disposed &&
           !_unavailable &&
           _generation == generation &&
           _operator?.id == profile.id,
+      verifyOwner: (password) => _verifyApprovalOwner(generation, password),
     );
+  }
+
+  Future<OperationApproval> approveOperation(
+    CommercialAccess scope,
+    ApprovalRequest request,
+    String password,
+  ) async {
+    if (!identical(scope, commercialScope()) ||
+        !scope.canRequest(request.action)) {
+      throw const AccessException(AccessIssue.invalidCredential);
+    }
+    return scope.approve(request, password);
+  }
+
+  Future<OperatorProfile> _verifyApprovalOwner(
+    int generation,
+    String password,
+  ) async {
+    if (_disposed ||
+        _unavailable ||
+        generation != _generation ||
+        _operator?.role != OperatorRole.cashier) {
+      throw const AccessException(AccessIssue.invalidCredential);
+    }
+    if (_busy) {
+      throw const AccessException(AccessIssue.busy);
+    }
+    final epoch = _epoch;
+    _busy = true;
+    _pending = Completer<void>();
+    try {
+      if (epoch != _service.epoch) {
+        lock();
+        throw const AccessException(AccessIssue.invalidCredential);
+      }
+      final owner = _service.profiles().singleWhere(
+        (profile) => profile.role == OperatorRole.owner && profile.active,
+      );
+      final verified = await _service.authenticate(owner.id, password);
+      if (_disposed || generation != _generation) {
+        throw const AccessException(AccessIssue.invalidCredential);
+      }
+      if (epoch != _service.epoch) {
+        lock();
+        throw const AccessException(AccessIssue.invalidCredential);
+      }
+      activity();
+      return verified;
+    } on AccessException catch (error) {
+      if (!_disposed && error.issue == AccessIssue.unavailable) {
+        _clearSession();
+        _unavailable = true;
+        _profiles = const [];
+      }
+      rethrow;
+    } catch (_) {
+      if (!_disposed) {
+        _clearSession();
+        _unavailable = true;
+        _profiles = const [];
+      }
+      throw const AccessException(AccessIssue.unavailable);
+    } finally {
+      _busy = false;
+      _pending?.complete();
+      _pending = null;
+      if (!_disposed) notifyListeners();
+    }
   }
 
   void _reload() {
@@ -80,6 +150,7 @@ final class AccessController extends ChangeNotifier {
 
   void _clearSession() {
     _generation++;
+    _scope = null;
     _operator = null;
     _epoch = null;
     _idle?.cancel();

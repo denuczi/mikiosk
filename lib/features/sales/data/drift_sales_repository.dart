@@ -2,6 +2,8 @@ import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
+import '../domain/sale_discount_approval.dart';
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/data/cash_register_guard.dart';
@@ -96,9 +98,6 @@ final class DriftSalesRepository
     if (draft == null || draft.cart.isEmpty) {
       throw const CheckoutException(CheckoutFailure.noActiveDraft);
     }
-    if (draft.cart.hasManualDiscounts) {
-      _access.require(AccessAction.manualDiscount);
-    }
     // Archived/disabled products cannot be sold. A price change does not
     // invalidate the draft's captured price, but a selling-unit change does.
     final ids = draft.cart.lines.keys.toList(growable: false);
@@ -149,8 +148,9 @@ final class DriftSalesRepository
   @override
   Future<RecordedSale> finalize(
     SaleQuote expected,
-    List<PaymentInput> inputs,
-  ) async {
+    List<PaymentInput> inputs, {
+    OperationApproval? approval,
+  }) async {
     _access.require(AccessAction.sell);
     final payments = PaymentEngine.settle(expected.header.total, inputs);
     return _db.transaction(() async {
@@ -185,8 +185,20 @@ final class DriftSalesRepository
       )) {
         throw const CheckoutException(CheckoutFailure.cashSessionCapacity);
       }
+      final approver = current.hasManualDiscounts
+          ? _access.authorize(
+              saleDiscountApproval(current, payments, creditMinor: 0),
+              approval,
+            )
+          : null;
       return _visibleSale(
-        await _writeSale(_ids.next(), now, current, payments),
+        await _writeSale(
+          _ids.next(),
+          now,
+          current,
+          payments,
+          approver: approver,
+        ),
       );
     });
   }
@@ -226,6 +238,7 @@ final class DriftSalesRepository
     List<PaymentInput> inputs, {
     String? customerId,
     Money? credit,
+    OperationApproval? approval,
   }) async {
     _access.require(AccessAction.sell);
     if (customerId == null && credit != null) {
@@ -274,8 +287,29 @@ final class DriftSalesRepository
         confirmedCount: 0,
         customer: customer,
       );
+      _access.require(AccessAction.sell);
+      final approver = current.hasManualDiscounts
+          ? _access.authorize(
+              saleDiscountApproval(
+                current,
+                payments,
+                customerId: customerId,
+                creditMinor: debt.minorUnits,
+              ),
+              approval,
+            )
+          : null;
+      final actor = _access.actor;
       await _changeStock(current, now, _StockOperation.reserve);
       await _insertAttempt(attempt);
+      await recordCommercialEvent(
+        _db,
+        kind: 'checkout_started',
+        resourceId: attempt.id,
+        actor: actor?.snapshot,
+        approver: approver?.snapshot,
+        occurredAt: now,
+      );
       return _visibleAttempt(attempt);
     });
   }
@@ -436,7 +470,16 @@ final class DriftSalesRepository
       confirmedCount: row.confirmedCount,
       state: 'superseded',
     );
+    _access.require(AccessAction.sell);
+    final actor = _access.actor;
     await _insertAttempt(replacement);
+    await recordCommercialEvent(
+      _db,
+      kind: 'checkout_replaced',
+      resourceId: replacement.id,
+      actor: actor?.snapshot,
+      occurredAt: replacement.createdAtUtcMs,
+    );
     return _visibleAttempt(replacement);
   });
 
@@ -457,7 +500,16 @@ final class DriftSalesRepository
       throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
     }
     if (position < row.confirmedCount) return _visibleAttempt(attempt);
+    _access.require(AccessAction.sell);
+    final actor = _access.actor;
     await _updateAttempt(row, confirmedCount: position + 1, state: 'open');
+    await recordCommercialEvent(
+      _db,
+      kind: 'payment_confirmed',
+      resourceId: '$attemptId:$position',
+      actor: actor?.snapshot,
+      occurredAt: _clock.nowUtc().millisecondsSinceEpoch,
+    );
     return _visibleAttempt(
       CheckoutAttemptCodec(_db).decode(await _attemptRow(storeId, attemptId)),
     );
@@ -476,12 +528,18 @@ final class DriftSalesRepository
             CheckoutFailure.invalidCheckoutProgress,
           );
         }
-        await _changeStock(
-          attempt.quote,
-          _clock.nowUtc().millisecondsSinceEpoch,
-          _StockOperation.release,
-        );
+        _access.require(AccessAction.sell);
+        final actor = _access.actor;
+        final now = _clock.nowUtc().millisecondsSinceEpoch;
+        await _changeStock(attempt.quote, now, _StockOperation.release);
         await _updateAttempt(row, confirmedCount: 0, state: 'abandoned');
+        await recordCommercialEvent(
+          _db,
+          kind: 'checkout_abandoned',
+          resourceId: attemptId,
+          actor: actor?.snapshot,
+          occurredAt: now,
+        );
       });
 
   @override
@@ -635,7 +693,10 @@ final class DriftSalesRepository
     List<RecordedPayment> payments, {
     bool reserved = false,
     SaleCustomer? customer,
+    OperatorProfile? approver,
   }) async {
+    _access.require(AccessAction.sell);
+    final actor = _access.actor;
     final header = current.header;
     await _db
         .into(_db.saleRecords)
@@ -679,12 +740,21 @@ final class DriftSalesRepository
     if (removed != 1) {
       throw const CheckoutException(CheckoutFailure.staleQuote);
     }
+    await recordCommercialEvent(
+      _db,
+      kind: 'sale_completed',
+      resourceId: id,
+      actor: actor?.snapshot,
+      approver: approver?.snapshot,
+      occurredAt: now,
+    );
     return RecordedSale(
       id: id,
       finalizedAtUtcMs: now,
       quote: current,
       payments: payments,
       customer: customer,
+      recordedBy: actor?.name,
     );
   }
 
@@ -727,7 +797,14 @@ final class DriftSalesRepository
               ..where((payment) => payment.saleId.equals(row.id))
               ..orderBy([(payment) => OrderingTerm.asc(payment.position)]))
             .get();
+    final audit = await _db
+        .customSelect(
+          "SELECT operator_name FROM commercial_audit_events WHERE event_kind='sale_completed' AND resource_id=?",
+          variables: [Variable.withString(row.id)],
+        )
+        .getSingleOrNull();
     return RecordedSale(
+      recordedBy: audit?.read<String>('operator_name'),
       id: row.id,
       finalizedAtUtcMs: row.finalizedAt,
       customer: row.customerId == null

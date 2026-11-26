@@ -1,3 +1,5 @@
+import '../../access/domain/commercial_access.dart';
+
 import '../../../core/domain/money.dart';
 import 'sale_payments.dart';
 import 'sale_customer.dart';
@@ -27,6 +29,7 @@ final class RecordedSale {
     required this.quote,
     required Iterable<RecordedPayment> payments,
     this.customer,
+    this.recordedBy,
   }) : payments = List.unmodifiable(payments) {
     final checked = PaymentEngine.settle(
       payableTotal(quote.header.total, customer?.credit),
@@ -50,6 +53,9 @@ final class RecordedSale {
   final SaleQuote quote;
   final List<RecordedPayment> payments;
   final SaleCustomer? customer;
+
+  /// Historical snapshot; absent for sales without authenticated attribution.
+  final String? recordedBy;
 }
 
 abstract interface class SalesRepository {
@@ -57,7 +63,11 @@ abstract interface class SalesRepository {
 
   /// The same consumed draft and identical confirmation return the same sale.
   /// A changed quote or payment must never silently settle a different sale.
-  Future<RecordedSale> finalize(SaleQuote expected, List<PaymentInput> inputs);
+  Future<RecordedSale> finalize(
+    SaleQuote expected,
+    List<PaymentInput> inputs, {
+    OperationApproval? approval,
+  });
 
   Future<RecordedSale?> find(String storeId, String saleId);
 

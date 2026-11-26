@@ -176,3 +176,61 @@ already admitted before a lock can finish; 20E must serialize session transition
 with commercial transactions. No security state or commercial schema migration
 is introduced in 20C. No production activation until all of these conditions
 and the regression suite pass on supported platforms.
+
+
+## Stage 20D — Operation approvals and historical attribution
+
+Production access remains dormant until 20E. The workspace must override both
+`commercialAccessProvider` and `ownerApprovalControllerProvider` with the same
+live controller/session. The controller caches a capability per generation;
+locking, switching, credential mutations and disposal revoke it. A cashier never
+receives the owner role. A fresh owner password check uses the same rate-limited
+Argon2id verifier as login. The result is an opaque process-local, single-use
+approval bound to the exact scope, action and canonical request, expiring after
+120 seconds of monotonic elapsed time. A failed SQL write burns the approval;
+a new approval is required to retry an uncommitted operation. No approval or
+credential is stored in preferences or exported.
+
+- Refund/cancellation previews are read-only and available to operational users.
+  Approval is required at preparation, before any money is handed out. Exact
+  return plan, selection signature, attempt ID, currency, total and reason are
+  bound. The historical full-cost signature stays unchanged. Retries of the
+  same persisted attempt do not need another approval. Confirmation and
+  finalization retain their existing separate durable transitions.
+- Manual cash movement and customer debt bind the exact session/customer
+  revision, amount, currency, direction and note. Repayments, opening and closing
+  cash, automatic promotions and ordinary sales do not require approval.
+- Manual discounts in drafts are **proposals**, not an authorization or a sale.
+  Prices remain validated by 20C. The final checkout quote (including every
+  operational line, discount, currency, customer/credit and initial tender
+  plan) is independently rebuilt. A cashier must obtain approval before stock
+  is reserved or any money is collected; direct `finalize` is also guarded.
+  Existing pending attempts already passed the admission boundary and are
+  recoverable without another approval, including replacement of unpaid tenders.
+  A change to the draft/quote before admission requires a new approval.
+
+Commercial schema v25 adds `commercial_audit_events`, an append-only table
+with a unique event/resource key, historical operator ID/name/role and optional
+approver ID/name. No credentials or customer notes are duplicated in the audit
+rows. Legacy transactions remain unattributed. Audit rows commit or roll back
+with business writes, including checkout start, tender confirmation, replacement,
+completion/abandonment; return preparation/confirmation/completion/abandonment;
+manual cash movement and drawer open/close; manual debt/repayment; bulk catalog
+operations and purchase receipt. Sale detail displays the recorded finalizer.
+Other audit rows are persisted for later historical views; no separate audit
+browser or permission-customization system is shipped. Replacement attempts
+retain the original approval via the existing `replaces_id` chain. Recovery
+records the operator completing the operation without rewriting earlier events.
+
+Commercial backups include v25 audit rows but not `access-control.sqlite`.
+Validated v23 and v24 backups can be upgraded on the staged copy. Earlier
+backups contain no attribution rows; they cannot restore retired credentials.
+A restore rolls back commercial history including attribution to the backup
+point, not the independent security state. There is no automatic audit purge;
+retention and privacy handling must be reviewed before public activation.
+
+The final integration must still coordinate idle locking, pending commercial
+writes, navigation/dialog disposal, installation marker, backup/reset policy,
+and credential epoch invalidation across the application. Do not enable
+production access until all 20E release gates pass. No claim is made against
+OS administrators, arbitrary in-process code or direct SQLite tampering.

@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../domain/app_preferences.dart';
 import 'storage_generations.dart';
 import 'purchase_schema.dart';
+import 'commercial_audit_schema.dart';
 
 enum BackupIssue {
   invalid,
@@ -416,6 +417,7 @@ final class BackupService {
     final reader = source.openSync();
     final names = <String>{};
     var legacyV23 = false;
+    var legacyAudit = false;
     try {
       if (ascii.decode(_read(reader, _magic.length)) != _magic) {
         throw const BackupException(BackupIssue.invalid);
@@ -430,8 +432,10 @@ final class BackupService {
           raw['app'] != 'io.github.denuczi.mikiosk') {
         throw const BackupException(BackupIssue.invalid);
       }
-      legacyV23 = schemaVersion == 24 && raw['schema'] == 23;
-      if (raw['schema'] != schemaVersion && !legacyV23) {
+      legacyV23 =
+          (schemaVersion == 24 || schemaVersion == 25) && raw['schema'] == 23;
+      legacyAudit = schemaVersion == 25 && (raw['schema'] == 24 || legacyV23);
+      if (raw['schema'] != schemaVersion && !legacyV23 && !legacyAudit) {
         throw const BackupException(BackupIssue.incompatible);
       }
       final entries = raw['files'];
@@ -492,13 +496,21 @@ final class BackupService {
     _validatePreferences(directory);
     final restored = _open(directory);
     try {
-      _validate(restored, expectedVersion: legacyV23 ? 23 : schemaVersion);
+      _validate(
+        restored,
+        expectedVersion: legacyV23 ? 23 : (legacyAudit ? 24 : schemaVersion),
+      );
       final current = _open(active);
       try {
         final expected = _schema(current);
         if (legacyV23) {
           expected.removeWhere(
             (entry) => entry.split(':')[1].startsWith('procurement_'),
+          );
+        }
+        if (legacyAudit) {
+          expected.removeWhere(
+            (entry) => entry.split(':')[1].startsWith('commercial_audit_'),
           );
         }
         final actual = _schema(restored);
@@ -518,7 +530,7 @@ final class BackupService {
     }
     // The staged file has passed hash, integrity, FK, image and schema checks.
     // Upgrade only the staged copy, never the current database or source backup.
-    if (legacyV23) {
+    if (legacyV23 || legacyAudit) {
       final staged = sqlite3.open(
         _file(directory, StorageGenerations.databaseName).path,
       );
@@ -527,10 +539,17 @@ final class BackupService {
         staged.execute('PRAGMA foreign_keys=ON');
         staged.execute('BEGIN IMMEDIATE');
         try {
-          for (final statement in purchaseSchemaStatements) {
-            staged.execute(statement);
+          if (legacyV23) {
+            for (final statement in purchaseSchemaStatements) {
+              staged.execute(statement);
+            }
           }
-          staged.execute('PRAGMA user_version=24');
+          if (legacyAudit) {
+            for (final statement in commercialAuditSchemaStatements) {
+              staged.execute(statement);
+            }
+          }
+          staged.execute('PRAGMA user_version=$schemaVersion');
           _validate(staged);
           staged.execute('COMMIT');
         } catch (_) {

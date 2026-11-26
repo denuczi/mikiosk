@@ -1,3 +1,4 @@
+import '../../access/domain/commercial_access.dart';
 import '../../../app/documents/pdf_export_button.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -20,11 +21,13 @@ final class CashScreen extends StatefulWidget {
     this.onOpenPos,
     this.onOpenHistory,
     this.allowManualMovements = true,
+    this.approvalPrompt,
     this.allowExport = true,
     super.key,
   });
   final CashRepository repository;
   final bool allowManualMovements, allowExport;
+  final OwnerApprovalPrompt? approvalPrompt;
   final Currency currency;
   final VoidCallback? onOpenPos, onOpenHistory;
   final Future<void> Function(BuildContext, String)? onOpenSale;
@@ -77,6 +80,7 @@ final class _CashScreenState extends State<CashScreen> {
           currency: widget.currency,
           action: action,
           session: session,
+          approvalPrompt: widget.approvalPrompt,
         ),
       );
     } finally {
@@ -438,11 +442,13 @@ final class _CashEditor extends StatefulWidget {
     required this.currency,
     required this.action,
     this.session,
+    this.approvalPrompt,
   });
   final CashRepository repository;
   final Currency currency;
   final _CashAction action;
   final CashSession? session;
+  final OwnerApprovalPrompt? approvalPrompt;
   @override
   State<_CashEditor> createState() => _CashEditorState();
 }
@@ -476,18 +482,31 @@ final class _CashEditorState extends State<_CashEditor> {
         case _CashAction.open:
           await widget.repository.open(amount);
         case _CashAction.deposit:
-          await widget.repository.move(
-            widget.session!,
-            CashMovementKind.deposit,
-            amount,
-            _reason.text,
-          );
         case _CashAction.withdrawal:
+          final kind = widget.action == _CashAction.deposit
+              ? CashMovementKind.deposit
+              : CashMovementKind.withdrawal;
+          final reason = _reason.text.trim();
+          if (amount.minorUnits <= 0) {
+            throw const CashException(CashFailure.invalidAmount);
+          }
+          if (reason.isEmpty) {
+            throw const CashException(CashFailure.invalidReason);
+          }
+          final prompt = widget.approvalPrompt;
+          final approval = prompt == null
+              ? null
+              : await prompt(
+                  cashMovementApproval(widget.session!, kind, amount, reason),
+                  '${kind == CashMovementKind.deposit ? l10n.cashDeposit : l10n.cashWithdrawal} · ${MoneyDisplay.of(context).formatWithCode(amount)}\n$reason',
+                );
+          if (!mounted || (prompt != null && approval == null)) return;
           await widget.repository.move(
             widget.session!,
-            CashMovementKind.withdrawal,
+            kind,
             amount,
-            _reason.text,
+            reason,
+            approval: approval,
           );
         case _CashAction.close:
           await widget.repository.close(widget.session!, amount, _reason.text);

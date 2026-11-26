@@ -176,6 +176,13 @@ final class _SaleHeader extends StatelessWidget {
         SelectableText(sale.id, style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         Text(sale.customer?.name ?? l10n.salesNoCustomer),
+        if (sale.recordedBy case final name?) ...[
+          const SizedBox(height: 6),
+          Text(
+            '${l10n.accessRecordedBy}: $name',
+            style: theme.textTheme.bodyMedium,
+          ),
+        ],
         const SizedBox(height: 12),
         Text(
           '${l10n.returnOriginalTotal} · ${header.currency.code}',

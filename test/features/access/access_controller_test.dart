@@ -5,6 +5,7 @@ import 'package:mikiosk/core/data/system_clock.dart';
 import 'package:mikiosk/features/access/data/access_credentials.dart';
 import 'package:mikiosk/features/access/data/local_access_service.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/presentation/access_controller.dart';
 
 void main() {
@@ -76,6 +77,33 @@ void main() {
     expect(await controller.deactivate(password, cashier.id), isTrue);
     expect(controller.operator, isNull);
     expect(await controller.unlock(cashier.id, '048295'), isFalse);
+  });
+
+  test('real owner authentication issues a grant without switching cashier session', () async {
+    final owner = await enroll();
+    expect(await controller.unlock(owner.id, password), isTrue);
+    expect(await controller.addCashier(password, 'Cashier', '048295'), isTrue);
+    final cashier = controller.profiles.singleWhere(
+      (profile) => profile.role == OperatorRole.cashier,
+    );
+    expect(await controller.unlock(cashier.id, '048295'), isTrue);
+    final scope = controller.commercialScope();
+    expect(identical(scope, controller.commercialScope()), isTrue);
+    final request = ApprovalRequest(AccessAction.refundOrVoid, ['sale', 100]);
+    await expectLater(
+      controller.approveOperation(scope, request, 'wrong'),
+      throwsA(isA<AccessException>()),
+    );
+    final grant = await controller.approveOperation(scope, request, password);
+    expect(controller.operator?.id, cashier.id);
+    expect(controller.canManage, isFalse);
+    expect(scope.authorize(request, grant)?.id, owner.id);
+    final revoked = await controller.approveOperation(scope, request, password);
+    controller.lock();
+    expect(
+      () => scope.authorize(request, revoked),
+      throwsA(isA<CommercialAccessDenied>()),
+    );
   });
 
   test('recovery rotates credentials and requires a new login', () async {

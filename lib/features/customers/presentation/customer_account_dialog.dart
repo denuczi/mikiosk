@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access/domain/access_policy.dart';
+import '../../access/domain/commercial_access.dart';
+import '../../../app/widgets/owner_approval_dialog.dart';
 import '../../../app/providers.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/presentation/money_display.dart';
@@ -51,9 +54,36 @@ final class _CustomerAccountDialogState
         currency,
       );
       CustomerBalancePolicy.apply(widget.customer.balance, amount, widget.kind);
-      final saved = await ref
-          .read(customerRepositoryProvider)
-          .postEntry(widget.customer, widget.kind, amount, note: _note.text);
+      final scope = ref.read(commercialAccessProvider);
+      final repository = ref.read(customerRepositoryProvider);
+      final note = _note.text;
+      OperationApproval? approval;
+      if (widget.kind == AccountEntryKind.debt &&
+          !scope.allows(AccessAction.manualCustomerDebt)) {
+        final prompt = ownerApprovalPrompt(
+          context,
+          scope,
+          ref.read(ownerApprovalControllerProvider),
+        );
+        if (prompt == null) {
+          throw const CommercialAccessDenied(
+            AccessAction.manualCustomerDebt,
+            AccessDecision.denied,
+          );
+        }
+        approval = await prompt(
+          customerDebtApproval(widget.customer, amount, note),
+          '${l10n.customerAddDebt} · ${widget.customer.details.name}\n${money.formatWithCode(amount)}\n$note',
+        );
+        if (!mounted || approval == null) return;
+      }
+      final saved = await repository.postEntry(
+        widget.customer,
+        widget.kind,
+        amount,
+        note: note,
+        approval: approval,
+      );
       if (mounted) Navigator.pop(context, saved);
     } on FormatException {
       if (mounted) setState(() => _error = l10n.customerInvalidAmount);

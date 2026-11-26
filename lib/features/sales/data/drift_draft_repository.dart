@@ -262,7 +262,7 @@ final class DriftDraftRepository implements DraftRepository {
   });
 
   /// Cashiers can preserve an existing captured price or use the current
-  /// catalog price. They cannot forge a discount through the draft API.
+  /// catalog price. Discounts are proposals until checkout authorization; prices stay validated.
   /// Only new or repriced lines need catalog reads; ordinary quantity changes
   /// use the single indexed active-draft read.
   Future<void> _validateOperationalDraft(SavedDraft draft) async {
@@ -287,7 +287,9 @@ final class DriftDraftRepository implements DraftRepository {
     if (draft.cart.orderDiscount.basisPoints != 0 &&
         draft.cart.orderDiscount.basisPoints !=
             previous?.orderDiscount.basisPoints) {
-      _access.require(AccessAction.manualDiscount);
+      if (!_access.canRequest(AccessAction.manualDiscount)) {
+        _access.require(AccessAction.manualDiscount);
+      }
     }
     final changed = <String, DraftCartLine>{};
     for (final entry in draft.cart.lines.entries) {
@@ -299,7 +301,9 @@ final class DriftDraftRepository implements DraftRepository {
       final old = previous?.lines[entry.key];
       if (line.discount.basisPoints != 0 &&
           line.discount.basisPoints != old?.discount.basisPoints) {
-        _access.require(AccessAction.manualDiscount);
+        if (!_access.canRequest(AccessAction.manualDiscount)) {
+          _access.require(AccessAction.manualDiscount);
+        }
       }
       if (old != null &&
           (line.name != old.name ||

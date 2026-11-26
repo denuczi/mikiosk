@@ -5,6 +5,7 @@ import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 import 'package:crypto/crypto.dart';
 
+import '../../../core/data/commercial_audit.dart';
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
 import '../../../core/domain/clock.dart';
@@ -96,7 +97,7 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
     SaleReturnKind kind,
     List<ReturnSelection> selections,
   ) async {
-    _access.require(AccessAction.refundOrVoid);
+    _access.require(AccessAction.readOperationalSales);
     return _db.transaction(
       () async => _visiblePlan(await _plan(saleId, kind, selections)),
     );
@@ -417,9 +418,10 @@ WHERE s.store_id=? AND s.closed_at IS NULL
   Future<PendingSaleReturn> prepare(
     SaleReturnPlan expected,
     String id,
-    String reason,
-  ) => _db.transaction(() async {
-    _access.require(AccessAction.refundOrVoid);
+    String reason, {
+    OperationApproval? approval,
+  }) => _db.transaction(() async {
+    _access.require(AccessAction.readOperationalSales);
     final note = _note(id, reason);
     final open = await _pendingRow();
     if (open != null) {
@@ -458,6 +460,11 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       if (opened > preparedAt) preparedAt = opened;
     }
     if (now > preparedAt) preparedAt = now;
+    final approver = _access.authorize(
+      saleReturnApproval(_visiblePlan(current), id, note),
+      approval,
+    );
+    final actor = _access.actor;
     await _db.customStatement(
       "INSERT INTO sale_return_attempts(id,store_id,sale_id,kind,selections,signature,reason,prepared_at,state,confirmed) VALUES(?,?,?,?,?,?,?,?,'open',0)",
       [
@@ -474,6 +481,14 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         preparedAt,
       ],
     );
+    await recordCommercialEvent(
+      _db,
+      kind: 'return_prepared',
+      resourceId: id,
+      actor: actor?.snapshot,
+      approver: approver?.snapshot,
+      occurredAt: preparedAt,
+    );
     return PendingSaleReturn(id, _visiblePlan(current), note, false);
   });
 
@@ -484,6 +499,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         if (!noRefundMade) {
           throw const SaleReturnException(SaleReturnFailure.notConfirmed);
         }
+        final actor = _access.actor;
         final changed = await _db.customUpdate(
           "UPDATE sale_return_attempts SET state='abandoned' WHERE id=? AND store_id=? AND state='open' AND confirmed=0",
           variables: [Variable.withString(id), Variable.withString(_store.id)],
@@ -491,6 +507,13 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         if (changed != 1) {
           throw const SaleReturnException(SaleReturnFailure.stale);
         }
+        await recordCommercialEvent(
+          _db,
+          kind: 'return_abandoned',
+          resourceId: id,
+          actor: actor?.snapshot,
+          occurredAt: _clock.nowUtc().millisecondsSinceEpoch,
+        );
       });
 
   @override
@@ -508,6 +531,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     // Persist the merchant's acknowledgement independently of finalization.
     // A failed finalization is recoverable without paying the customer again.
     final alreadyDone = await _db.transaction(() async {
+      _access.require(AccessAction.readOperationalSales);
       final existing = await _db
           .customSelect(
             'SELECT r.sale_id,r.reason,r.request_signature FROM sale_returns r JOIN sale_records s ON s.id=r.sale_id WHERE r.id=? AND s.store_id=?',
@@ -535,6 +559,14 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         throw const SaleReturnException(SaleReturnFailure.stale);
       }
       if (open.read<int>('confirmed') == 0) {
+        final actor = _access.actor;
+        await recordCommercialEvent(
+          _db,
+          kind: 'return_confirmed',
+          resourceId: id,
+          actor: actor?.snapshot,
+          occurredAt: _clock.nowUtc().millisecondsSinceEpoch,
+        );
         await _db.customStatement(
           'UPDATE sale_return_attempts SET confirmed=1 WHERE id=?',
           [id],
@@ -585,6 +617,8 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     final clockNow = _clock.nowUtc().millisecondsSinceEpoch;
     final preparedAt = attempt.read<int>('prepared_at');
     final now = clockNow < preparedAt ? preparedAt : clockNow;
+    _access.require(AccessAction.readOperationalSales);
+    final actor = _access.actor;
     // Header insertion seals the staged children and applies the stock and cash
     // movements via triggers. The transaction rolls back on any failure.
     await _db.batch((batch) {
@@ -629,6 +663,13 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     await _db.customStatement(
       "UPDATE sale_return_attempts SET state='completed' WHERE id=?",
       [id],
+    );
+    await recordCommercialEvent(
+      _db,
+      kind: 'return_completed',
+      resourceId: id,
+      actor: actor?.snapshot,
+      occurredAt: now,
     );
   });
 }

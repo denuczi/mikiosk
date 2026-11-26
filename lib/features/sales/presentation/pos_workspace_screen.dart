@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/owner_approval_dialog.dart';
 import '../../../app/providers.dart';
 import '../../../app/documents/receipt_actions.dart';
 import '../../../app/widgets/cash_access_notice.dart';
@@ -540,14 +541,19 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     );
   }
 
+  bool get _canProposeDiscount {
+    final access = ref.read(commercialAccessProvider);
+    return access.allows(AccessAction.manualDiscount) ||
+        (ref.read(ownerApprovalControllerProvider) != null &&
+            access.canRequest(AccessAction.manualDiscount));
+  }
+
   Future<void> _editCartLine(DraftCartLine line) async {
     final adjustment = await showDialog<CartLineAdjustment>(
       context: context,
       builder: (context) => CartLineAdjustmentDialog(
         line: line,
-        allowDiscount: ref
-            .read(commercialAccessProvider)
-            .allows(AccessAction.manualDiscount),
+        allowDiscount: _canProposeDiscount,
       ),
     );
     if (!mounted || adjustment == null) return;
@@ -570,10 +576,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
           cart.withLineOptions(
             line.productId,
             quantity: adjustment.quantity,
-            discount:
-                ref
-                    .read(commercialAccessProvider)
-                    .allows(AccessAction.manualDiscount)
+            discount: _canProposeDiscount
                 ? adjustment.discount
                 : current.discount,
           ),
@@ -588,9 +591,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _editOrderDiscount() async {
-    if (!ref
-        .read(commercialAccessProvider)
-        .allows(AccessAction.manualDiscount)) {
+    if (!_canProposeDiscount) {
       return;
     }
     final discount = await showDialog<DiscountRate>(
@@ -598,11 +599,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       builder: (context) =>
           CartDiscountDialog(initial: _cart.value.orderDiscount),
     );
-    if (!mounted ||
-        discount == null ||
-        !ref
-            .read(commercialAccessProvider)
-            .allows(AccessAction.manualDiscount)) {
+    if (!mounted || discount == null || !_canProposeDiscount) {
       return;
     }
     try {
@@ -696,10 +693,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       // Existing durable checkouts must be recoverable even if no drawer was
       // used by an older version. New checkouts always require an open drawer.
       if (_activeDraft?.checkoutLocked != true) {
-        if (_cart.value.hasManualDiscounts &&
-            !ref
-                .read(commercialAccessProvider)
-                .allows(AccessAction.manualDiscount)) {
+        if (_cart.value.hasManualDiscounts && !_canProposeDiscount) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -720,6 +714,14 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       }
       final sales = ref.read(salesRepositoryProvider);
       final checkout = ref.read(checkoutRepositoryProvider);
+      final scope = ref.read(commercialAccessProvider);
+      final approvalPrompt = scope.canRequest(AccessAction.manualDiscount)
+          ? ownerApprovalPrompt(
+              context,
+              scope,
+              ref.read(ownerApprovalControllerProvider),
+            )
+          : null;
       registered =
           await showDialog<bool>(
             context: context,
@@ -729,6 +731,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
               sales: sales,
               checkout: checkout,
               customers: ref.read(customerRepositoryProvider),
+              discountApprovalPrompt: approvalPrompt,
               onCompleted: (sale) => completedSale = sale,
             ),
           ) ==
@@ -776,10 +779,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                   cart: _cart,
                   onQuantityChanged: _changeQuantity,
                   onLineEdit: _editCartLine,
-                  onOrderDiscountEdit:
-                      ref
-                          .read(commercialAccessProvider)
-                          .allows(AccessAction.manualDiscount)
+                  onOrderDiscountEdit: _canProposeDiscount
                       ? _editOrderDiscount
                       : null,
                   onRemoveManualDiscounts:
@@ -1254,10 +1254,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             cart: _cart,
                             onQuantityChanged: _changeQuantity,
                             onLineEdit: _editCartLine,
-                            onOrderDiscountEdit:
-                                ref
-                                    .read(commercialAccessProvider)
-                                    .allows(AccessAction.manualDiscount)
+                            onOrderDiscountEdit: _canProposeDiscount
                                 ? _editOrderDiscount
                                 : null,
                             onRemoveManualDiscounts:
