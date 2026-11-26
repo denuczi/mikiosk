@@ -7,6 +7,9 @@ import 'package:mikiosk/core/data/backup_service.dart';
 import 'package:mikiosk/core/data/storage_generations.dart';
 import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
 import 'package:mikiosk/features/settings/domain/store_configuration.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../support/customer_credit_migration_fixture.dart';
 
 void main() {
   test(
@@ -67,6 +70,84 @@ void main() {
         expect(await DriftStoreConfigurationRepository(fresh).load(), isNull);
       } finally {
         await fresh.close();
+      }
+    },
+  );
+  test(
+    'restore a verified v23 backup into v24 without changing source',
+    () async {
+      final sandbox = Directory.systemTemp.createTempSync(
+        'mikiosk-v23-backup-',
+      );
+      addTearDown(() => sandbox.deleteSync(recursive: true));
+      final source = Directory('${sandbox.path}/legacy')..createSync();
+      final target = Directory('${sandbox.path}/current')..createSync();
+      AppDatabase open(Directory directory) =>
+          AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
+      final legacy = open(source);
+      await DriftStoreConfigurationRepository(legacy).create(
+        StoreConfiguration(
+          id: '59f819be-b15b-4717-b4b3-a09af110feba',
+          businessName: 'Legacy shop',
+          countryPackId: 'generic',
+          countryPackVersion: 1,
+          currencyCode: 'USD',
+          locale: 'en',
+          deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+          createdAtUtcMs: 1000,
+          updatedAtUtcMs: 1000,
+          rowVersion: 1,
+        ),
+      );
+      await legacy.close();
+      final raw = sqlite3.open('${source.path}/mikiosk.sqlite');
+      try {
+        removeV24Purchases(raw);
+        raw.execute('PRAGMA user_version=23');
+      } finally {
+        raw.close();
+      }
+      final backup = File('${sandbox.path}/legacy.mikiosk-backup');
+      await BackupService(
+        root: source,
+        active: source,
+        schemaVersion: 23,
+      ).create(backup);
+      final current = open(target);
+      await current.customSelect('SELECT 1').get();
+      try {
+        await BackupService(
+          root: target,
+          active: target,
+          schemaVersion: 24,
+        ).restore(backup);
+      } finally {
+        await current.close();
+      }
+      final selected = StorageGenerations(target).prepareStartup()!;
+      final restored = open(selected);
+      try {
+        final store = await DriftStoreConfigurationRepository(restored).load();
+        expect(store?.businessName, 'Legacy shop');
+        expect(
+          await restored
+              .customSelect('SELECT * FROM procurement_receipts')
+              .get(),
+          isEmpty,
+        );
+        expect(
+          (await restored.customSelect('PRAGMA user_version').getSingle())
+              .read<int>('user_version'),
+          24,
+        );
+      } finally {
+        await restored.close();
+      }
+      final original = sqlite3.open('${source.path}/mikiosk.sqlite');
+      try {
+        expect(original.select('PRAGMA user_version').single.values.single, 23);
+      } finally {
+        original.close();
       }
     },
   );

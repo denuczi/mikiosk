@@ -12,6 +12,7 @@ import 'cash_register_schema.dart';
 import 'expense_schema.dart';
 import 'expense_reporting_schema.dart';
 import 'sale_return_schema.dart';
+import 'purchase_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -377,7 +378,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -403,12 +404,13 @@ final class AppDatabase extends _$AppDatabase {
       await createExpenseSchema(this);
       await createExpenseReportingSchema(this);
       await createSaleReturnSchema(this);
+      await createPurchaseSchema(this);
     },
     onUpgrade: (migrator, from, to) async {
       // SQLite cannot change foreign_keys inside a transaction. Rebuilding the
       // referenced ledger requires disabling enforcement on this connection
       // before BEGIN and validating all references before COMMIT.
-      final rebuildLedger = from >= 14;
+      final rebuildLedger = from >= 14 && from < 23;
       if (rebuildLedger) {
         await customStatement('PRAGMA foreign_keys = OFF');
       }
@@ -416,7 +418,7 @@ final class AppDatabase extends _$AppDatabase {
         await transaction(() async {
           // Each step is additive and preserves merchant data. A fresh catalog
           // table from v1 already carries the columns introduced by later steps.
-          if (to != 23 || from < 1 || from >= to) {
+          if (to != 24 || from < 1 || from >= to) {
             throw StateError('Unsupported database migration $from → $to');
           }
           var version = from;
@@ -586,6 +588,7 @@ INSERT INTO product_price_records
           if (rebuildLedger) {
             await expandInventoryUnits(this);
           }
+          await createPurchaseSchema(this);
         });
       } finally {
         if (rebuildLedger) {

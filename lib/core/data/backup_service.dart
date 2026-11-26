@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../domain/app_preferences.dart';
 import 'storage_generations.dart';
+import 'purchase_schema.dart';
 
 enum BackupIssue {
   invalid,
@@ -118,9 +119,9 @@ final class BackupService {
     return rows.map((row) => row['image_path'] as String).toSet();
   }
 
-  void _validate(Database db) {
+  void _validate(Database db, {int? expectedVersion}) {
     if (db.select('PRAGMA user_version').single.values.single !=
-        schemaVersion) {
+        (expectedVersion ?? schemaVersion)) {
       throw const BackupException(BackupIssue.incompatible);
     }
     final result = db.select('PRAGMA integrity_check');
@@ -414,6 +415,7 @@ final class BackupService {
     _regular(source);
     final reader = source.openSync();
     final names = <String>{};
+    var legacyV23 = false;
     try {
       if (ascii.decode(_read(reader, _magic.length)) != _magic) {
         throw const BackupException(BackupIssue.invalid);
@@ -428,7 +430,8 @@ final class BackupService {
           raw['app'] != 'io.github.denuczi.mikiosk') {
         throw const BackupException(BackupIssue.invalid);
       }
-      if (raw['schema'] != schemaVersion) {
+      legacyV23 = schemaVersion == 24 && raw['schema'] == 23;
+      if (raw['schema'] != schemaVersion && !legacyV23) {
         throw const BackupException(BackupIssue.incompatible);
       }
       final entries = raw['files'];
@@ -489,10 +492,15 @@ final class BackupService {
     _validatePreferences(directory);
     final restored = _open(directory);
     try {
-      _validate(restored);
+      _validate(restored, expectedVersion: legacyV23 ? 23 : schemaVersion);
       final current = _open(active);
       try {
         final expected = _schema(current);
+        if (legacyV23) {
+          expected.removeWhere(
+            (entry) => entry.split(':')[1].startsWith('procurement_'),
+          );
+        }
         final actual = _schema(restored);
         if (expected.length != actual.length || !expected.containsAll(actual)) {
           throw const BackupException(BackupIssue.incompatible);
@@ -507,6 +515,31 @@ final class BackupService {
       }
     } finally {
       restored.close();
+    }
+    // The staged file has passed hash, integrity, FK, image and schema checks.
+    // Upgrade only the staged copy, never the current database or source backup.
+    if (legacyV23) {
+      final staged = sqlite3.open(
+        _file(directory, StorageGenerations.databaseName).path,
+      );
+      try {
+        staged.execute('PRAGMA trusted_schema=OFF');
+        staged.execute('PRAGMA foreign_keys=ON');
+        staged.execute('BEGIN IMMEDIATE');
+        try {
+          for (final statement in purchaseSchemaStatements) {
+            staged.execute(statement);
+          }
+          staged.execute('PRAGMA user_version=24');
+          _validate(staged);
+          staged.execute('COMMIT');
+        } catch (_) {
+          staged.execute('ROLLBACK');
+          rethrow;
+        }
+      } finally {
+        staged.close();
+      }
     }
   }
 

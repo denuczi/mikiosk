@@ -138,6 +138,7 @@ void removeV20Expenses(Database db) {
 /// Restore the pre-v23 unit constraint in a historical test fixture only.
 /// Keep movement IDs, dependent references, triggers and indexes intact.
 void removeV23InventoryUnits(Database db) {
+  removeV24Purchases(db);
   final schema = db.select(
     "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'inventory_movements'",
   );
@@ -232,4 +233,11 @@ void removeV22Returns(Database db) {
   ]) {
     db.execute('DROP TABLE IF EXISTS $table');
   }
+}
+
+/// Remove additive v24 objects from a fresh fixture, never production data.
+void removeV24Purchases(Database db) {
+  db.execute('DROP TABLE IF EXISTS procurement_lines');
+  db.execute('DROP TABLE IF EXISTS procurement_receipts');
+  db.execute('DROP TABLE IF EXISTS procurement_suppliers');
 }
