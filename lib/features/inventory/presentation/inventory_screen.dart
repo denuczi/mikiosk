@@ -278,6 +278,7 @@ final class _StockViewState extends ConsumerState<_StockView> {
           900,
         );
         return CustomScrollView(
+          key: const PageStorageKey<String>('inventory-stock-scroll'),
           controller: _scroll,
           slivers: [
             SliverToBoxAdapter(

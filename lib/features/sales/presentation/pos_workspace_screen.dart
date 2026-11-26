@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/widgets/owner_approval_dialog.dart';
 import '../../../app/providers.dart';
 import '../../../app/documents/receipt_actions.dart';
 import '../../../app/widgets/cash_access_notice.dart';
@@ -19,9 +18,8 @@ import '../../settings/domain/store_configuration.dart';
 import '../domain/draft_cart.dart';
 import '../domain/price_calculation.dart';
 import '../domain/saved_draft.dart';
-import '../domain/sales_repository.dart';
 import '../domain/sale_receipt_code.dart';
-import 'widgets/checkout_dialog.dart';
+import 'pos_checkout_flow.dart';
 import 'coupon_dialog.dart';
 import 'pos_scan_queue.dart';
 import 'cart_adjustment_dialogs.dart';
@@ -838,57 +836,19 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   Future<void> _openCheckout() async {
     if (_cartBusy || !_draftReady || _cart.value.isEmpty) return;
     _operationStateChanged(() => _checkoutOpen = true);
-    var registered = false;
-    RecordedSale? completedSale;
+    PosCheckoutResult result = (registered: false, sale: null);
     try {
       await _writeQueue.settled;
       if (!mounted || !widget.active) return;
-      // Existing durable checkouts must be recoverable even if no drawer was
-      // used by an older version. New checkouts always require an open drawer.
-      if (_activeDraft?.checkoutLocked != true) {
-        if (_cart.value.hasManualDiscounts && !_canProposeDiscount) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.accessDiscountBlocked,
-              ),
-            ),
-          );
-          return;
-        }
-        final access = await ref.refresh(cashAccessProvider.future);
-        if (!mounted ||
-            !widget.active ||
-            access.openCurrency != access.baseCurrency ||
-            access.pendingReturnSaleId != null ||
-            access.pendingCheckout) {
-          return;
-        }
-      }
-      final sales = ref.read(salesRepositoryProvider);
-      final checkout = ref.read(checkoutRepositoryProvider);
-      final scope = ref.read(commercialAccessProvider);
-      final approvalPrompt = scope.canRequest(AccessAction.manualDiscount)
-          ? ownerApprovalPrompt(
-              context,
-              scope,
-              ref.read(ownerApprovalControllerProvider),
-            )
-          : null;
-      registered =
-          await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (context) => CheckoutDialog(
-              storeId: widget.store.id,
-              sales: sales,
-              checkout: checkout,
-              customers: ref.read(customerRepositoryProvider),
-              discountApprovalPrompt: approvalPrompt,
-              onCompleted: (sale) => completedSale = sale,
-            ),
-          ) ==
-          true;
+      result = await openPosCheckoutDialog(
+        context: context,
+        ref: ref,
+        storeId: widget.store.id,
+        recovery: _activeDraft?.checkoutLocked == true,
+        hasManualDiscounts: _cart.value.hasManualDiscounts,
+        canProposeDiscount: _canProposeDiscount,
+        isActive: () => mounted && widget.active,
+      );
     } on Object {
       if (mounted) _showDraftError();
     } finally {
@@ -897,9 +857,10 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         if (mounted) {
           _operationStateChanged(() => _checkoutOpen = false);
           _focusSearch();
-          if (registered && completedSale != null) {
-            unawaited(offerCompletedSaleReceipt(context, completedSale!));
-          } else if (registered) {
+          final completedSale = result.sale;
+          if (result.registered && completedSale != null) {
+            unawaited(offerCompletedSaleReceipt(context, completedSale));
+          } else if (result.registered) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(AppLocalizations.of(context)!.checkoutRegistered),

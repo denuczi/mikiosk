@@ -382,6 +382,7 @@ final class _BarcodeLabelsScreenState
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 330),
                 child: ListView.builder(
+                  key: const PageStorageKey<String>('labels-catalog-scroll'),
                   primary: false,
                   shrinkWrap: true,
                   itemCount: result.items.length,
@@ -512,6 +513,7 @@ final class _BarcodeLabelsScreenState
       children: [
         Expanded(
           child: SingleChildScrollView(
+            key: const PageStorageKey<String>('labels-page-scroll'),
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             child: Center(
               child: ConstrainedBox(

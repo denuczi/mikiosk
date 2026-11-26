@@ -156,6 +156,9 @@ final class _InventoryHistoryViewState
                 rows?.take(_pageSize).toList(growable: false) ??
                 const <InventoryMovement>[];
             return CustomScrollView(
+              key: widget.productId == null
+                  ? const PageStorageKey<String>('inventory-history-scroll')
+                  : null,
               controller: _scroll,
               slivers: [
                 SliverToBoxAdapter(

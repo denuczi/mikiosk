@@ -47,6 +47,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   RecordedSale? _completed;
   bool _recovering = false;
   bool _busy = true;
+  bool _promptOpen = false;
   bool _failed = false;
   bool _stockFailed = false;
   bool _cashClosed = false;
@@ -129,15 +130,30 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
     }
   }
 
+  Future<T?> _prompt<T>(Future<T?> Function() show) async {
+    if (!mounted || _busy || _promptOpen) return null;
+    _promptOpen = true;
+    try {
+      return await show();
+    } finally {
+      _promptOpen = false;
+    }
+  }
+
   Future<void> _chooseCustomer() async {
     final repository = widget.customers;
-    if (_busy || repository == null) return;
-    final customer = await showDialog<Customer>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => CheckoutCustomerPicker(repository: repository),
+    if (_busy || _promptOpen || repository == null) return;
+    final quote = _quote;
+    final customer = await _prompt<Customer>(
+      () => showDialog<Customer>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => CheckoutCustomerPicker(repository: repository),
+      ),
     );
-    if (mounted && customer != null) setState(() => _customer = customer);
+    if (mounted && !_busy && identical(_quote, quote) && customer != null) {
+      setState(() => _customer = customer);
+    }
   }
 
   void _prepareCredit(List<PaymentInput> payments, Money credit) {
@@ -149,7 +165,7 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   }
 
   void _prepare(List<PaymentInput> payments, {Money? credit}) {
-    if (_busy || _failed || _quote == null) return;
+    if (_busy || _promptOpen || _failed || _quote == null) return;
     unawaited(
       _run(() async {
         final quote = _quote!;
@@ -192,7 +208,11 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
 
   void _confirm() {
     final attempt = _attempt;
-    if (_busy || _failed || attempt == null || attempt.isFullyConfirmed) {
+    if (_busy ||
+        _promptOpen ||
+        _failed ||
+        attempt == null ||
+        attempt.isFullyConfirmed) {
       return;
     }
     unawaited(
@@ -225,34 +245,42 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
   }
 
   Future<void> _startReplacement() async {
-    if (_busy || _failed || _attempt == null) return;
+    final attempt = _attempt;
+    if (_busy || _promptOpen || _failed || attempt == null) return;
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.checkoutReplace),
-        content: Text(l10n.checkoutReplaceHint),
-        scrollable: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.checkoutRemainingUnpaid),
-          ),
-        ],
+    final confirmed = await _prompt<bool>(
+      () => showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.checkoutReplace),
+          content: Text(l10n.checkoutReplaceHint),
+          scrollable: true,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.checkoutRemainingUnpaid),
+            ),
+          ],
+        ),
       ),
     );
-    if (confirmed == true && mounted && !_busy) {
+    if (confirmed == true &&
+        mounted &&
+        !_busy &&
+        identical(_attempt, attempt)) {
       setState(() => _replacing = true);
     }
   }
 
   void _replace(List<PaymentInput> inputs) {
     final attempt = _attempt;
-    if (_busy || _failed || attempt == null || !_replacing) return;
+    if (_busy || _promptOpen || _failed || attempt == null || !_replacing) {
+      return;
+    }
     unawaited(
       _run(() async {
         final replacement = await widget.checkout.replaceRemaining(
@@ -272,29 +300,40 @@ final class _CheckoutDialogState extends State<CheckoutDialog> {
 
   Future<void> _abandon() async {
     final attempt = _attempt;
-    if (_busy || _failed || attempt == null || attempt.confirmedCount != 0) {
+    if (_busy ||
+        _promptOpen ||
+        _failed ||
+        attempt == null ||
+        attempt.confirmedCount != 0) {
       return;
     }
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.checkoutAbandon),
-        content: Text(l10n.checkoutAbandonHint),
-        scrollable: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.checkoutNoMoney),
-          ),
-        ],
+    final confirmed = await _prompt<bool>(
+      () => showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.checkoutAbandon),
+          content: Text(l10n.checkoutAbandonHint),
+          scrollable: true,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.checkoutNoMoney),
+            ),
+          ],
+        ),
       ),
     );
-    if (confirmed != true || !mounted || _busy) return;
+    if (confirmed != true ||
+        !mounted ||
+        _busy ||
+        !identical(_attempt, attempt)) {
+      return;
+    }
     await _run(() => widget.checkout.abandonUnpaid(widget.storeId, attempt.id));
     if (mounted && !_failed) Navigator.of(context).pop();
   }

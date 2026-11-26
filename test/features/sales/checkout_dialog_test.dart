@@ -70,6 +70,7 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   RecordedSale? sale;
   int confirmations = 0;
   int completions = 0;
+  int abandons = 0;
   bool failCompletion = false;
 
   @override
@@ -158,8 +159,12 @@ final class _CheckoutFake implements CheckoutRepository, SalesRepository {
   }) => throw UnsupportedError('Checkout must use the durable attempt');
 
   @override
-  Future<void> abandonUnpaid(String storeId, String attemptId) =>
-      throw UnsupportedError('Not used in this test');
+  Future<void> abandonUnpaid(String storeId, String attemptId) async {
+    expect(attempt?.id, attemptId);
+    expect(attempt?.confirmedCount, 0);
+    abandons++;
+    attempt = null;
+  }
 
   @override
   Future<CheckoutAttempt> replaceRemaining(
@@ -246,6 +251,33 @@ void main() {
     expect(completed.single.id, repo.sale!.id);
     expect(result, isTrue);
     expect(find.byType(CheckoutDialog), findsNothing);
+  });
+
+  testWidgets('unpaid checkout confirmation cannot be opened twice', (
+    tester,
+  ) async {
+    final repository = _CheckoutFake();
+    await repository.begin(repository.quote, [
+      PaymentInput(
+        kind: PaymentKind.debitCard,
+        applied: repository.quote.header.total,
+      ),
+    ]);
+    await _open(tester, repository, (_) {});
+    final abandon = find.widgetWithText(TextButton, 'Cancel unpaid checkout');
+    final callback = tester.widget<TextButton>(abandon).onPressed!;
+    callback();
+    callback();
+    await tester.pumpAndSettle();
+    expect(find.text('No money received'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(TextButton, 'Cancel'));
+    expect(repository.abandons, 0);
+    expect(repository.attempt, isNotNull);
+    await _tap(tester, abandon);
+    await _tap(tester, find.widgetWithText(FilledButton, 'No money received'));
+    expect(repository.abandons, 1);
+    expect(repository.attempt, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('split checkout completes only after last payment', (

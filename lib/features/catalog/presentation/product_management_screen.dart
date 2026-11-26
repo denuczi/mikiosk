@@ -17,6 +17,7 @@ import 'catalog_archive_dialogs.dart';
 import 'bulk_catalog_dialog.dart';
 import 'category_management_screen.dart';
 import 'product_editor_dialog.dart';
+import 'product_management_selection.dart';
 import 'widgets/product_selection_bar.dart';
 import 'widgets/product_management_row.dart';
 import 'widgets/product_cost_history_dialog.dart';
@@ -87,29 +88,23 @@ final class _ProductManagementScreenState
   bool _showCategories = false;
   static const int _pageSize = 60;
   int _offset = 0;
-  final Map<String, CatalogItem> _selected = {};
-  int? _allRevision;
-  int _allCount = 0;
+  final _selection = ProductManagementSelection();
 
-  void _clearSelection() {
-    _selected.clear();
-    _allRevision = null;
-    _allCount = 0;
-  }
+  void _clearSelection() => _selection.clear();
 
   Future<void> _archiveSelection(
     CatalogPageQuery query,
     CatalogPage page,
   ) async {
     if (_busy || _search.text.trim() != _query) return;
-    final all = _allRevision != null;
-    final items = List<CatalogItem>.of(_selected.values);
-    final count = all ? _allCount : items.length;
+    final all = _selection.allSelected;
+    final items = _selection.items;
+    final count = _selection.count;
     if (count == 0) return;
     final snapshot = CatalogPage(
       items: const [],
       total: count,
-      revision: _allRevision ?? page.revision,
+      revision: _selection.revision ?? page.revision,
     );
     final l10n = AppLocalizations.of(context)!;
     setState(() => _busy = true);
@@ -138,6 +133,7 @@ final class _ProductManagementScreenState
       );
       if (!mounted || confirmed != true) return;
       final commands = await ref.read(catalogCommandsProvider.future);
+      if (!mounted) return;
       if (all) {
         await commands.archiveMatching(query, snapshot);
       } else {
@@ -256,11 +252,12 @@ final class _ProductManagementScreenState
   Future<void> _archive(CatalogItem item) async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await confirmProductArchive(context, item.name);
-    if (!mounted || !confirmed) return;
     setState(() => _busy = true);
     try {
+      final confirmed = await confirmProductArchive(context, item.name);
+      if (!mounted || !confirmed) return;
       final commands = await ref.read(catalogCommandsProvider.future);
+      if (!mounted) return;
       await commands.archiveProduct(item);
       if (mounted) {
         setState(_clearSelection);
@@ -293,6 +290,7 @@ final class _ProductManagementScreenState
     setState(() => _busy = true);
     try {
       final commands = await ref.read(catalogCommandsProvider.future);
+      if (!mounted) return;
       try {
         await commands.restoreProduct(item);
       } on CatalogException catch (error) {
@@ -683,36 +681,14 @@ final class _ProductManagementScreenState
                           if (_availability != _AvailabilityFilter.deleted)
                             ProductSelectionBar(
                               page: page,
-                              selectedCount: _allRevision != null
-                                  ? _allCount
-                                  : _selected.length,
-                              allSelected: _allRevision != null,
-                              pageSelected:
-                                  page.items.isNotEmpty &&
-                                  page.items.every(
-                                    (item) => _selected.containsKey(item.id),
-                                  ),
+                              selectedCount: _selection.count,
+                              allSelected: _selection.allSelected,
+                              pageSelected: _selection.pageSelected(page),
                               busy: _busy || _search.text.trim() != _query,
-                              onTogglePage: () => setState(() {
-                                final selected =
-                                    _allRevision != null ||
-                                    page.items.every(
-                                      (item) => _selected.containsKey(item.id),
-                                    );
-                                _clearSelection();
-                                if (!selected) {
-                                  _selected.addEntries(
-                                    page.items.map(
-                                      (item) => MapEntry(item.id, item),
-                                    ),
-                                  );
-                                }
-                              }),
-                              onSelectAll: () => setState(() {
-                                _selected.clear();
-                                _allRevision = page.revision;
-                                _allCount = page.total;
-                              }),
+                              onTogglePage: () =>
+                                  setState(() => _selection.togglePage(page)),
+                              onSelectAll: () =>
+                                  setState(() => _selection.selectAll(page)),
                               onClear: () => setState(_clearSelection),
                               onDelete: () =>
                                   _archiveSelection(pageQuery, page),
@@ -741,18 +717,12 @@ final class _ProductManagementScreenState
                                       ? l10n.emptyCategory
                                       : names[item.categoryId] ??
                                             l10n.archivedCategoryReference,
-                                  selected:
-                                      _allRevision != null ||
-                                      _selected.containsKey(item.id),
-                                  onSelect: _allRevision != null
+                                  selected: _selection.contains(item.id),
+                                  onSelect: _selection.allSelected
                                       ? null
-                                      : () => setState(() {
-                                          if (_selected.containsKey(item.id)) {
-                                            _selected.remove(item.id);
-                                          } else {
-                                            _selected[item.id] = item;
-                                          }
-                                        }),
+                                      : () => setState(
+                                          () => _selection.toggle(item),
+                                        ),
                                   onEdit: () => _edit(item),
                                   onCostHistory: () => showDialog<void>(
                                     context: context,

@@ -100,10 +100,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Rice'), findsOneWidget);
+    expect(
+      find.byKey(const PageStorageKey<String>('inventory-stock-scroll')),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Movement history'));
     await tester.pumpAndSettle();
     expect(history.selectedProduct, 'rice');
     expect(find.text('Reason: Delivery'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inventory-stock-tab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inventory-history-tab')));
+    await tester.pumpAndSettle();
+    expect(history.selectedProduct, isNull);
+    expect(
+      find.byKey(const PageStorageKey<String>('inventory-history-scroll')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

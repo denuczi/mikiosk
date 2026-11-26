@@ -9,6 +9,7 @@ import 'package:mikiosk/features/sales/domain/sale_quote.dart';
 import 'package:mikiosk/features/sales/domain/sale_return.dart';
 import 'package:mikiosk/features/sales/domain/sales_repository.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/sale_return_dialog.dart';
+import 'package:mikiosk/features/sales/presentation/sale_return_selection.dart';
 import 'package:mikiosk/l10n/generated/app_localizations.dart';
 
 SaleQuote _quote() {
@@ -212,6 +213,69 @@ Future<void> _reveal(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  test(
+    'return selection requires valid quantity, stock destination and cash cap',
+    () {
+      final selection = SaleReturnSelection(
+        _ReturnFake().state,
+        cancellation: false,
+      );
+      expect(selection.totalMinor(), isNull);
+      selection.setSelected(0, true);
+      expect(selection.totalMinor(), 1000);
+      expect(
+        selection.validatedSelections,
+        throwsA(
+          isA<SaleReturnException>().having(
+            (e) => e.reason,
+            'reason',
+            SaleReturnFailure.invalidSelection,
+          ),
+        ),
+      );
+      selection.restockSelected(false);
+      expect(
+        () => selection.validatedSelections(maximumRefundMinor: 999),
+        throwsA(
+          isA<SaleReturnException>().having(
+            (e) => e.reason,
+            'reason',
+            SaleReturnFailure.insufficientCash,
+          ),
+        ),
+      );
+      expect(selection.validatedSelections(maximumRefundMinor: 1000), [
+        (position: 0, quantity: 1, restock: false),
+      ]);
+      for (final quantity in ['0', '2', 'invalid']) {
+        selection.setQuantity(0, quantity);
+        expect(selection.totalMinor(), isNull);
+      }
+      selection.setQuantity(0, '1');
+      expect(selection.totalMinor(), 1000);
+      selection.selectAll(false);
+      expect(selection.totalMinor(), isNull);
+    },
+  );
+
+  test('cancellation selects only quantities still eligible for return', () {
+    final original = _ReturnFake().state;
+    final returned = SaleReturnState(
+      original.sale,
+      {0: (quantity: 1, restocked: 1)},
+      1,
+      1000,
+      const [],
+    );
+    final selection = SaleReturnSelection(returned, cancellation: true);
+    expect(selection.hasSelection, isFalse);
+    selection.setSelected(0, true);
+    expect(selection.hasSelection, isFalse);
+    final available = SaleReturnSelection(original, cancellation: true);
+    expect(available.hasSelection, isTrue);
+    expect(available.totalMinor(), 1000);
+  });
+
   testWidgets('review keeps the prepare action visible and requires a reason', (
     tester,
   ) async {

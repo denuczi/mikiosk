@@ -60,6 +60,7 @@ final class DriftCatalogRepository extends _CatalogReadContext
           }
           items.add(item);
         }
+        _access.require(AccessAction.manageCatalog);
         return List.unmodifiable(items);
       });
 

@@ -259,6 +259,11 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
                       ),
                     )
                   : ListView.separated(
+                      key: PageStorageKey<String>(
+                        _history
+                            ? 'purchase-history-scroll'
+                            : 'purchase-suppliers-scroll',
+                      ),
                       itemCount: items.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) => Container(

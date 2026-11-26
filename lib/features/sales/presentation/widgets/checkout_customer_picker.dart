@@ -50,16 +50,16 @@ final class _CheckoutCustomerPickerState extends State<CheckoutCustomerPicker> {
   Future<void> _create() async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context)!;
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => const _QuickCustomerName(),
-    );
-    if (!mounted || name == null) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      final name = await showDialog<String>(
+        context: context,
+        builder: (context) => const _QuickCustomerName(),
+      );
+      if (!mounted || name == null) return;
       final customer = await widget.repository.save(CustomerInput(name: name));
       if (mounted) Navigator.pop(context, customer);
     } on Object {

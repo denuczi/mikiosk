@@ -73,9 +73,9 @@ final class DriftSalesRepository extends _SalesReadContext
   @override
   Future<SaleQuote> prepare(String storeId) => _db.transaction(() async {
     _access.require(AccessAction.sell);
-    return _visibleQuote(
-      await _quote(storeId, _clock.nowUtc().millisecondsSinceEpoch),
-    );
+    final quote = await _quote(storeId, _clock.nowUtc().millisecondsSinceEpoch);
+    _access.require(AccessAction.sell);
+    return _visibleQuote(quote);
   });
 
   Future<SaleQuote> _quote(String storeId, int now) async {

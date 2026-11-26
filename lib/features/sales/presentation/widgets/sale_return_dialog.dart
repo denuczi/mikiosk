@@ -6,8 +6,8 @@ import '../../../../core/domain/quantity.dart';
 import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/sale_return.dart';
-import '../../domain/sale_payments.dart';
-import 'payment_kind_label.dart';
+import '../sale_return_selection.dart';
+import 'sale_return_review.dart';
 
 String saleReturnError(AppLocalizations l10n, Object error) {
   if (error is SaleReturnException) {
@@ -54,9 +54,10 @@ final class SaleReturnDialog extends StatefulWidget {
 }
 
 final class _SaleReturnDialogState extends State<SaleReturnDialog> {
-  final _selected = <int>{};
-  final _quantities = <int, String>{};
-  final _restock = <int, bool>{};
+  late final _selection = SaleReturnSelection(
+    widget.state,
+    cancellation: _cancelSale && widget.attempt == null,
+  );
   final _reason = TextEditingController();
   late final String _id = widget.attempt?.id ?? widget.repository.newId();
   SaleReturnPlan? _plan;
@@ -77,10 +78,6 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
       _prepared = true;
       _confirmed = attempt.confirmed;
       _attempted = attempt.confirmed;
-    } else if (_cancelSale) {
-      for (var i = 0; i < widget.state.sale.quote.lines.length; i++) {
-        if (widget.state.remaining(i) > 0) _selected.add(i);
-      }
     }
   }
 
@@ -90,66 +87,13 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
     super.dispose();
   }
 
-  String _quantity(int i) =>
-      _quantities[i] ??
-      ExactQuantity(
-        widget.state.remaining(i),
-        widget.state.sale.quote.lines[i].unit,
-      ).toDecimalString();
-
-  int? _selectedTotalMinor() {
-    if (_selected.isEmpty) return null;
-    var total = 0;
-    try {
-      for (final i in _selected) {
-        final line = widget.state.sale.quote.lines[i];
-        final quantity = ExactQuantity.parse(_quantity(i), line.unit).steps;
-        if (quantity <= 0 || quantity > widget.state.remaining(i)) {
-          return null;
-        }
-        final amounts = ReturnAllocation.lineAmounts(
-          line,
-          widget.state.progress[i]?.quantity ?? 0,
-          quantity,
-        );
-        total += amounts.netMinor + amounts.taxMinor;
-      }
-      return total;
-    } on FormatException {
-      return null;
-    } on RangeError {
-      return null;
-    } on SaleReturnException {
-      return null;
-    }
-  }
-
   Future<void> _preview() async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context)!;
     try {
-      if (_selected.isEmpty || _selected.any((i) => !_restock.containsKey(i))) {
-        throw const SaleReturnException(SaleReturnFailure.invalidSelection);
-      }
-      final total = _selectedTotalMinor();
-      if (total == null) {
-        throw const SaleReturnException(SaleReturnFailure.invalidSelection);
-      }
-      final maximum = widget.maximumRefundMinor;
-      if (maximum != null && total > maximum) {
-        throw const SaleReturnException(SaleReturnFailure.insufficientCash);
-      }
-      final selections = [
-        for (final i in _selected)
-          (
-            position: i,
-            quantity: ExactQuantity.parse(
-              _quantity(i),
-              widget.state.sale.quote.lines[i].unit,
-            ).steps,
-            restock: _restock[i]!,
-          ),
-      ];
+      final selections = _selection.validatedSelections(
+        maximumRefundMinor: widget.maximumRefundMinor,
+      );
       setState(() {
         _busy = true;
         _error = null;
@@ -212,36 +156,34 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
   }
 
   Future<void> _abandon() async {
+    if (_busy || !_prepared || _attempted) return;
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.returnAbandon),
-        content: Text(l10n.returnAbandonHelp),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.returnNoMoney),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
     setState(() => _busy = true);
     try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(l10n.returnAbandon),
+          content: Text(l10n.returnAbandonHelp),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.returnNoMoney),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
       await widget.repository.abandon(_id, noRefundMade: true);
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = saleReturnError(l10n, error);
-        });
-      }
+      if (mounted) setState(() => _error = saleReturnError(l10n, error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -276,14 +218,8 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
     }
   }
 
-  void _selectAll(bool selected) => setState(() {
-    _selected.clear();
-    if (selected) {
-      for (var i = 0; i < widget.state.sale.quote.lines.length; i++) {
-        if (widget.state.remaining(i) > 0) _selected.add(i);
-      }
-    }
-  });
+  void _selectAll(bool selected) =>
+      setState(() => _selection.selectAll(selected));
 
   @override
   Widget build(BuildContext context) {
@@ -291,11 +227,11 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
     final theme = Theme.of(context);
     final money = MoneyDisplay.of(context);
     final plan = _plan;
-    final total = plan == null ? _selectedTotalMinor() : null;
+    final total = plan == null ? _selection.totalMinor() : null;
     final maximum = widget.maximumRefundMinor;
     final overLimit = maximum != null && total != null && total > maximum;
     final selectionReady =
-        total != null && !overLimit && _selected.every(_restock.containsKey);
+        total != null && !overLimit && _selection.hasStockDestinations;
     final header = _header(context, plan);
     final footer = _footer(context, plan, total, selectionReady, overLimit);
     final lines = widget.state.sale.quote.lines;
@@ -309,7 +245,14 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
         return _selectionRow(context, index - 1);
       }
       if (index == 0) {
-        return _reviewSummary(context, plan);
+        return SaleReturnReview(
+          plan: plan,
+          prepared: _prepared,
+          confirmed: _confirmed,
+          onConfirmed: _busy || _attempted
+              ? null
+              : (value) => setState(() => _confirmed = value ?? false),
+        );
       }
       if (index == plan.lines.length + 1) {
         return _reasonSection(context);
@@ -321,7 +264,7 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ReturnValueRow(
+            ReturnValueRow(
               label: original.name,
               value: money.formatWithCode(
                 Money(line.netMinor + line.taxMinor, plan.currency),
@@ -464,23 +407,15 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
                 child: Text(l10n.returnClear),
               ),
             TextButton(
-              onPressed: _busy || _selected.isEmpty
+              onPressed: _busy || !_selection.hasSelection
                   ? null
-                  : () => setState(() {
-                      for (final i in _selected) {
-                        _restock[i] = true;
-                      }
-                    }),
+                  : () => setState(() => _selection.restockSelected(true)),
               child: Text(l10n.returnRestockAll),
             ),
             TextButton(
-              onPressed: _busy || _selected.isEmpty
+              onPressed: _busy || !_selection.hasSelection
                   ? null
-                  : () => setState(() {
-                      for (final i in _selected) {
-                        _restock[i] = false;
-                      }
-                    }),
+                  : () => setState(() => _selection.restockSelected(false)),
               child: Text(l10n.returnDiscardAll),
             ),
           ],
@@ -495,7 +430,7 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
     final theme = Theme.of(context);
     final line = widget.state.sale.quote.lines[i];
     final remaining = widget.state.remaining(i);
-    final selected = _selected.contains(i);
+    final selected = _selection.contains(i);
     final money = MoneyDisplay.of(context);
     return Column(
       key: ValueKey(i),
@@ -507,13 +442,8 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
           value: selected,
           onChanged: _busy || _cancelSale || remaining == 0
               ? null
-              : (value) => setState(() {
-                  if (value == true) {
-                    _selected.add(i);
-                  } else {
-                    _selected.remove(i);
-                  }
-                }),
+              : (value) =>
+                    setState(() => _selection.setSelected(i, value == true)),
           title: Text(line.name, style: theme.textTheme.titleSmall),
           subtitle: Text(
             '${l10n.returnRemaining}: ${remaining == 0 ? '0' : ExactQuantity(remaining, line.unit).display} · ${money.formatWithCode(line.total)}',
@@ -531,13 +461,13 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
                   constraints: const BoxConstraints(maxWidth: 220),
                   child: TextFormField(
                     key: ValueKey('return-quantity-$i'),
-                    initialValue: _quantity(i),
+                    initialValue: _selection.quantity(i),
                     enabled: !_busy && !_cancelSale,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
                     onChanged: (value) =>
-                        setState(() => _quantities[i] = value),
+                        setState(() => _selection.setQuantity(i, value)),
                     decoration: InputDecoration(hintText: l10n.returnQuantity),
                   ),
                 ),
@@ -553,17 +483,19 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
                   children: [
                     ChoiceChip(
                       label: Text(l10n.returnRestock),
-                      selected: _restock[i] == true,
+                      selected: _selection.restock(i) == true,
                       onSelected: _busy
                           ? null
-                          : (_) => setState(() => _restock[i] = true),
+                          : (_) =>
+                                setState(() => _selection.setRestock(i, true)),
                     ),
                     ChoiceChip(
                       label: Text(l10n.returnNoRestock),
-                      selected: _restock[i] == false,
+                      selected: _selection.restock(i) == false,
                       onSelected: _busy
                           ? null
-                          : (_) => setState(() => _restock[i] = false),
+                          : (_) =>
+                                setState(() => _selection.setRestock(i, false)),
                     ),
                   ],
                 ),
@@ -571,98 +503,6 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
             ),
           ),
         const Divider(height: 1),
-      ],
-    );
-  }
-
-  Widget _reviewSummary(BuildContext context, SaleReturnPlan plan) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final money = MoneyDisplay.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          color: theme.colorScheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.returnTotal,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  money.formatWithCode(plan.total),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (plan.tenders.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.returnPaymentHeading,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  for (final tender in plan.tenders)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _ReturnValueRow(
-                        label: paymentKindLabel(l10n, tender.kind),
-                        value: money.formatWithCode(
-                          Money(tender.minor, plan.currency),
-                        ),
-                      ),
-                    ),
-                  if (plan.cashSessionId != null)
-                    Text(
-                      '${l10n.returnCashSession} #${plan.cashSessionId}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  if (plan.tenders.length > 1) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.returnPaymentOrder,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          ),
-        ),
-        if (_prepared) ...[
-          const SizedBox(height: 16),
-          _refundNotice(context, plan),
-        ] else if (plan.tenders.any(
-          (tender) => tender.kind != PaymentKind.cash,
-        )) ...[
-          const SizedBox(height: 12),
-          Text(l10n.returnExternalHint, style: theme.textTheme.bodyMedium),
-        ],
-        const SizedBox(height: 20),
-        Text(
-          '${l10n.returnSelectedLines} (${plan.lines.length})',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
       ],
     );
   }
@@ -696,62 +536,6 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
     );
   }
 
-  Widget _refundNotice(BuildContext context, SaleReturnPlan plan) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final external = plan.tenders.any(
-      (tender) => tender.kind != PaymentKind.cash,
-    );
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 20,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.returnConfirmationHeading,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.returnPreparedHelp, style: theme.textTheme.bodyMedium),
-            if (external) ...[
-              const SizedBox(height: 8),
-              Text(l10n.returnExternalHint, style: theme.textTheme.bodyMedium),
-            ],
-            const SizedBox(height: 8),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _confirmed,
-              onChanged: _busy || _attempted
-                  ? null
-                  : (value) => setState(() => _confirmed = value ?? false),
-              title: Text(l10n.returnConfirmPaid),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _footer(
     BuildContext context,
     SaleReturnPlan? plan,
@@ -771,7 +555,7 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (plan == null && total != null) ...[
-            _ReturnValueRow(
+            ReturnValueRow(
               label: l10n.returnTotal,
               value: money.formatWithCode(Money(total, currency)),
             ),
@@ -788,7 +572,7 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
               ),
             ),
           if (plan == null &&
-              _selected.isNotEmpty &&
+              _selection.hasSelection &&
               !selectionReady &&
               !overLimit)
             Padding(
@@ -872,64 +656,6 @@ final class _SaleReturnDialogState extends State<SaleReturnDialog> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Keep values aligned to the trailing edge while allowing both columns to wrap.
-/// On very narrow layouts, use a stacked row rather than truncating money.
-final class _ReturnValueRow extends StatelessWidget {
-  const _ReturnValueRow({
-    required this.label,
-    required this.value,
-    this.subtitle,
-  });
-  final String label;
-  final String value;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final detail = subtitle;
-    final leading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: theme.textTheme.titleSmall),
-        if (detail != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            detail,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
-    );
-    final amount = Text(
-      value,
-      textAlign: TextAlign.end,
-      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth <
-            330 * MediaQuery.textScalerOf(context).scale(1)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [leading, const SizedBox(height: 6), amount],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: leading),
-            const SizedBox(width: 12),
-            Expanded(flex: 2, child: amount),
-          ],
-        );
-      },
     );
   }
 }
