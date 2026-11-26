@@ -9,14 +9,23 @@ import '../domain/purchase.dart';
 import 'purchase_dialog.dart';
 import 'supplier_dialog.dart';
 
+final class PurchasesViewState {
+  bool _history = false;
+  bool _archived = false;
+  int _offset = 0;
+  String _search = '';
+}
+
 final class PurchasesScreen extends StatefulWidget {
   const PurchasesScreen({
     required this.repository,
     required this.currency,
+    this.viewState,
     super.key,
   });
   final PurchaseRepository repository;
   final Currency currency;
+  final PurchasesViewState? viewState;
   @override
   State<PurchasesScreen> createState() => _PurchasesScreenState();
 }
@@ -34,6 +43,14 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
   @override
   void initState() {
     super.initState();
+    final state = widget.viewState;
+    if (state != null) {
+      _history = state._history;
+      _archived = state._archived;
+      _search = state._search.trim();
+      _controller.text = state._search;
+      _offset = state._offset;
+    }
     _load();
   }
 
@@ -49,6 +66,15 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    final state = widget.viewState;
+    if (state != null) {
+      state._history = _history;
+      state._archived = _archived;
+      state._search = _controller.text;
+      state._offset = _history || _controller.text.trim() == _search
+          ? _offset
+          : 0;
+    }
     _controller.dispose();
     super.dispose();
   }

@@ -12,16 +12,24 @@ import 'inventory_format.dart';
 import 'inventory_list_layout.dart';
 import 'inventory_movement_row.dart';
 
+final class InventoryHistoryViewState {
+  String _search = '';
+  InventoryMovementKind? _kind;
+  DateTimeRange? _dates;
+}
+
 final class InventoryHistoryView extends ConsumerStatefulWidget {
   const InventoryHistoryView({
     this.productId,
     this.productName,
     this.onClearProduct,
+    this.viewState,
     super.key,
   });
   final String? productId;
   final String? productName;
   final VoidCallback? onClearProduct;
+  final InventoryHistoryViewState? viewState;
 
   @override
   ConsumerState<InventoryHistoryView> createState() =>
@@ -35,9 +43,16 @@ final class _InventoryHistoryViewState
   final _scroll = ScrollController();
   final _cursors = <int?>[null];
   Timer? _debounce;
-  String _term = '';
-  InventoryMovementKind? _kind;
-  DateTimeRange? _dates;
+  late String _term = widget.viewState?._search.trim() ?? '';
+  late InventoryMovementKind? _kind = widget.viewState?._kind;
+  late DateTimeRange? _dates = widget.viewState?._dates;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = widget.viewState?._search ?? '';
+  }
+
   late Future<List<InventoryMovement>> _page = _load();
 
   Future<List<InventoryMovement>> _load() => ref
@@ -104,6 +119,12 @@ final class _InventoryHistoryViewState
   @override
   void dispose() {
     _debounce?.cancel();
+    final state = widget.viewState;
+    if (state != null) {
+      state._search = _search.text;
+      state._kind = _kind;
+      state._dates = _dates;
+    }
     _search.dispose();
     _scroll.dispose();
     super.dispose();

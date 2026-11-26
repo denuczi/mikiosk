@@ -198,7 +198,11 @@ final class FinancialBarChart extends StatelessWidget {
               return chart;
             }
             return SingleChildScrollView(
-              key: ValueKey(points.length),
+              // Keep horizontal offsets separate from the enclosing page and
+              // reset to the newest period for a new series length.
+              key: PageStorageKey<String>(
+                'financial-chart-horizontal-${points.length}',
+              ),
               scrollDirection: Axis.horizontal,
               reverse: true,
               child: chart,
@@ -208,6 +212,9 @@ final class FinancialBarChart extends StatelessWidget {
         // The exact data and period navigation remain keyboard accessible and do
         // not depend on hovering a chart or hitting a zero-height bar.
         ExpansionTile(
+          // ExpansionTile stores a bool in PageStorage; the enclosing page
+          // and horizontal chart store double offsets under different keys.
+          key: const PageStorageKey<String>('financial-chart-values'),
           title: Text(valuesLabel),
           tilePadding: EdgeInsets.zero,
           children: [

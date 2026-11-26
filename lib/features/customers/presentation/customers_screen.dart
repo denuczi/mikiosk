@@ -372,6 +372,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                         ),
                         const SizedBox(height: 10),
                         Expanded(
+                          key: const PageStorageKey<String>('customers-scroll'),
                           child: ListView.separated(
                             key: ValueKey(query),
                             itemCount: page.items.length,

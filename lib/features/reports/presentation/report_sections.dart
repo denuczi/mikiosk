@@ -331,6 +331,7 @@ final class SalesReportDetails extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         ExpansionTile(
+          key: const PageStorageKey<String>('report-calculation-details'),
           tilePadding: EdgeInsets.zero,
           title: Text(l.reportCalculationDetails),
           children: [

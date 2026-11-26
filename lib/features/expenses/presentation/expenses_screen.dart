@@ -22,14 +22,25 @@ final class _ExpenseMetadata {
   final List<Currency> currencies;
 }
 
+final class ExpensesViewState {
+  HistoryFilterViewState filters = HistoryFilterViewState();
+  Currency? _baseCurrency, _currency;
+  int? _category;
+  PaymentKind? _payment;
+  ExpenseStatus _status = ExpenseStatus.all;
+  ExpenseTrendPeriod _period = ExpenseTrendPeriod.sixMonths;
+}
+
 final class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({
     required this.repository,
     required this.currency,
+    this.viewState,
     super.key,
   });
   final ExpenseRepository repository;
   final Currency currency;
+  final ExpensesViewState? viewState;
   @override
   State<ExpensesScreen> createState() => _ExpensesScreenState();
 }
@@ -37,16 +48,18 @@ final class ExpensesScreen extends StatefulWidget {
 final class _ExpensesScreenState extends State<ExpensesScreen> {
   GlobalKey<HistoryFilterToolbarState> _toolbar =
       GlobalKey<HistoryFilterToolbarState>();
-  late Currency _currency = widget.currency;
-  HistoryDateBounds _bounds = historyDateBounds(
-    HistoryPeriod.thisMonth,
-    DateTime.now(),
-  );
-  String _search = '';
-  int? _category;
-  PaymentKind? _payment;
-  ExpenseStatus _status = ExpenseStatus.all;
-  ExpenseTrendPeriod _period = ExpenseTrendPeriod.sixMonths;
+  late Currency _currency = widget.viewState?._baseCurrency == widget.currency
+      ? widget.viewState?._currency ?? widget.currency
+      : widget.currency;
+  late HistoryDateBounds _bounds =
+      widget.viewState?.filters.bounds(HistoryPeriod.thisMonth) ??
+      historyDateBounds(HistoryPeriod.thisMonth, DateTime.now());
+  late String _search = widget.viewState?.filters.search ?? '';
+  late int? _category = widget.viewState?._category;
+  late PaymentKind? _payment = widget.viewState?._payment;
+  late ExpenseStatus _status = widget.viewState?._status ?? ExpenseStatus.all;
+  late ExpenseTrendPeriod _period =
+      widget.viewState?._period ?? ExpenseTrendPeriod.sixMonths;
   int? _before;
   final _previous = <int?>[];
   late Future<_ExpenseMetadata> _metadata = _loadMetadata();
@@ -118,6 +131,8 @@ final class _ExpensesScreenState extends State<ExpensesScreen> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.currency != widget.currency) {
       _toolbar = GlobalKey<HistoryFilterToolbarState>();
+      final state = widget.viewState;
+      if (state != null) state.filters = HistoryFilterViewState();
       _currency = widget.currency;
       _search = '';
       _bounds = historyDateBounds(HistoryPeriod.thisMonth, DateTime.now());
@@ -130,6 +145,20 @@ final class _ExpensesScreenState extends State<ExpensesScreen> {
       _actionError = null;
       _lastMetadata = null;
     }
+  }
+
+  @override
+  void dispose() {
+    final state = widget.viewState;
+    if (state != null) {
+      state._baseCurrency = widget.currency;
+      state._currency = _currency;
+      state._category = _category;
+      state._payment = _payment;
+      state._status = _status;
+      state._period = _period;
+    }
+    super.dispose();
   }
 
   Future<void> _refresh({bool clearError = true}) async {
@@ -369,6 +398,7 @@ final class _ExpensesScreenState extends State<ExpensesScreen> {
                 ),
               Expanded(
                 child: ListView(
+                  key: const PageStorageKey<String>('expenses-scroll'),
                   children: [
                     if (!categories.any((c) => !c.archived)) ...[
                       ExpenseSurface(
@@ -394,6 +424,7 @@ final class _ExpensesScreenState extends State<ExpensesScreen> {
                     HistoryFilterToolbar(
                       key: _toolbar,
                       keyPrefix: 'expense-history',
+                      viewState: widget.viewState?.filters,
                       initialPeriod: HistoryPeriod.thisMonth,
                       searchHint: l10n.expenseSearch,
                       onReset: () {

@@ -62,4 +62,86 @@ void main() {
       }
     },
   );
+
+  testWidgets('chart storage does not overwrite the enclosing scroll offset', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(500, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bucket = PageStorageBucket();
+    final outer = ScrollController();
+    addTearDown(outer.dispose);
+
+    Widget screen(int count) => MaterialApp(
+      home: Scaffold(
+        body: PageStorage(
+          bucket: bucket,
+          child: ListView(
+            key: const PageStorageKey<String>('test-page-scroll'),
+            controller: outer,
+            children: [
+              const SizedBox(height: 80),
+              if (count > 0)
+                FinancialBarChart(
+                  key: ValueKey(count),
+                  points: [
+                    for (var i = 0; i < count; i++)
+                      FinancialBarPoint('Month ${i + 1}', Money(100, usd)),
+                  ],
+                  valuesLabel: 'Exact values',
+                ),
+              const SizedBox(height: 800),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(screen(12));
+    await tester.pumpAndSettle();
+    outer.jumpTo(48);
+    await tester.pumpAndSettle();
+
+    // Changing the period can remount the chart after the page saves its
+    // vertical offset. The old implementation read that double as a bool.
+    await tester.pumpWidget(screen(18));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final horizontal = find.descendant(
+      of: find.byType(FinancialBarChart),
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(horizontal).position;
+    expect(position.pixels, 0);
+    position.jumpTo(60);
+    await tester.pumpAndSettle();
+    expect(outer.offset, 48);
+    final page = find.byKey(const PageStorageKey<String>('test-page-scroll'));
+    expect(bucket.readState(tester.element(page)), 48.0);
+
+    await tester.tap(find.text('Exact values'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(bucket.readState(tester.element(page)), isA<double>());
+    expect(
+      bucket.readState(tester.element(find.byType(ExpansionTile))),
+      isTrue,
+    );
+
+    // Verify independent restoration after the chart is unmounted.
+    await tester.pumpWidget(screen(0));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(screen(18));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.state<ScrollableState>(horizontal).position.pixels, 60);
+    expect(
+      find.descendant(
+        of: find.byType(ExpansionTile),
+        matching: find.text('Month 18'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

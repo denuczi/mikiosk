@@ -18,6 +18,13 @@ const _pageSize = 50;
 
 enum _ReturnDestination { cash, settings, pos }
 
+final class SalesHistoryViewState {
+  final filters = HistoryFilterViewState();
+  SaleHistoryFilter? _scope;
+  SaleHistoryCursor? _before;
+  List<SaleHistoryCursor?> _previous = const [];
+}
+
 /// The cursor, not the complete ledger, is retained between pages.
 final class SalesHistoryScreen extends ConsumerStatefulWidget {
   const SalesHistoryScreen({
@@ -34,7 +41,7 @@ final class SalesHistoryScreen extends ConsumerStatefulWidget {
   final String storeId;
   final String? customerId;
   final String? customerName;
-  final HistoryFilterViewState? viewState;
+  final SalesHistoryViewState? viewState;
   final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
   final void Function(SaleHistoryFilter filter, String? customerId)?
   onOpenTotals;
@@ -50,7 +57,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   late SaleHistoryFilter _filter = _initialFilter();
 
   SaleHistoryFilter _initialFilter() {
-    final state = widget.viewState;
+    final state = widget.viewState?.filters;
     if (state == null) return const SaleHistoryFilter();
     final bounds = state.bounds(HistoryPeriod.all);
     return SaleHistoryFilter(
@@ -58,6 +65,32 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
       fromUtcMs: bounds.fromUtcMs,
       untilUtcMs: bounds.untilUtcMs,
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final state = widget.viewState;
+    final scope = state?._scope;
+    if (state != null &&
+        scope != null &&
+        scope.idPrefix == _filter.idPrefix &&
+        scope.fromUtcMs == _filter.fromUtcMs &&
+        scope.untilUtcMs == _filter.untilUtcMs) {
+      _before = state._before;
+      _previous.addAll(state._previous);
+    }
+  }
+
+  @override
+  void dispose() {
+    final state = widget.viewState;
+    if (state != null) {
+      state._scope = _filter;
+      state._before = _before;
+      state._previous = List.of(_previous);
+    }
+    super.dispose();
   }
 
   late Future<List<SaleHistoryEntry>> _page = _load();
@@ -237,7 +270,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           SalesHistoryFilters(
             onChanged: _applyFilter,
             toolbarKey: _historyToolbar,
-            viewState: widget.viewState,
+            viewState: widget.viewState?.filters,
           ),
           if (widget.onOpenTotals != null &&
               access.allows(AccessAction.readProfitability))
@@ -281,6 +314,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
+                      key: const PageStorageKey<String>('history-scroll'),
                       child: visible.isEmpty
                           ? Center(
                               child: Text(

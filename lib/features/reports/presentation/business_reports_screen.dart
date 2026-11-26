@@ -21,6 +21,7 @@ final class BusinessReportViewState {
   _ReportView _view = _ReportView.overview;
   ReportTrend _period = ReportTrend.sixMonths;
   _TrendMetric _metric = _TrendMetric.revenue;
+  Currency? _baseCurrency, _currency;
 }
 
 final class BusinessReportsScreen extends StatefulWidget {
@@ -44,7 +45,9 @@ final class BusinessReportsScreen extends StatefulWidget {
 final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
   final _toolbar = GlobalKey<HistoryFilterToolbarState>();
   final _scroll = ScrollController();
-  late Currency _currency = widget.currency;
+  late Currency _currency = widget.viewState?._baseCurrency == widget.currency
+      ? widget.viewState?._currency ?? widget.currency
+      : widget.currency;
   late HistoryDateBounds _bounds =
       widget.viewState?.filters.bounds(HistoryPeriod.thisMonth) ??
       historyDateBounds(HistoryPeriod.thisMonth, DateTime.now());
@@ -76,6 +79,8 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
       state._view = _view;
       state._period = _period;
       state._metric = _metric;
+      state._baseCurrency = widget.currency;
+      state._currency = _currency;
     }
     _currencyRequest?.cancel();
     _reportRequest?.cancel();
@@ -181,6 +186,7 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
               controller: _scroll,
               thumbVisibility: true,
               child: SingleChildScrollView(
+                key: const PageStorageKey<String>('reports-scroll'),
                 controller: _scroll,
                 padding: const EdgeInsets.only(right: 8, bottom: 12),
                 child: Column(

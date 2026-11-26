@@ -13,17 +13,38 @@ import 'inventory_stock_row.dart';
 import 'inventory_history_view.dart';
 import 'stock_change_dialog.dart';
 
+final class InventoryViewState {
+  bool _history = false;
+  String? _productId, _productName;
+  String _search = '';
+  int _offset = 0;
+  CatalogPageScope _scope = CatalogPageScope.live;
+  final historyFilters = InventoryHistoryViewState();
+}
+
 final class InventoryScreen extends StatefulWidget {
-  const InventoryScreen({required this.deviceId, super.key});
+  const InventoryScreen({required this.deviceId, this.viewState, super.key});
   final String deviceId;
+  final InventoryViewState? viewState;
 
   @override
   State<InventoryScreen> createState() => _InventoryScreenState();
 }
 
 final class _InventoryScreenState extends State<InventoryScreen> {
-  bool _history = false;
-  CatalogItem? _product;
+  late final InventoryViewState _view =
+      widget.viewState ?? InventoryViewState();
+  late bool _history = _view._history;
+  late String? _productId = _view._productId;
+  late String? _productName = _view._productName;
+
+  @override
+  void dispose() {
+    _view._history = _history;
+    _view._productId = _productId;
+    _view._productName = _productName;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +66,8 @@ final class _InventoryScreenState extends State<InventoryScreen> {
             if (selected) {
               setState(() {
                 _history = false;
-                _product = null;
+                _productId = null;
+                _productName = null;
               });
             }
           },
@@ -58,7 +80,8 @@ final class _InventoryScreenState extends State<InventoryScreen> {
             if (selected) {
               setState(() {
                 _history = true;
-                _product = null;
+                _productId = null;
+                _productName = null;
               });
             }
           },
@@ -94,15 +117,21 @@ final class _InventoryScreenState extends State<InventoryScreen> {
           Expanded(
             child: _history
                 ? InventoryHistoryView(
-                    key: ValueKey(_product?.id),
-                    productId: _product?.id,
-                    productName: _product?.name,
-                    onClearProduct: () => setState(() => _product = null),
+                    key: ValueKey(_productId),
+                    productId: _productId,
+                    productName: _productName,
+                    viewState: _view.historyFilters,
+                    onClearProduct: () => setState(() {
+                      _productId = null;
+                      _productName = null;
+                    }),
                   )
                 : _StockView(
                     deviceId: widget.deviceId,
+                    viewState: _view,
                     onHistory: (item) => setState(() {
-                      _product = item;
+                      _productId = item.id;
+                      _productName = item.name;
                       _history = true;
                     }),
                   ),
@@ -114,9 +143,14 @@ final class _InventoryScreenState extends State<InventoryScreen> {
 }
 
 final class _StockView extends ConsumerStatefulWidget {
-  const _StockView({required this.deviceId, required this.onHistory});
+  const _StockView({
+    required this.deviceId,
+    required this.onHistory,
+    required this.viewState,
+  });
   final String deviceId;
   final ValueChanged<CatalogItem> onHistory;
+  final InventoryViewState viewState;
 
   @override
   ConsumerState<_StockView> createState() => _StockViewState();
@@ -127,9 +161,15 @@ final class _StockViewState extends ConsumerState<_StockView> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   Timer? _debounce;
-  String _term = '';
-  int _offset = 0;
-  CatalogPageScope _scope = CatalogPageScope.live;
+  late String _term = widget.viewState._search.trim();
+  late int _offset = widget.viewState._offset;
+  late CatalogPageScope _scope = widget.viewState._scope;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.text = widget.viewState._search;
+  }
 
   void _setScope(CatalogPageScope scope) {
     _debounce?.cancel();
@@ -162,6 +202,9 @@ final class _StockViewState extends ConsumerState<_StockView> {
   @override
   void dispose() {
     _debounce?.cancel();
+    widget.viewState._search = _search.text;
+    widget.viewState._offset = _search.text.trim() == _term ? _offset : 0;
+    widget.viewState._scope = _scope;
     _search.dispose();
     _scroll.dispose();
     super.dispose();

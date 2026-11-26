@@ -5,7 +5,7 @@ import '../../../app/providers.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/catalog_models.dart';
 import 'catalog_archive_dialogs.dart';
-import 'product_editor_dialog.dart';
+import 'category_editor_dialog.dart';
 
 /// Category administration is a separate view, not hundreds of horizontal
 /// filter tabs. Products retain category IDs when names are edited.

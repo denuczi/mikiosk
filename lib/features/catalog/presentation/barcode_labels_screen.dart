@@ -23,10 +23,23 @@ import '../domain/catalog_models.dart';
 import 'widgets/label_print_settings.dart';
 import 'widgets/label_product_selection.dart';
 
+final class BarcodeLabelsViewState {
+  String _search = '';
+  int _offset = 0;
+  LabelPaper _paper = LabelPaper.a4;
+  String _width = '70', _height = '40', _margin = '8', _gap = '3', _first = '1';
+  String _verticalMargin = '8', _verticalGap = '3';
+  bool _showName = true,
+      _showStore = false,
+      _showPrice = false,
+      _showUnit = false;
+}
+
 /// Independent print job. No cart, checkout or inventory mutation is involved.
 final class BarcodeLabelsScreen extends ConsumerStatefulWidget {
-  const BarcodeLabelsScreen({required this.store, super.key});
+  const BarcodeLabelsScreen({required this.store, this.viewState, super.key});
   final StoreConfiguration store;
+  final BarcodeLabelsViewState? viewState;
 
   @override
   ConsumerState<BarcodeLabelsScreen> createState() =>
@@ -52,8 +65,47 @@ final class _BarcodeLabelsScreenState
       _showUnit = false;
 
   @override
+  void initState() {
+    super.initState();
+    final state = widget.viewState;
+    if (state == null) return;
+    _search.text = state._search;
+    _query = state._search.trim();
+    _offset = state._offset;
+    _paper = state._paper;
+    _width = state._width;
+    _height = state._height;
+    _margin = state._margin;
+    _gap = state._gap;
+    _first = state._first;
+    _verticalMargin = state._verticalMargin;
+    _verticalGap = state._verticalGap;
+    _showName = state._showName;
+    _showStore = state._showStore;
+    _showPrice = state._showPrice;
+    _showUnit = state._showUnit;
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
+    final state = widget.viewState;
+    if (state != null) {
+      state._search = _search.text;
+      state._offset = _search.text.trim() == _query ? _offset : 0;
+      state._paper = _paper;
+      state._width = _width;
+      state._height = _height;
+      state._margin = _margin;
+      state._gap = _gap;
+      state._first = _first;
+      state._verticalMargin = _verticalMargin;
+      state._verticalGap = _verticalGap;
+      state._showName = _showName;
+      state._showStore = _showStore;
+      state._showPrice = _showPrice;
+      state._showUnit = _showUnit;
+    }
     _search.dispose();
     super.dispose();
   }

@@ -201,4 +201,54 @@ void main() {
       expect(repo.requests.last.check, throwsA(isA<ReportRequestCancelled>()));
     },
   );
+
+  testWidgets('report breakdown and chart keep independent page storage', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final currency = Currency('USD', 2);
+    final repo = _Reports(currency);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BusinessReportsScreen(
+            repository: repo,
+            currency: currency,
+            onOpenHistory: () {},
+            onOpenInventory: () {},
+            onOpenCustomers: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final sales = find.widgetWithText(ChoiceChip, 'Sales and profitability');
+    await tester.tap(sales);
+    await tester.pumpAndSettle();
+    final chartValues = find.descendant(
+      of: find.byType(FinancialBarChart),
+      matching: find.byType(ExpansionTile),
+    );
+    final breakdown = find.widgetWithText(
+      ExpansionTile,
+      'View calculation breakdown',
+    );
+    await tester.ensureVisible(breakdown);
+    await tester.pumpAndSettle();
+    await tester.tap(breakdown);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final breakdownContext = tester.element(breakdown);
+    final bucket = PageStorage.of(breakdownContext);
+    expect(bucket.readState(breakdownContext), isTrue);
+    await tester.ensureVisible(chartValues);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(bucket.readState(tester.element(chartValues)), isNull);
+    expect(bucket.readState(breakdownContext), isTrue);
+  });
 }
