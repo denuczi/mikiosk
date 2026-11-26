@@ -252,7 +252,7 @@ void main() {
         expect(
           (await migrated.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          25,
+          migrated.schemaVersion,
         );
         expect(
           await migrated.customSelect('PRAGMA foreign_key_check').get(),
