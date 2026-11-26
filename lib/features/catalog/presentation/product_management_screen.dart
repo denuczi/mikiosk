@@ -19,6 +19,7 @@ import '../domain/catalog_models.dart';
 import '../domain/stock_quantity.dart';
 import '../../../app/design/pos_theme.dart';
 import 'catalog_archive_dialogs.dart';
+import 'bulk_catalog_dialog.dart';
 import 'category_management_screen.dart';
 import 'product_editor_dialog.dart';
 import 'widgets/product_selection_bar.dart';
@@ -205,6 +206,25 @@ final class _ProductManagementScreenState
       setState(_clearSelection);
       _focusSearch();
     }
+  }
+
+  Future<void> _openBulk({required bool importing}) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    final count = await showDialog<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => BulkCatalogDialog(importing: importing),
+    );
+    if (!mounted) return;
+    if (count != null) {
+      setState(() {
+        _clearSelection();
+        _offset = 0;
+      });
+      _notify('${l10n.bulkCompleted}: $count');
+    }
+    _focusSearch();
   }
 
   bool _busy = false;
@@ -422,7 +442,30 @@ final class _ProductManagementScreenState
                     label: Text(l10n.addProduct),
                   ),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('manage-bulk-prices'),
+                      onPressed: _busy
+                          ? null
+                          : () => _openBulk(importing: false),
+                      icon: const Icon(Icons.price_change_outlined),
+                      label: Text(l10n.bulkPriceTitle),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('manage-import-products'),
+                      onPressed: _busy
+                          ? null
+                          : () => _openBulk(importing: true),
+                      icon: const Icon(Icons.file_upload_outlined),
+                      label: Text(l10n.bulkImportTitle),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   key: const Key('manage-search'),
                   controller: _search,

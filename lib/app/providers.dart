@@ -8,6 +8,8 @@ import '../core/domain/money.dart';
 import '../core/presentation/pos_sound.dart';
 import '../features/app_settings/presentation/app_preferences_controller.dart';
 import '../features/catalog/data/drift_catalog_repository.dart';
+import '../features/catalog/data/drift_bulk_catalog_repository.dart';
+import '../features/catalog/domain/bulk_catalog.dart';
 import '../features/catalog/data/file_selector_product_image_picker.dart';
 import '../features/catalog/data/product_image_store.dart';
 import '../features/catalog/domain/barcode_labels.dart';
@@ -257,6 +259,44 @@ final catalogCommandsProvider = FutureProvider<CatalogCommands>((ref) async {
     deviceId: store.deviceId,
   );
 });
+
+final bulkCatalogRepositoryProvider =
+    FutureProvider.autoDispose<BulkCatalogRepository>((ref) async {
+      final database = ref.watch(appDatabaseProvider);
+      final packs = ref.watch(countryPackCatalogProvider);
+      final store = await ref.watch(storeConfigurationProvider.future);
+      if (store == null) throw StateError('The store must be configured first');
+      final currency = packs
+          .resolve(
+            store.countryPackId,
+            store.countryPackVersion,
+            store.currencyCode,
+          )
+          .currency;
+      const ids = UuidV7Generator();
+      const clock = SystemClock();
+      final catalog = DriftCatalogRepository(
+        database,
+        ids,
+        currencyEpoch: store.currencyEpoch,
+      );
+      final commands = CatalogCommands(
+        repository: catalog,
+        clock: clock,
+        ids: ids,
+        currency: currency,
+        deviceId: store.deviceId,
+      );
+      return DriftBulkCatalogRepository(
+        database,
+        catalog,
+        commands,
+        currency,
+        store.currencyEpoch,
+        store.deviceId,
+        clock,
+      );
+    });
 
 /// Drafts are stored separately from finalized sales and catalog records.
 final draftRepositoryProvider = Provider<DraftRepository>(

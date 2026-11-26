@@ -33,8 +33,11 @@ final class CatalogCommands {
   final Currency _currency;
   final String _deviceId;
 
+  CatalogItem prepareNewItem(ProductInput input) =>
+      _validate(input, id: _ids.next(), rowVersion: 1);
+
   Future<void> create(ProductInput input) async {
-    final item = _validate(input, id: _ids.next(), rowVersion: 1);
+    final item = prepareNewItem(input);
     await _repository.insertItem(
       item,
       deviceId: _deviceId,
