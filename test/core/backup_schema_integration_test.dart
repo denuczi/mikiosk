@@ -13,14 +13,28 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../support/customer_credit_migration_fixture.dart';
 
+// These tests create multiple real databases and verify backup files on disk.
+// Windows CI can take longer than the default 30 seconds under I/O contention.
+const _diskTimeout = Timeout(Duration(minutes: 2));
+
+Future<void> _withSandbox(
+  String prefix,
+  Future<void> Function(Directory sandbox) run,
+) async {
+  final sandbox = Directory.systemTemp.createTempSync(prefix);
+  try {
+    await run(sandbox);
+  } finally {
+    // Keep deletion in the same async chain as the database operations.
+    // A runner timeout must not launch an independent directory teardown.
+    sandbox.deleteSync(recursive: true);
+  }
+}
+
 void main() {
   test(
     'full Drift schema survives backup, restore and factory reset',
-    () async {
-      final sandbox = Directory.systemTemp.createTempSync(
-        'mikiosk-schema-backup-',
-      );
-      addTearDown(() => sandbox.deleteSync(recursive: true));
+    () => _withSandbox('mikiosk-schema-backup-', (sandbox) async {
       final root = Directory('${sandbox.path}/data')..createSync();
       AppDatabase open(Directory directory) =>
           AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
@@ -84,40 +98,46 @@ void main() {
       } finally {
         await fresh.close();
       }
-    },
+    }),
+    timeout: _diskTimeout,
   );
   for (final legacyVersion in [23, 24, 25, 26]) {
     test(
       'restore a verified v$legacyVersion backup into v27 without changing source',
-      () async {
-        final sandbox = Directory.systemTemp.createTempSync(
-          'mikiosk-v23-backup-',
+      () => _withSandbox('mikiosk-v$legacyVersion-backup-', (sandbox) async {
+        final elapsed = Stopwatch()..start();
+        void phase(String description) => printOnFailure(
+          'v$legacyVersion: ${elapsed.elapsedMilliseconds} ms — $description',
         );
-        addTearDown(() => sandbox.deleteSync(recursive: true));
         final source = Directory('${sandbox.path}/legacy')..createSync();
         final target = Directory('${sandbox.path}/current')..createSync();
         AppDatabase open(Directory directory) => AppDatabase(
           NativeDatabase(File('${directory.path}/mikiosk.sqlite')),
         );
+        phase('Creating legacy fixture');
         final legacy = open(source);
-        await DriftStoreConfigurationRepository(
-          legacy,
-          access: const CommercialAccess.unprotected(),
-        ).create(
-          StoreConfiguration(
-            id: '59f819be-b15b-4717-b4b3-a09af110feba',
-            businessName: 'Legacy shop',
-            countryPackId: 'generic',
-            countryPackVersion: 1,
-            currencyCode: 'USD',
-            locale: 'en',
-            deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
-            createdAtUtcMs: 1000,
-            updatedAtUtcMs: 1000,
-            rowVersion: 1,
-          ),
-        );
-        await legacy.close();
+        try {
+          await DriftStoreConfigurationRepository(
+            legacy,
+            access: const CommercialAccess.unprotected(),
+          ).create(
+            StoreConfiguration(
+              id: '59f819be-b15b-4717-b4b3-a09af110feba',
+              businessName: 'Legacy shop',
+              countryPackId: 'generic',
+              countryPackVersion: 1,
+              currencyCode: 'USD',
+              locale: 'en',
+              deviceId: 'e6835951-c39a-4159-b593-c2e17ac6f8df',
+              createdAtUtcMs: 1000,
+              updatedAtUtcMs: 1000,
+              rowVersion: 1,
+            ),
+          );
+        } finally {
+          await legacy.close();
+        }
+        phase('Downgrading fixture schema');
         final raw = sqlite3.open('${source.path}/mikiosk.sqlite');
         try {
           for (final name in reportPerformanceIndexes.keys) {
@@ -139,15 +159,18 @@ void main() {
         } finally {
           raw.close();
         }
+        phase('Creating verified legacy backup');
         final backup = File('${sandbox.path}/legacy.mikiosk-backup');
         await BackupService(
           root: source,
           active: source,
           schemaVersion: legacyVersion,
         ).create(backup);
+        phase('Initializing current database');
         final current = open(target);
-        await current.customSelect('SELECT 1').get();
         try {
+          await current.customSelect('SELECT 1').get();
+          phase('Restoring and verifying backup');
           await BackupService(
             root: target,
             active: target,
@@ -156,6 +179,7 @@ void main() {
         } finally {
           await current.close();
         }
+        phase('Selecting restored storage generation');
         final selected = StorageGenerations(target).prepareStartup()!;
         final restored = open(selected);
         try {
@@ -199,6 +223,7 @@ void main() {
         } finally {
           await restored.close();
         }
+        phase('Verifying unchanged source');
         final original = sqlite3.open('${source.path}/mikiosk.sqlite');
         try {
           expect(
@@ -208,7 +233,9 @@ void main() {
         } finally {
           original.close();
         }
-      },
+        phase('Completed; cleaning temporary files');
+      }),
+      timeout: _diskTimeout,
     );
   }
 }
