@@ -48,7 +48,11 @@ final class DraftCart {
 
   Money get total => priceBreakdown.total;
 
-  DraftPriceBreakdown get priceBreakdown {
+  // Immutable snapshots can reuse their exact totals across validation, UI and
+  // serialization instead of recalculating every line for each consumer.
+  late final DraftPriceBreakdown priceBreakdown = _calculatePriceBreakdown();
+
+  DraftPriceBreakdown _calculatePriceBreakdown() {
     var subtotal = Money(0, currency);
     var lineDiscount = Money(0, currency);
     for (final line in lines.values) {
@@ -65,7 +69,11 @@ final class DraftCart {
     );
   }
 
-  DraftCart add(CatalogItem item) {
+  DraftCart add(CatalogItem item, {int? steps}) {
+    final increment = steps ?? item.unit.scale;
+    if (increment <= 0 || increment > 99999 * item.unit.scale) {
+      throw RangeError.range(increment, 1, 99999 * item.unit.scale, 'steps');
+    }
     if (!item.isActive) throw StateError('Inactive products cannot be added');
     if (item.price.currency != currency) {
       throw ArgumentError('Product currency does not match draft currency');
@@ -75,7 +83,7 @@ final class DraftCart {
       if (existing.unit != item.unit) {
         throw StateError('Product unit changed; remove and re-add the line');
       }
-      return withQuantity(item.id, existing.quantity + item.unit.scale);
+      return withQuantity(item.id, existing.quantity + increment);
     }
     return _checked({
       ...lines,
@@ -84,7 +92,7 @@ final class DraftCart {
         name: item.name,
         categoryId: item.categoryId,
         unitPrice: item.price,
-        quantity: item.unit.scale,
+        quantity: increment,
         unit: item.unit,
       ),
     });
@@ -199,9 +207,9 @@ final class DraftCartLine {
 
   ExactQuantity get exactQuantity => ExactQuantity(quantity, unit);
 
-  Money get gross => PricingMath.extendedPrice(unitPrice, exactQuantity);
+  late final Money gross = PricingMath.extendedPrice(unitPrice, exactQuantity);
 
-  Money get discountAmount => PricingMath.percentage(gross, discount);
+  late final Money discountAmount = PricingMath.percentage(gross, discount);
 
   Money get net => gross - discountAmount;
 

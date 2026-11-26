@@ -10,6 +10,7 @@ final class CatalogPager extends StatelessWidget {
     required this.total,
     required this.onPrevious,
     required this.onNext,
+    this.enabled = true,
     super.key,
   });
 
@@ -18,6 +19,7 @@ final class CatalogPager extends StatelessWidget {
   final int total;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +34,7 @@ final class CatalogPager extends StatelessWidget {
         children: [
           IconButton(
             key: const Key('catalog-page-previous'),
-            onPressed: offset > 0 ? onPrevious : null,
+            onPressed: enabled && offset > 0 ? onPrevious : null,
             tooltip: l10n.catalogPreviousPage,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
@@ -42,7 +44,7 @@ final class CatalogPager extends StatelessWidget {
           ),
           IconButton(
             key: const Key('catalog-page-next'),
-            onPressed: offset + limit < total ? onNext : null,
+            onPressed: enabled && offset + limit < total ? onNext : null,
             tooltip: l10n.catalogNextPage,
             icon: const Icon(Icons.chevron_right_rounded),
           ),

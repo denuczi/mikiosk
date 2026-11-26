@@ -151,6 +151,51 @@ void main() {
     expect((await repository.loadActive(storeId, currency))!.id, draftId);
   });
 
+  test(
+    'parked counts are store scoped and pages have stable ordering',
+    () async {
+      final first = await repository.saveActive(makeDraft());
+      await repository.park(first, 'First', 3000);
+      final second = await repository.saveActive(makeDraft(id: anotherId));
+      await repository.park(second, 'Second', 3000);
+      expect(await repository.countParked(storeId), 2);
+      expect(await repository.countParked('unknown-store'), 0);
+      final page1 = await repository.listParked(storeId, currency, limit: 1);
+      final page2 = await repository.listParked(
+        storeId,
+        currency,
+        offset: 1,
+        limit: 1,
+      );
+      expect(page1.single.id, draftId);
+      expect(page2.single.id, anotherId);
+      await expectLater(
+        repository.listParked(storeId, currency, limit: 101),
+        throwsArgumentError,
+      );
+      await repository.discard(page2.single);
+      expect(await repository.countParked(storeId), 1);
+    },
+  );
+
+  test('counting parked drafts does not deserialize corrupt snapshots', () async {
+    final first = await repository.saveActive(makeDraft());
+    await repository.park(first, 'Corrupt parked draft', 3000);
+    await db.customStatement(
+      'DROP TRIGGER currency_guard_saved_draft_records_update',
+    );
+    await db.customStatement(
+      "UPDATE saved_draft_records SET payload = '{bad_json' WHERE id = '$draftId'",
+    );
+    expect(await repository.countParked(storeId), 1);
+    expect(await repository.loadActive(storeId, currency), isNull);
+    await expectLater(
+      repository.listParked(storeId, currency),
+      throwsA(isA<DraftStorageException>()),
+    );
+    expect(await repository.countParked(storeId), 1);
+  });
+
   test('corrupt saved payload stops restoration without silently deleting it', () async {
     await repository.saveActive(makeDraft());
     final corrupt =

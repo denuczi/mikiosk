@@ -117,22 +117,23 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-/// Product images are copied into application-support storage. Cleanup is best
-/// effort and never blocks the catalog: a failed sweep must not hide products.
-final productImageStoreProvider = FutureProvider<ProductImageStore>((
-  ref,
-) async {
-  final database = ref.watch(appDatabaseProvider);
+/// The production host shares this initialization across session containers.
+/// Standalone widgets still obtain an independent store through this provider.
+final productImageStoreProvider = FutureProvider<ProductImageStore>(
+  (ref) => prepareProductImageStore(ref.watch(appDatabaseProvider)),
+);
+
+Future<ProductImageStore> prepareProductImageStore(AppDatabase database) async {
   final baseDirectory = await resolveAppStorageDirectory();
   final store = ProductImageStore(baseDirectory: baseDirectory);
   try {
-    // Only portable references are needed for recovery; avoid loading every
-    // product field into memory on startup.
     final rows = await database
         .customSelect(
           'SELECT DISTINCT image_path FROM catalog_products WHERE image_path IS NOT NULL',
         )
         .get();
+    // Include archived products. Finish cleanup before publishing the store so
+    // an import cannot race the snapshot. Storage changes require a restart.
     await store.sweepOrphans(
       rows
           .map((row) => row.readNullable<String>('image_path'))
@@ -140,11 +141,10 @@ final productImageStoreProvider = FutureProvider<ProductImageStore>((
           .toSet(),
     );
   } catch (_) {
-    // Keep product images available when recovery cannot inspect the database.
-    return store;
+    // Cleanup is best effort and must not hide otherwise usable images.
   }
   return store;
-});
+}
 
 final productImagePickerProvider = Provider<ProductImagePicker>(
   (ref) => const FileSelectorProductImagePicker(),
@@ -236,6 +236,12 @@ final inventoryStockRepositoryProvider = Provider<InventoryStockRepository>(
 final catalogStockLookupProvider =
     Provider<Future<CatalogItem?> Function(String)>(
       (ref) => ref.watch(catalogRepositoryProvider).findSellableById,
+    );
+
+/// Keep exact barcode lookups separate from debounced text searches.
+final catalogBarcodeLookupProvider =
+    Provider<Future<CatalogItem?> Function(String)>(
+      (ref) => ref.watch(catalogRepositoryProvider).findSellableByBarcode,
     );
 
 /// Family providers key subscriptions by filter and page; old pages are

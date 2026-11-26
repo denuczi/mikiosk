@@ -21,7 +21,7 @@ final class PosProductCard extends StatelessWidget {
 
   final CatalogItem item;
   final String? categoryName;
-  final VoidCallback onAdd;
+  final VoidCallback? onAdd;
 
   /// Allow the metadata and action row to grow with system text scaling.
   static double extent(BuildContext context) {

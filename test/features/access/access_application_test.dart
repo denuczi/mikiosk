@@ -17,6 +17,7 @@ import 'package:mikiosk/features/access/data/access_credentials.dart';
 import 'package:mikiosk/features/access/data/access_installation.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:mikiosk/features/access/presentation/access_screen.dart';
+import 'package:mikiosk/features/catalog/data/product_image_store.dart';
 import 'package:mikiosk/features/app_settings/presentation/app_preferences_controller.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:mikiosk/features/regional/domain/country_pack_catalog.dart';
@@ -49,6 +50,7 @@ void main() {
         preferences.dispose();
         root.deleteSync(recursive: true);
       });
+      var imagePreparations = 0;
       await tester.pumpWidget(
         AccessApplication(
           service: service,
@@ -56,6 +58,10 @@ void main() {
           preferences: preferences,
           catalog: catalog,
           startedAt: 0,
+          prepareImages: (_) async {
+            imagePreparations++;
+            return ProductImageStore(baseDirectory: root);
+          },
         ),
       );
       await tester.pumpAndSettle();
@@ -65,6 +71,9 @@ void main() {
         listen: false,
       );
       final oldScope = legacy.read(commercialAccessProvider);
+      expect(imagePreparations, 0);
+      final imageStore = await legacy.read(productImageStoreProvider.future);
+      expect(imagePreparations, 1);
       final controls = legacy.read(workspaceAccessControlsProvider)!;
       final controller = legacy.read(ownerApprovalControllerProvider)!;
       expect(oldScope.allows(AccessAction.sell), isTrue);
@@ -97,6 +106,11 @@ void main() {
         listen: false,
       );
       final ownerScope = ownerContainer.read(commercialAccessProvider);
+      expect(
+        await ownerContainer.read(productImageStoreProvider.future),
+        same(imageStore),
+      );
+      expect(imagePreparations, 1);
       expect(identical(legacy, ownerContainer), isFalse);
       expect(ownerScope.allows(AccessAction.manageAccess), isTrue);
       expect(await controls.lock(), isTrue);

@@ -43,7 +43,17 @@ final class DraftStorageException implements Exception {
 
 abstract interface class DraftRepository {
   Future<SavedDraft?> loadActive(String storeId, Currency currency);
-  Future<List<SavedDraft>> listParked(String storeId, Currency currency);
+
+  /// Counts parked records without reading their serialized carts.
+  Future<int> countParked(String storeId);
+
+  /// Load a bounded page only when the saved-carts panel is visible.
+  Future<List<SavedDraft>> listParked(
+    String storeId,
+    Currency currency, {
+    int offset = 0,
+    int limit = 30,
+  });
   Future<SavedDraft> saveActive(SavedDraft draft);
   Future<SavedDraft> park(SavedDraft active, String title, int updatedAtUtcMs);
   Future<SavedDraft> resume(

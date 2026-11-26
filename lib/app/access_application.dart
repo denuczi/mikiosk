@@ -13,6 +13,7 @@ import '../features/access/domain/commercial_access.dart';
 import '../features/access/presentation/access_controller.dart';
 import '../features/access/presentation/access_screen.dart';
 import '../features/app_settings/presentation/app_preferences_controller.dart';
+import '../features/catalog/data/product_image_store.dart';
 import '../features/regional/domain/country_pack_catalog.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'kiosk_app.dart';
@@ -31,6 +32,7 @@ final class AccessApplication extends StatefulWidget {
     required this.preferences,
     required this.catalog,
     required this.startedAt,
+    this.prepareImages = prepareProductImageStore,
     super.key,
   });
 
@@ -39,6 +41,7 @@ final class AccessApplication extends StatefulWidget {
   final AppPreferencesController preferences;
   final CountryPackCatalog catalog;
   final int startedAt;
+  final Future<ProductImageStore> Function(AppDatabase) prepareImages;
 
   @override
   State<AccessApplication> createState() => _AccessApplicationState();
@@ -46,6 +49,8 @@ final class AccessApplication extends StatefulWidget {
 
 final class _AccessApplicationState extends State<AccessApplication>
     with fw.WidgetsBindingObserver {
+  // Lazy and process-scoped: a new session must not repeat the orphan sweep.
+  late final _productImages = widget.prepareImages(widget.database);
   AccessController? _controller;
   late final _controls = WorkspaceAccessControls(
     openAccount: _openAccount,
@@ -280,6 +285,7 @@ final class _AccessApplicationState extends State<AccessApplication>
                 widget.preferences,
               ),
               appDatabaseProvider.overrideWithValue(widget.database),
+              productImageStoreProvider.overrideWith((ref) => _productImages),
               commercialAccessProvider.overrideWithValue(_scope),
               ownerApprovalControllerProvider.overrideWithValue(controller),
               workspaceAccessControlsProvider.overrideWithValue(_controls),

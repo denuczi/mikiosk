@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/domain/money.dart';
+import 'package:mikiosk/core/domain/quantity.dart';
 import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/sales/domain/draft_cart.dart';
 
@@ -39,6 +40,28 @@ void main() {
     final updatedCart = draft.add(edited);
     expect(updatedCart.subtotal.minorUnits, 350);
     expect(updatedCart.lines.values.single.name, 'Rice');
+  });
+
+  test('measured additions use exact steps and immutable cached totals', () {
+    final product = CatalogItem(
+      id: 'weight',
+      name: 'Rice by weight',
+      price: Money(1234, usd),
+      categoryId: null,
+      barcode: null,
+      isActive: true,
+      rowVersion: 1,
+      unit: QuantityUnit.kilogram,
+    );
+    final first = DraftCart(currency: usd).add(product, steps: 250);
+    final second = first.add(product, steps: 125);
+    expect(first.lines.values.single.quantity, 250);
+    expect(first.total.minorUnits, 309);
+    expect(second.lines.values.single.quantity, 375);
+    expect(second.total.minorUnits, 463);
+    expect(second.priceBreakdown, same(second.priceBreakdown));
+    expect(() => first.add(product, steps: 0), throwsRangeError);
+    expect(() => first.add(product, steps: 99999 * 1000), throwsRangeError);
   });
 
   test('inactive products and negative quantity are blocked', () {

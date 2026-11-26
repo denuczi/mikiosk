@@ -26,6 +26,7 @@ import 'widgets/checkout_dialog.dart';
 import '../../promotions/domain/promotion_rule.dart';
 import '../../taxes/domain/tax_rule.dart';
 import 'coupon_dialog.dart';
+import 'pos_scan_queue.dart';
 import 'cart_adjustment_dialogs.dart';
 import 'widgets/draft_cart_panel.dart';
 import 'widgets/measured_quantity_dialog.dart';
@@ -65,16 +66,35 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   static const int _pageSize = 60;
   int _offset = 0;
   final ValueNotifier<String?> _couponCode = ValueNotifier(null);
+  // The compact cart is a separate route, not rebuilt by this screen's setState.
+  final ValueNotifier<bool> _busyNotifier = ValueNotifier(false);
   SavedDraft? _activeDraft;
   List<SavedDraft> _parkedDrafts = const [];
+  int _parkedCount = 0;
+  int _parkedOffset = 0;
+  static const int _parkedPageSize = 30;
+  bool _parkedLoading = false;
+  final _scans = PosScanQueue();
+  int _searchRevision = 0;
+  bool _quantityDialogOpen = false;
   Future<void> _writes = Future<void>.value();
   bool _draftReady = false;
   bool _draftLoading = true;
-  bool _draftSaving = false;
+  int _pendingWrites = 0;
+  bool get _draftSaving => _pendingWrites != 0;
+  bool get _productAddBusy =>
+      _scans.busy || _parkedLoading || _quantityDialogOpen || _checkoutOpen;
+  bool get _cartBusy => _draftSaving || _productAddBusy;
   bool _showSavedCarts = false;
   bool _checkoutOpen = false;
   late final int _startedAt;
   int? _acknowledgedSession;
+
+  void _operationStateChanged(VoidCallback update) {
+    if (!mounted) return;
+    setState(update);
+    _busyNotifier.value = _cartBusy;
+  }
 
   void _movePage(int direction) {
     setState(() => _offset += _pageSize * direction);
@@ -94,19 +114,36 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   /// Currency maintenance must not race queued POS writes. The database
   /// revalidates persisted drafts and pending checkout again at confirmation.
   Future<bool> readyForCurrencyChange() async {
+    if (_scans.busy || _quantityDialogOpen || _parkedLoading) return false;
     await _writes;
     return mounted &&
         _draftReady &&
         !_draftLoading &&
         !_draftSaving &&
+        !_scans.busy &&
+        !_quantityDialogOpen &&
+        !_parkedLoading &&
         !_checkoutOpen;
   }
 
   /// Session transitions must drain queued cart writes, but a failed draft
   /// read must not prevent the operator from locking the application.
   Future<bool> readyForAccessChange({bool allowPendingCheckout = false}) async {
+    if (!allowPendingCheckout &&
+        (_scans.busy || _quantityDialogOpen || _parkedLoading)) {
+      return false;
+    }
+    // Automatic locking must not wait for a measured-quantity dialog to be
+    // answered. Invalidate unadmitted scans; drain already admitted writes.
+    if (allowPendingCheckout) _scans.cancelPending();
     await _writes;
-    return mounted && !_draftSaving && (allowPendingCheckout || !_checkoutOpen);
+    return mounted &&
+        !_draftSaving &&
+        (allowPendingCheckout ||
+            (!_checkoutOpen &&
+                !_scans.busy &&
+                !_parkedLoading &&
+                !_quantityDialogOpen));
   }
 
   Future<void> _loadDrafts() async {
@@ -115,10 +152,13 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       final repository = ref.read(draftRepositoryProvider);
       final currency = ref.read(countryPackProvider).currency;
       final active = await repository.loadActive(widget.store.id, currency);
-      final parked = await repository.listParked(widget.store.id, currency);
+      final parkedCount = await repository.countParked(widget.store.id);
       if (!mounted) return;
       _activeDraft = active;
-      _parkedDrafts = parked;
+      _parkedCount = parkedCount;
+      _parkedOffset = 0;
+      _parkedDrafts = const [];
+      _showSavedCarts = false;
       _cart.value = active?.cart ?? DraftCart(currency: currency);
       _couponCode.value = active?.couponCode;
       setState(() {
@@ -136,20 +176,30 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<bool> _queueWrite(Future<void> Function() operation) {
-    if (_checkoutOpen || _activeDraft?.checkoutLocked == true) {
+    if (!mounted ||
+        !_draftReady ||
+        _checkoutOpen ||
+        _activeDraft?.checkoutLocked == true) {
       return Future.value(false);
     }
+    if (_pendingWrites >= 64) {
+      _showScanMessage(AppLocalizations.of(context)!.posQueueFull);
+      return Future.value(false);
+    }
+    if (_pendingWrites++ == 0) _operationStateChanged(() {});
     final result = _writes.then((_) async {
-      if (!mounted || !_draftReady) return false;
-      setState(() => _draftSaving = true);
       try {
+        if (!mounted || !_draftReady || _activeDraft?.checkoutLocked == true) {
+          return false;
+        }
         await operation();
         return true;
       } on Object {
         if (mounted) _showDraftError();
         return false;
       } finally {
-        if (mounted) setState(() => _draftSaving = false);
+        _pendingWrites--;
+        if (!_draftSaving) _operationStateChanged(() {});
       }
     });
     // Serialize writes even when an operation fails. Callers receive its
@@ -188,7 +238,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     String? couponCode,
     bool keepCoupon = true,
   }) {
-    if (!_draftReady) return;
+    if (!_draftReady || _cartBusy) return;
     unawaited(
       _queueWrite(() async {
         final next = change(_cart.value);
@@ -198,11 +248,11 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _openSaveCart() {
-    if (!_draftReady || _draftSaving || _checkoutOpen || _cart.value.isEmpty) {
+    if (!_draftReady || _cartBusy || _cart.value.isEmpty) {
       return;
     }
     final l10n = AppLocalizations.of(context)!;
-    final initialName = l10n.parkedDraftDefault(_parkedDrafts.length + 1);
+    final initialName = l10n.parkedDraftDefault(_parkedCount + 1);
     unawaited(
       showDialog<void>(
         context: context,
@@ -215,7 +265,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<SaveCartOutcome> _parkDraft(String title) async {
-    if (!_draftReady || _draftSaving) return SaveCartOutcome.failed;
+    if (!_draftReady || _cartBusy) return SaveCartOutcome.failed;
     final trimmed = title.trim();
     if (trimmed.isEmpty ||
         trimmed.length > 120 ||
@@ -227,7 +277,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       if (draft == null || draft.cart.isEmpty) {
         throw StateError('No cart available to save');
       }
-      final parked = await ref
+      await ref
           .read(draftRepositoryProvider)
           .park(draft, trimmed, DateTime.now().toUtc().millisecondsSinceEpoch);
       if (!mounted) return;
@@ -235,40 +285,81 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       _cart.value = DraftCart(currency: _cart.value.currency);
       _couponCode.value = null;
       setState(() {
-        _parkedDrafts = [parked, ..._parkedDrafts];
-        _showSavedCarts = true;
+        _parkedCount++;
+        _parkedDrafts = const [];
+        _showSavedCarts = false;
       });
     });
     if (saved && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.savedCartSuccess)),
       );
+      // A failed list read must not report a successful park as a failed write.
+      await _openSavedCarts();
     }
     return saved ? SaveCartOutcome.saved : SaveCartOutcome.failed;
   }
 
+  void _closeSavedCarts() {
+    setState(() {
+      _showSavedCarts = false;
+      _parkedDrafts = const [];
+      _parkedOffset = 0;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+  }
+
   Future<void> _toggleSavedCarts() async {
-    if (_draftSaving) return;
+    if (_cartBusy) return;
     if (_showSavedCarts) {
-      setState(() => _showSavedCarts = false);
+      _closeSavedCarts();
       return;
     }
+    await _openSavedCarts();
+  }
+
+  Future<void> _openSavedCarts({int offset = 0}) async {
+    if (_parkedLoading) return;
+    _operationStateChanged(() => _parkedLoading = true);
     try {
-      final parked = await ref
-          .read(draftRepositoryProvider)
-          .listParked(widget.store.id, _cart.value.currency);
+      final repository = ref.read(draftRepositoryProvider);
+      final storeId = widget.store.id;
+      final currency = _cart.value.currency;
+      final count = await repository.countParked(storeId);
+      if (!mounted) return;
+      final last = count == 0
+          ? 0
+          : ((count - 1) ~/ _parkedPageSize) * _parkedPageSize;
+      final pageOffset = offset > last ? last : offset;
+      final parked = await repository.listParked(
+        storeId,
+        currency,
+        offset: pageOffset,
+        limit: _parkedPageSize,
+      );
       if (!mounted) return;
       setState(() {
         _parkedDrafts = parked;
+        _parkedCount = count;
+        _parkedOffset = pageOffset;
         _showSavedCarts = true;
       });
     } on Object {
-      if (mounted) _showDraftError();
+      if (mounted) {
+        _closeSavedCarts();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.draftLoadFailed),
+          ),
+        );
+      }
+    } finally {
+      _operationStateChanged(() => _parkedLoading = false);
     }
   }
 
   Future<bool> _resumeSavedCart(SavedDraft draft) async {
-    if (!_cart.value.isEmpty) return false;
+    if (_cartBusy || !_cart.value.isEmpty) return false;
     return _queueWrite(() async {
       if (!_cart.value.isEmpty) {
         throw StateError('An active cart must be empty before resuming');
@@ -285,30 +376,39 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       _cart.value = active.cart;
       _couponCode.value = active.couponCode;
       setState(() {
-        _parkedDrafts = _parkedDrafts
-            .where((item) => item.id != draft.id)
-            .toList();
+        _parkedCount--;
+        _parkedDrafts = const [];
+        _parkedOffset = 0;
         _showSavedCarts = false;
       });
     });
   }
 
-  Future<bool> _discardSavedCart(SavedDraft draft) async =>
-      _queueWrite(() async {
-        await ref.read(draftRepositoryProvider).discard(draft);
-        if (!mounted) return;
-        setState(
-          () => _parkedDrafts = _parkedDrafts
-              .where((item) => item.id != draft.id)
-              .toList(),
-        );
+  Future<bool> _discardSavedCart(SavedDraft draft) async {
+    if (_cartBusy) return false;
+    final discarded = await _queueWrite(() async {
+      await ref.read(draftRepositoryProvider).discard(draft);
+      if (!mounted) return;
+      setState(() {
+        _parkedDrafts = _parkedDrafts
+            .where((item) => item.id != draft.id)
+            .toList();
+        _parkedCount--;
       });
+    });
+    if (discarded && mounted) {
+      // Fill the current page or return to the previous page after deleting
+      // the final row. A refresh failure never reverses a committed deletion.
+      await _openSavedCarts(offset: _parkedOffset);
+    }
+    return discarded;
+  }
 
-  void _showDraftError() => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(AppLocalizations.of(context)!.draftSaveFailed)),
-  );
+  void _showDraftError() =>
+      _showScanMessage(AppLocalizations.of(context)!.draftSaveFailed);
 
   Future<void> _repriceLine(DraftCartLine line) async {
+    if (_cartBusy) return;
     try {
       final current = await ref
           .read(catalogRepositoryProvider)
@@ -358,7 +458,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _focusSearch() {
-    if (!mounted || !widget.active || _showSavedCarts) {
+    if (!mounted || !widget.active || _showSavedCarts || _scans.busy) {
       return;
     }
     // Never pull focus out of an open dialog or bottom sheet.
@@ -384,14 +484,17 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _scans.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _cart.dispose();
     _couponCode.dispose();
+    _busyNotifier.dispose();
     super.dispose();
   }
 
   void _searchChanged(String text) {
+    _searchRevision++;
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 140), () {
       if (mounted) {
@@ -406,11 +509,22 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   Future<void> _searchSubmitted(String text) async {
     _searchDebounce?.cancel();
     final code = text.trim();
+    final revision = ++_searchRevision;
     if (code.isEmpty) {
       setState(() {
         _query = '';
         _offset = 0;
       });
+      return;
+    }
+    if (!widget.active ||
+        _showSavedCarts ||
+        !_draftReady ||
+        _checkoutOpen ||
+        _parkedLoading ||
+        _quantityDialogOpen ||
+        _activeDraft?.checkoutLocked == true) {
+      _showScanMessage(AppLocalizations.of(context)!.posQueueBusy);
       return;
     }
     if (SaleReceiptCode.decode(code) != null) {
@@ -419,44 +533,106 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         _query = '';
         _offset = 0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.receiptScanHint)),
-      );
+      _showScanMessage(AppLocalizations.of(context)!.receiptScanHint);
       return;
     }
-    // Indexed lookup avoids keeping an in-memory barcode map for every item.
+    final result = _scans.submit(
+      (current) => _processScan(code, revision, current),
+    );
+    if (result == null) {
+      // Leave rejected input visible and selected for an explicit retry.
+      _searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _searchController.text.length,
+      );
+      _showScanMessage(AppLocalizations.of(context)!.posQueueFull);
+      return;
+    }
+    // Capture and clear synchronously: the next scanner keystroke must never
+    // be appended to a code still waiting for SQLite or a cart write.
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _offset = 0;
+    });
     try {
-      final matching = await ref
-          .read(catalogRepositoryProvider)
-          .findSellableByBarcode(code);
-      if (!mounted || !widget.active || _searchController.text.trim() != code) {
-        return;
+      await result;
+    } finally {
+      if (mounted && !_scans.busy) {
+        _operationStateChanged(() {});
+        if (_searchController.text.isEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+        }
       }
+    }
+  }
+
+  Future<void> _processScan(
+    String code,
+    int revision,
+    bool Function() current,
+  ) async {
+    if (!mounted || !current()) return;
+    try {
+      final matching = await ref.read(catalogBarcodeLookupProvider)(code);
+      if (!mounted || !current()) return;
       if (matching != null) {
-        await _addToCart(matching);
-        if (!mounted) return;
-        _searchController.clear();
-        setState(() {
-          _query = '';
-          _offset = 0;
-        });
-        _focusSearch();
-      } else {
+        await _addToCart(matching, scanCurrent: current);
+      } else if (_searchRevision == revision &&
+          _searchController.text.isEmpty &&
+          widget.active) {
+        // Enter can also submit a manual product search. Restore only this
+        // input if no newer edit or submission has superseded it.
+        _searchController.value = TextEditingValue(
+          text: code,
+          selection: TextSelection(baseOffset: 0, extentOffset: code.length),
+        );
         setState(() {
           _query = code;
           _offset = 0;
         });
+        _focusSearchAfterScan();
+      } else {
+        _showScanMessage(
+          '${AppLocalizations.of(context)!.noSearchResults} $code',
+        );
       }
     } on Object {
-      if (!mounted) {
-        return;
+      if (mounted && current()) {
+        if (_searchRevision == revision &&
+            _searchController.text.isEmpty &&
+            widget.active) {
+          _searchController.value = TextEditingValue(
+            text: code,
+            selection: TextSelection(baseOffset: 0, extentOffset: code.length),
+          );
+          _focusSearchAfterScan();
+        }
+        _showScanMessage(
+          '${AppLocalizations.of(context)!.catalogLoadFailed} $code',
+        );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.catalogLoadFailed),
-        ),
-      );
     }
+  }
+
+  void _focusSearchAfterScan() {
+    if (widget.active &&
+        !_showSavedCarts &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _searchFocus.requestFocus();
+    }
+  }
+
+  void _showScanMessage(String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    // Bound feedback as well as input; a burst of failures must not enqueue
+    // minutes of snackbars that no longer describe the current operation.
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
+      ),
+    );
   }
 
   Future<void> _chooseCategory(List<ProductCategory> categories) async {
@@ -477,30 +653,50 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     }
   }
 
-  Future<void> _addToCart(CatalogItem item) async {
-    if (!_draftReady || _checkoutOpen) return;
+  Future<void> _addToCart(
+    CatalogItem item, {
+    bool Function()? scanCurrent,
+  }) async {
+    if (!_draftReady ||
+        _checkoutOpen ||
+        _parkedLoading ||
+        _activeDraft?.checkoutLocked == true ||
+        _quantityDialogOpen ||
+        (scanCurrent == null && _scans.busy)) {
+      return;
+    }
+    final searchRevision = _searchRevision;
     if (!item.canSell) {
       _showStockError();
       return;
     }
     ExactQuantity? exact;
     if (item.unit != QuantityUnit.each) {
-      exact = await _askMeasuredQuantity(item.unit);
+      if (!widget.active) {
+        _showScanMessage(AppLocalizations.of(context)!.posQueueBusy);
+        return;
+      }
+      _operationStateChanged(() => _quantityDialogOpen = true);
+      try {
+        exact = await _askMeasuredQuantity(item.unit);
+      } finally {
+        _operationStateChanged(() => _quantityDialogOpen = false);
+      }
       if (!mounted || exact == null) return;
     }
+    if (scanCurrent != null && !scanCurrent()) return;
     final requested = exact;
     await _queueWrite(() async {
       final cart = _cart.value;
       final previous = cart.lines[item.id];
-      final quantity =
-          (previous?.quantity ?? 0) + (requested?.steps ?? item.unit.scale);
+      final steps = requested?.steps ?? item.unit.scale;
+      final quantity = (previous?.quantity ?? 0) + steps;
       if (!await _hasStock(item.id, item.unit, quantity)) {
         if (mounted) _showStockError();
         return;
       }
       if (!mounted) return;
-      final updated = cart.add(item).withQuantity(item.id, quantity);
-      await _persistDraft(updated, _couponCode.value);
+      await _persistDraft(cart.add(item, steps: steps), _couponCode.value);
       if (mounted &&
           widget.active &&
           ref.read(appPreferencesControllerProvider).value.posSoundEnabled) {
@@ -508,7 +704,13 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       }
     });
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
+    if (scanCurrent == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchRevision == searchRevision) _focusSearch();
+      });
+    } else if (requested != null && scanCurrent()) {
+      _focusSearchAfterScan();
+    }
   }
 
   Future<bool> _hasStock(String id, QuantityUnit unit, int quantity) async {
@@ -520,9 +722,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _showStockError() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.insufficientStock)),
-    );
+    _showScanMessage(AppLocalizations.of(context)!.insufficientStock);
   }
 
   Future<ExactQuantity?> _askMeasuredQuantity(QuantityUnit unit) =>
@@ -532,6 +732,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       );
 
   void _changeQuantity(String id, int quantity) {
+    if (_cartBusy) return;
     unawaited(
       _queueWrite(() async {
         final cart = _cart.value;
@@ -556,6 +757,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _editCartLine(DraftCartLine line) async {
+    if (_cartBusy) return;
     final adjustment = await showDialog<CartLineAdjustment>(
       context: context,
       builder: (context) => CartLineAdjustmentDialog(
@@ -598,7 +800,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _editOrderDiscount() async {
-    if (!_canProposeDiscount) {
+    if (_cartBusy || !_canProposeDiscount) {
       return;
     }
     final discount = await showDialog<DiscountRate>(
@@ -625,6 +827,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _confirmClearCart() async {
+    if (_cartBusy) return;
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -649,6 +852,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _applyCoupon() async {
+    if (_cartBusy) return;
     final code = await showDialog<String>(
       context: context,
       builder: (context) => const CouponDialog(),
@@ -690,8 +894,8 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   void _removeCoupon() => _updateDraft((cart) => cart, keepCoupon: false);
 
   Future<void> _openCheckout() async {
-    if (_checkoutOpen || !_draftReady || _cart.value.isEmpty) return;
-    setState(() => _checkoutOpen = true);
+    if (_cartBusy || !_draftReady || _cart.value.isEmpty) return;
+    _operationStateChanged(() => _checkoutOpen = true);
     var registered = false;
     RecordedSale? completedSale;
     try {
@@ -749,7 +953,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       if (mounted) {
         await _loadDrafts();
         if (mounted) {
-          setState(() => _checkoutOpen = false);
+          _operationStateChanged(() => _checkoutOpen = false);
           _focusSearch();
           if (registered && completedSale != null) {
             unawaited(offerCompletedSaleReceipt(context, completedSale!));
@@ -766,6 +970,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   void _showCart() {
+    if (_cartBusy) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -780,42 +985,46 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
               final promotions =
                   ref.watch(promotionRulesProvider).value ??
                   const <PromotionRule>[];
-              return ValueListenableBuilder<String?>(
-                valueListenable: _couponCode,
-                builder: (context, code, child) => DraftCartPanel(
-                  cart: _cart,
-                  onQuantityChanged: _changeQuantity,
-                  onLineEdit: _editCartLine,
-                  onOrderDiscountEdit: _canProposeDiscount
-                      ? _editOrderDiscount
-                      : null,
-                  onRemoveManualDiscounts:
-                      !ref
-                              .read(commercialAccessProvider)
-                              .allows(AccessAction.manualDiscount) &&
-                          _activeDraft?.checkoutLocked != true
-                      ? () => _updateDraft(
-                          (cart) => cart.withoutManualDiscounts(),
-                        )
-                      : null,
-                  onClear: _confirmClearCart,
-                  showClose: true,
-                  onSave: _openSaveCart,
-                  busy: _draftSaving || _checkoutOpen,
-                  promotionRules: promotions,
-                  taxRules: taxData ?? const <TaxRule>[],
-                  taxRulesReady: taxData != null && !taxState.hasError,
-                  couponCode: code,
-                  onCouponApply: _applyCoupon,
-                  onCouponClear: _removeCoupon,
-                  onReprice: _repriceLine,
-                  onCheckout: _checkoutOpen
-                      ? null
-                      : () {
-                          Navigator.of(context).pop();
-                          unawaited(_openCheckout());
-                        },
-                ),
+              return ValueListenableBuilder<bool>(
+                valueListenable: _busyNotifier,
+                builder: (context, busy, child) =>
+                    ValueListenableBuilder<String?>(
+                      valueListenable: _couponCode,
+                      builder: (context, code, child) => DraftCartPanel(
+                        cart: _cart,
+                        onQuantityChanged: _changeQuantity,
+                        onLineEdit: _editCartLine,
+                        onOrderDiscountEdit: _canProposeDiscount
+                            ? _editOrderDiscount
+                            : null,
+                        onRemoveManualDiscounts:
+                            !ref
+                                    .read(commercialAccessProvider)
+                                    .allows(AccessAction.manualDiscount) &&
+                                _activeDraft?.checkoutLocked != true
+                            ? () => _updateDraft(
+                                (cart) => cart.withoutManualDiscounts(),
+                              )
+                            : null,
+                        onClear: _confirmClearCart,
+                        showClose: true,
+                        onSave: _openSaveCart,
+                        busy: busy,
+                        promotionRules: promotions,
+                        taxRules: taxData ?? const <TaxRule>[],
+                        taxRulesReady: taxData != null && !taxState.hasError,
+                        couponCode: code,
+                        onCouponApply: _applyCoupon,
+                        onCouponClear: _removeCoupon,
+                        onReprice: _repriceLine,
+                        onCheckout: _checkoutOpen
+                            ? null
+                            : () {
+                                Navigator.of(context).pop();
+                                unawaited(_openCheckout());
+                              },
+                      ),
+                    ),
               );
             },
           ),
@@ -931,7 +1140,9 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       );
     }
     final openedAt = access.sessionOpenedAt;
-    final categoryState = ref.watch(catalogCategoriesProvider);
+    final categoryState = _showSavedCarts
+        ? null
+        : ref.watch(catalogCategoriesProvider);
     final pageQuery = CatalogPageQuery(
       scope: CatalogPageScope.sellable,
       search: _query,
@@ -939,8 +1150,10 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       offset: _offset,
       limit: _pageSize,
     );
-    final itemsState = ref.watch(catalogPageProvider(pageQuery));
-    final categories = categoryState.value ?? const <ProductCategory>[];
+    final itemsState = _showSavedCarts
+        ? null
+        : ref.watch(catalogPageProvider(pageQuery));
+    final categories = categoryState?.value ?? const <ProductCategory>[];
     final promotions =
         ref.watch(promotionRulesProvider).value ?? const <PromotionRule>[];
     final taxState = ref.watch(taxRulesProvider);
@@ -975,10 +1188,11 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                               storeName: widget.store.businessName,
                               cart: _cart,
                               showCartButton: !dockCart,
-                              onShowCart: _showCart,
-                              savedCartCount: _parkedDrafts.length,
+                              onShowCart: _cartBusy ? null : _showCart,
+                              savedCartCount: _parkedCount,
                               savedCartsSelected: _showSavedCarts,
-                              savedCartsBusy: _draftSaving,
+                              savedCartsBusy: _cartBusy,
+                              scanBusy: _scans.busy,
                               onToggleSavedCarts: _toggleSavedCarts,
                             ),
                             const SizedBox(height: 12),
@@ -1018,14 +1232,21 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                   key: const Key('saved-carts-panel'),
                                   maxListHeight: double.infinity,
                                   drafts: _parkedDrafts,
+                                  totalCount: _parkedCount,
+                                  offset: _parkedOffset,
+                                  pageSize: _parkedPageSize,
+                                  onPageChanged: (offset) {
+                                    if (!_cartBusy) {
+                                      unawaited(
+                                        _openSavedCarts(offset: offset),
+                                      );
+                                    }
+                                  },
                                   canResume: _cart.value.isEmpty,
-                                  busy: _draftSaving || _checkoutOpen,
+                                  busy: _cartBusy,
                                   onResume: _resumeSavedCart,
                                   onDiscard: _discardSavedCart,
-                                  onClose: () {
-                                    setState(() => _showSavedCarts = false);
-                                    _focusSearch();
-                                  },
+                                  onClose: _closeSavedCarts,
                                 ),
                               )
                             else ...[
@@ -1036,6 +1257,8 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                 autofocus: true,
                                 onChanged: _searchChanged,
                                 onSubmitted: _searchSubmitted,
+                                // A scanner's Enter must not relinquish focus.
+                                onEditingComplete: () {},
                                 textInputAction: TextInputAction.search,
                                 decoration: InputDecoration(
                                   prefixIcon: const Icon(Icons.search_rounded),
@@ -1069,7 +1292,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                         ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                   const SizedBox(width: 10),
-                                  if (itemsState.value
+                                  if (itemsState?.value
                                       case final CatalogPage page)
                                     _CountPill(count: page.total),
                                   const SizedBox(width: 10),
@@ -1116,7 +1339,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                               ),
                               const SizedBox(height: 12),
                               Expanded(
-                                child: itemsState.when(
+                                child: itemsState!.when(
                                   loading: () => const Center(
                                     child: CircularProgressIndicator(),
                                   ),
@@ -1228,8 +1451,12 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                                           categoryName:
                                                               names[item
                                                                   .categoryId],
-                                                          onAdd: () =>
-                                                              _addToCart(item),
+                                                          onAdd: _productAddBusy
+                                                              ? null
+                                                              : () =>
+                                                                    _addToCart(
+                                                                      item,
+                                                                    ),
                                                         );
                                                       },
                                                 ),
@@ -1276,7 +1503,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             onClear: _confirmClearCart,
                             showClose: false,
                             onSave: _openSaveCart,
-                            busy: _draftSaving || _checkoutOpen,
+                            busy: _cartBusy,
                             promotionRules: promotions,
                             taxRules: taxRules,
                             taxRulesReady:
@@ -1309,16 +1536,18 @@ final class _WorkspaceHeader extends StatelessWidget {
     required this.savedCartCount,
     required this.savedCartsSelected,
     required this.savedCartsBusy,
+    required this.scanBusy,
     required this.onToggleSavedCarts,
   });
 
   final String storeName;
   final ValueNotifier<DraftCart> cart;
   final bool showCartButton;
-  final VoidCallback onShowCart;
+  final VoidCallback? onShowCart;
   final int savedCartCount;
   final bool savedCartsSelected;
   final bool savedCartsBusy;
+  final bool scanBusy;
   final VoidCallback onToggleSavedCarts;
 
   @override
@@ -1349,7 +1578,7 @@ final class _WorkspaceHeader extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Tooltip(
-                  message: l10n.draftSaving,
+                  message: scanBusy ? l10n.posScanProcessing : l10n.draftSaving,
                   child: const SizedBox(
                     width: 16,
                     height: 16,

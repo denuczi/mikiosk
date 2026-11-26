@@ -172,6 +172,7 @@ final class DraftCartPanel extends StatelessWidget {
                           itemBuilder: (context, index) => _CartLineTile(
                             key: ValueKey(lines[index].productId),
                             line: lines[index],
+                            busy: busy,
                             onQuantityChanged: onQuantityChanged,
                             onLineEdit: onLineEdit,
                             onReprice: onReprice,
@@ -187,6 +188,7 @@ final class DraftCartPanel extends StatelessWidget {
                             const SizedBox(height: 16),
                             _DraftSummary(
                               draft: draft,
+                              busy: busy,
                               promotionRules: promotionRules,
                               taxRules: taxRules,
                               taxRulesReady: taxRulesReady,
@@ -194,10 +196,8 @@ final class DraftCartPanel extends StatelessWidget {
                               onCouponApply: onCouponApply,
                               onCouponClear: onCouponClear,
                               onOrderDiscountEdit: onOrderDiscountEdit,
-                              onRemoveManualDiscounts: busy
-                                  ? null
-                                  : onRemoveManualDiscounts,
-                              onCheckout: busy ? null : onCheckout,
+                              onRemoveManualDiscounts: onRemoveManualDiscounts,
+                              onCheckout: onCheckout,
                             ),
                           ],
                         ),
@@ -251,6 +251,7 @@ final class _EmptyDraft extends StatelessWidget {
 final class _CartLineTile extends StatelessWidget {
   const _CartLineTile({
     required this.line,
+    required this.busy,
     required this.onQuantityChanged,
     required this.onLineEdit,
     this.onReprice,
@@ -258,6 +259,7 @@ final class _CartLineTile extends StatelessWidget {
   });
 
   final DraftCartLine line;
+  final bool busy;
   final void Function(String productId, int quantity) onQuantityChanged;
   final ValueChanged<DraftCartLine> onLineEdit;
   final ValueChanged<DraftCartLine>? onReprice;
@@ -308,13 +310,16 @@ final class _CartLineTile extends StatelessWidget {
             children: [
               IconButton.outlined(
                 tooltip: l10n.decreaseQuantity,
-                onPressed: () => onQuantityChanged(
-                  line.productId,
-                  line.quantity <= (line.unit == QuantityUnit.each ? 1 : 100)
-                      ? 0
-                      : line.quantity -
-                            (line.unit == QuantityUnit.each ? 1 : 100),
-                ),
+                onPressed: busy
+                    ? null
+                    : () => onQuantityChanged(
+                        line.productId,
+                        line.quantity <=
+                                (line.unit == QuantityUnit.each ? 1 : 100)
+                            ? 0
+                            : line.quantity -
+                                  (line.unit == QuantityUnit.each ? 1 : 100),
+                      ),
                 icon: Icon(
                   line.quantity <= (line.unit == QuantityUnit.each ? 1 : 100)
                       ? Icons.delete_outline
@@ -324,7 +329,7 @@ final class _CartLineTile extends StatelessWidget {
               ),
               TextButton(
                 key: Key('edit-line-${line.productId}'),
-                onPressed: () => onLineEdit(line),
+                onPressed: busy ? null : () => onLineEdit(line),
                 child: Text(
                   line.unit == QuantityUnit.each
                       ? '${line.quantity}'
@@ -340,8 +345,10 @@ final class _CartLineTile extends StatelessWidget {
               IconButton.outlined(
                 tooltip: l10n.increaseQuantity,
                 onPressed:
-                    line.quantity + (line.unit == QuantityUnit.each ? 1 : 100) >
-                        99999 * line.unit.scale
+                    busy ||
+                        line.quantity +
+                                (line.unit == QuantityUnit.each ? 1 : 100) >
+                            99999 * line.unit.scale
                     ? null
                     : () => onQuantityChanged(
                         line.productId,
@@ -375,14 +382,14 @@ final class _CartLineTile extends StatelessWidget {
               spacing: 4,
               children: [
                 TextButton.icon(
-                  onPressed: () => onLineEdit(line),
+                  onPressed: busy ? null : () => onLineEdit(line),
                   icon: const Icon(Icons.tune_rounded, size: 16),
                   label: Text(l10n.edit, style: theme.textTheme.labelMedium),
                 ),
                 if (onReprice != null)
                   TextButton.icon(
                     key: Key('reprice-${line.productId}'),
-                    onPressed: () => onReprice!(line),
+                    onPressed: busy ? null : () => onReprice!(line),
                     icon: const Icon(Icons.price_change_outlined, size: 16),
                     label: Text(
                       l10n.updateLinePrice,
@@ -402,6 +409,7 @@ final class _CartLineTile extends StatelessWidget {
 final class _DraftSummary extends StatelessWidget {
   const _DraftSummary({
     required this.draft,
+    required this.busy,
     required this.onOrderDiscountEdit,
     this.onRemoveManualDiscounts,
     required this.promotionRules,
@@ -414,6 +422,7 @@ final class _DraftSummary extends StatelessWidget {
   });
 
   final DraftCart draft;
+  final bool busy;
   final VoidCallback? onOrderDiscountEdit;
   final VoidCallback? onRemoveManualDiscounts;
   final List<PromotionRule> promotionRules;
@@ -469,7 +478,7 @@ final class _DraftSummary extends StatelessWidget {
                 if (onOrderDiscountEdit != null)
                   OutlinedButton.icon(
                     key: const Key('order-discount-button'),
-                    onPressed: onOrderDiscountEdit,
+                    onPressed: busy ? null : onOrderDiscountEdit,
                     icon: const Icon(Icons.percent_rounded, size: 18),
                     label: Text(
                       l10n.orderDiscount,
@@ -481,7 +490,7 @@ final class _DraftSummary extends StatelessWidget {
                     onRemoveManualDiscounts != null) ...[
                   Text(l10n.accessDiscountBlocked),
                   TextButton(
-                    onPressed: onRemoveManualDiscounts,
+                    onPressed: busy ? null : onRemoveManualDiscounts,
                     child: Text(l10n.accessRemoveManualDiscounts),
                   ),
                 ],
@@ -489,7 +498,7 @@ final class _DraftSummary extends StatelessWidget {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     key: const Key('coupon-apply-button'),
-                    onPressed: onCouponApply,
+                    onPressed: busy ? null : onCouponApply,
                     icon: const Icon(Icons.local_offer_outlined, size: 18),
                     label: Text(l10n.promoApplyCoupon),
                   ),
@@ -505,7 +514,7 @@ final class _DraftSummary extends StatelessWidget {
                           ),
                         ),
                         TextButton(
-                          onPressed: onCouponClear,
+                          onPressed: busy ? null : onCouponClear,
                           child: Text(l10n.promoRemoveCoupon),
                         ),
                       ],
@@ -651,7 +660,7 @@ final class _DraftSummary extends StatelessWidget {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   key: const Key('checkout-open'),
-                  onPressed: taxPreview == null ? null : onCheckout,
+                  onPressed: busy || taxPreview == null ? null : onCheckout,
                   icon: const Icon(Icons.payments_outlined, size: 18),
                   label: Text(
                     l10n.checkoutStart,

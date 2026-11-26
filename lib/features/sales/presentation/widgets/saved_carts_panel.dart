@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/catalog_pager.dart';
 import '../../../../core/presentation/money_display.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/draft_cart.dart';
@@ -15,6 +16,10 @@ final class SavedCartsPanel extends StatefulWidget {
     required this.onResume,
     required this.onDiscard,
     required this.onClose,
+    this.totalCount,
+    this.offset = 0,
+    this.pageSize = 30,
+    this.onPageChanged,
     super.key,
   });
 
@@ -25,6 +30,9 @@ final class SavedCartsPanel extends StatefulWidget {
   final Future<bool> Function(SavedDraft) onResume;
   final Future<bool> Function(SavedDraft) onDiscard;
   final VoidCallback onClose;
+  final int? totalCount;
+  final int offset, pageSize;
+  final ValueChanged<int>? onPageChanged;
 
   @override
   State<SavedCartsPanel> createState() => _SavedCartsPanelState();
@@ -34,6 +42,16 @@ final class _SavedCartsPanelState extends State<SavedCartsPanel> {
   bool _working = false;
   bool _dialogOpen = false;
   final _listController = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant SavedCartsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.offset != oldWidget.offset) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _listController.hasClients) _listController.jumpTo(0);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -133,6 +151,7 @@ final class _SavedCartsPanelState extends State<SavedCartsPanel> {
     final colors = theme.colorScheme;
     final busy = widget.busy || _working || _dialogOpen;
     final money = MoneyDisplay.of(context);
+    final total = widget.totalCount ?? widget.drafts.length;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -152,12 +171,12 @@ final class _SavedCartsPanelState extends State<SavedCartsPanel> {
                               MediaQuery.textScalerOf(context).scale(1) <
                           300;
                       return Semantics(
-                        label: l10n.parkedDraftsCount(widget.drafts.length),
+                        label: l10n.parkedDraftsCount(total),
                         excludeSemantics: true,
                         child: Text(
                           compact
                               ? l10n.parkedDrafts
-                              : l10n.parkedDraftsCount(widget.drafts.length),
+                              : l10n.parkedDraftsCount(total),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style:
@@ -335,6 +354,17 @@ final class _SavedCartsPanelState extends State<SavedCartsPanel> {
                     ),
             ),
           ),
+          if (widget.onPageChanged != null && total > widget.pageSize)
+            CatalogPager(
+              offset: widget.offset,
+              limit: widget.pageSize,
+              total: total,
+              enabled: !busy,
+              onPrevious: () =>
+                  widget.onPageChanged!(widget.offset - widget.pageSize),
+              onNext: () =>
+                  widget.onPageChanged!(widget.offset + widget.pageSize),
+            ),
         ],
       ),
     );

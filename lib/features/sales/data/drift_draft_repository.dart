@@ -58,16 +58,45 @@ final class DriftDraftRepository implements DraftRepository {
       });
 
   @override
-  Future<List<SavedDraft>> listParked(String storeId, Currency currency) async {
+  Future<int> countParked(String storeId) async {
     _access.require(AccessAction.useSavedCarts);
+    final table = _db.savedDraftRecords;
+    final count = countAll();
+    final row =
+        await (_db.selectOnly(table)
+              ..addColumns([count])
+              ..where(
+                table.storeId.equals(storeId) & table.state.equals('parked'),
+              ))
+            .getSingle();
+    _access.require(AccessAction.useSavedCarts);
+    return row.read(count)!;
+  }
+
+  @override
+  Future<List<SavedDraft>> listParked(
+    String storeId,
+    Currency currency, {
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    _access.require(AccessAction.useSavedCarts);
+    if (offset < 0 || limit < 1 || limit > 100) {
+      throw ArgumentError('Invalid saved-carts page');
+    }
     final rows =
         await (_db.select(_db.savedDraftRecords)
               ..where(
                 (row) =>
                     row.storeId.equals(storeId) & row.state.equals('parked'),
               )
-              ..orderBy([(row) => OrderingTerm.desc(row.updatedAt)]))
+              ..orderBy([
+                (row) => OrderingTerm.desc(row.updatedAt),
+                (row) => OrderingTerm.asc(row.id),
+              ])
+              ..limit(limit, offset: offset))
             .get();
+    _access.require(AccessAction.useSavedCarts);
     return List.unmodifiable(rows.map((row) => _decode(row, currency)));
   }
 
@@ -195,6 +224,7 @@ final class DriftDraftRepository implements DraftRepository {
       throw const DraftStorageException('Current draft must be empty');
     }
     await _db.transaction(() async {
+      _access.require(AccessAction.useSavedCarts);
       await requireCurrencyEpoch(_db, _currencyEpoch);
       if (emptyActive != null) {
         final removed =
@@ -317,7 +347,8 @@ final class DriftDraftRepository implements DraftRepository {
     }
     final ids = changed.keys.toList(growable: false);
     for (var offset = 0; offset < ids.length; offset += 128) {
-      final chunk = ids.skip(offset).take(128).toList(growable: false);
+      final end = offset + 128 < ids.length ? offset + 128 : ids.length;
+      final chunk = ids.sublist(offset, end);
       final products =
           await (_db.select(_db.catalogProducts)..where(
                 (row) =>

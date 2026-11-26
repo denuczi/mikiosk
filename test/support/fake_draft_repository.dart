@@ -5,6 +5,8 @@ import 'package:mikiosk/features/sales/domain/saved_draft.dart';
 final class FakeDraftRepository implements DraftRepository {
   final Map<String, SavedDraft> records = {};
   bool failWrites = false;
+  int parkedListReads = 0;
+  int parkedCountReads = 0;
 
   @override
   Future<SavedDraft?> loadActive(String storeId, Currency currency) async {
@@ -14,12 +16,33 @@ final class FakeDraftRepository implements DraftRepository {
   }
 
   @override
+  Future<int> countParked(String storeId) async {
+    parkedCountReads++;
+    return records.values
+        .where((d) => d.storeId == storeId && d.status == DraftStatus.parked)
+        .length;
+  }
+
+  @override
   Future<List<SavedDraft>> listParked(
     String storeId,
-    Currency currency,
-  ) async => records.values
-      .where((d) => d.storeId == storeId && d.status == DraftStatus.parked)
-      .toList();
+    Currency currency, {
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    parkedListReads++;
+    final rows =
+        records.values
+            .where(
+              (d) => d.storeId == storeId && d.status == DraftStatus.parked,
+            )
+            .toList()
+          ..sort((a, b) {
+            final byDate = b.updatedAtUtcMs.compareTo(a.updatedAtUtcMs);
+            return byDate == 0 ? a.id.compareTo(b.id) : byDate;
+          });
+    return rows.skip(offset).take(limit).toList();
+  }
 
   @override
   Future<SavedDraft> saveActive(SavedDraft draft) async {

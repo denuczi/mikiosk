@@ -9,6 +9,8 @@ import 'package:mikiosk/features/catalog/domain/catalog_models.dart';
 import 'package:mikiosk/features/promotions/domain/promotion_rule.dart';
 import 'package:mikiosk/features/regional/domain/country_pack.dart';
 import 'package:mikiosk/features/sales/presentation/pos_workspace_screen.dart';
+import 'package:mikiosk/features/sales/domain/draft_cart.dart';
+import 'package:mikiosk/features/sales/domain/saved_draft.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/draft_cart_panel.dart';
 import 'package:mikiosk/features/sales/presentation/widgets/saved_carts_button.dart';
 import 'package:mikiosk/features/settings/domain/store_configuration.dart';
@@ -44,6 +46,8 @@ void main() {
     VoidCallback? onCatalogRead,
     String? pendingReturnSaleId,
     VoidCallback? onOpenHistory,
+    Future<CatalogItem?> Function(String)? barcodeLookup,
+    FakeDraftRepository? seededDrafts,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -69,7 +73,7 @@ void main() {
       updatedAtUtcMs: 1795262400000,
       rowVersion: 1,
     );
-    final drafts = FakeDraftRepository();
+    final drafts = seededDrafts ?? FakeDraftRepository();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -101,6 +105,8 @@ void main() {
             onCatalogRead?.call();
             return fixturePage(items, query);
           }),
+          if (barcodeLookup != null)
+            catalogBarcodeLookupProvider.overrideWithValue(barcodeLookup),
           catalogStockLookupProvider.overrideWith(
             (ref) =>
                 (id) => fixtureStockLookup(items, id),
@@ -137,6 +143,171 @@ void main() {
     await tester.pumpAndSettle();
     return drafts;
   }
+
+  testWidgets('rapid repeated scans preserve all submissions and focus', (
+    tester,
+  ) async {
+    final firstLookup = Completer<CatalogItem?>();
+    final codes = <String>[];
+    final drafts = await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      items: [coffee],
+      barcodeLookup: (code) async {
+        codes.add(code);
+        if (codes.length == 1) return firstLookup.future;
+        return coffee;
+      },
+    );
+    final search = find.byKey(const Key('catalog-search'));
+    for (var index = 0; index < 3; index++) {
+      await tester.enterText(search, '001234');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      final field = tester.widget<TextField>(search);
+      expect(field.controller!.text, isEmpty);
+      expect(field.focusNode!.hasFocus, isTrue);
+    }
+    expect(codes, ['001234']);
+    expect(drafts.records, isEmpty);
+    firstLookup.complete(coffee);
+    await tester.pumpAndSettle();
+    expect(codes, ['001234', '001234', '001234']);
+    expect(drafts.records.values.single.cart.lines['coffee']!.quantity, 3);
+    expect(drafts.records.values.single.rowVersion, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stale unmatched scan never overwrites newer search text', (
+    tester,
+  ) async {
+    final lookup = Completer<CatalogItem?>();
+    await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      items: [coffee],
+      barcodeLookup: (_) => lookup.future,
+    );
+    final search = find.byKey(const Key('catalog-search'));
+    await tester.enterText(search, 'missing');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.enterText(search, 'Coffee');
+    lookup.complete(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, 'Coffee');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed scan write does not poison the next scan', (
+    tester,
+  ) async {
+    final drafts = FakeDraftRepository()..failWrites = true;
+    final firstLookup = Completer<CatalogItem?>();
+    var reads = 0;
+    await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      items: [coffee],
+      seededDrafts: drafts,
+      barcodeLookup: (_) async {
+        reads++;
+        if (reads == 1) return firstLookup.future;
+        drafts.failWrites = false;
+        return coffee;
+      },
+    );
+    final search = find.byKey(const Key('catalog-search'));
+    for (var index = 0; index < 2; index++) {
+      await tester.enterText(search, '001234');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+    }
+    firstLookup.complete(coffee);
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(drafts.records.values.single.cart.lines['coffee']!.quantity, 1);
+    expect(drafts.records.values.single.rowVersion, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('automatic lock invalidates scans waiting on lookup', (
+    tester,
+  ) async {
+    final lookup = Completer<CatalogItem?>();
+    final drafts = await pumpPos(
+      tester,
+      size: const Size(1280, 820),
+      items: [coffee],
+      barcodeLookup: (_) => lookup.future,
+    );
+    final search = find.byKey(const Key('catalog-search'));
+    await tester.enterText(search, '001234');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    final pos = tester.state<PosWorkspaceScreenState>(
+      find.byType(PosWorkspaceScreen),
+    );
+    expect(await pos.readyForAccessChange(), isFalse);
+    expect(await pos.readyForCurrencyChange(), isFalse);
+    expect(await pos.readyForAccessChange(allowPendingCheckout: true), isTrue);
+    lookup.complete(coffee);
+    await tester.pumpAndSettle();
+    expect(drafts.records, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'saved carts load only the selected page and release it on close',
+    (tester) async {
+      final drafts = FakeDraftRepository();
+      for (var index = 0; index < 31; index++) {
+        final id = 'cart-$index';
+        drafts.records[id] = SavedDraft(
+          id: id,
+          storeId: '1db18e77-8142-42b7-b3d6-a00be0b2c2ef',
+          title: 'Order $index',
+          status: DraftStatus.parked,
+          cart: DraftCart(currency: currency).add(coffee),
+          createdAtUtcMs: index,
+          updatedAtUtcMs: index,
+          rowVersion: 1,
+        );
+      }
+      await pumpPos(
+        tester,
+        size: const Size(1280, 820),
+        items: [coffee],
+        seededDrafts: drafts,
+      );
+      expect(drafts.parkedCountReads, 1);
+      expect(drafts.parkedListReads, 0);
+      await tester.tap(find.byKey(const Key('show-parked-drafts')));
+      await tester.pumpAndSettle();
+      expect(drafts.parkedListReads, 1);
+      expect(find.text('Order 30'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('catalog-page-next')));
+      await tester.pumpAndSettle();
+      expect(drafts.parkedListReads, 2);
+      expect(find.text('Order 0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('delete-saved-cart-cart-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('confirm-delete-saved-cart-cart-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(drafts.records.length, 30);
+      expect(find.byKey(const Key('catalog-page-next')), findsNothing);
+      expect(find.text('Order 30'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('close-saved-carts')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('catalog-search')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('show-parked-drafts')));
+      await tester.pumpAndSettle();
+      expect(drafts.parkedListReads, 4);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('recovered cash session can be reviewed or continued', (
     tester,
