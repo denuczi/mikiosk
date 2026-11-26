@@ -90,6 +90,8 @@ Store submission package in GitHub Actions. Configure the exact Partner Center
 identity and follow [Windows Store distribution](docs/WINDOWS_STORE.md). Store
 certification and native desktop QA remain required.
 
+For an installable Linux amd64 `.deb`, see [Linux Debian distribution](docs/LINUX_DEB.md).
+
 CI runs analysis, tests, and native release builds on both Linux and Windows.
 A passing build does not establish startup, peripheral, or installation behavior;
 those need testing on Windows itself.
