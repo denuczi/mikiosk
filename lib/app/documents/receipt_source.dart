@@ -9,6 +9,7 @@ import '../../features/sales/domain/sales_repository.dart';
 import '../../features/sales/domain/sale_receipt_code.dart';
 import '../../features/settings/domain/store_profile.dart';
 import '../../features/taxes/domain/tax_rate_label.dart';
+import '../../features/taxes/domain/tax_rule.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../widgets/payment_kind_label.dart';
 import 'receipt_document.dart';
@@ -25,21 +26,38 @@ ReceiptDocument saleReceipt({
 }) {
   final header = sale.quote.header;
   String amount(Money value) => money.formatWithCode(value);
-  ReceiptBlock pair(String label, Money value, {bool strong = false}) =>
-      ReceiptBlock(label, amount: amount(value), strong: strong);
+  ReceiptBlock pair(
+    String label,
+    Money value, {
+    bool strong = false,
+    bool large = false,
+  }) =>
+      ReceiptBlock(label, amount: amount(value), strong: strong, large: large);
+  final taxes = <({String name, int rate, TaxMode mode}), Money>{};
+  for (final line in sale.quote.lines) {
+    final mode = line.taxMode;
+    if (mode == null || line.tax.minorUnits == 0) continue;
+    final key = (
+      name: line.taxName!,
+      rate: line.taxRateBasisPoints!,
+      mode: mode,
+    );
+    taxes[key] = (taxes[key] ?? Money(0, header.currency)) + line.tax;
+  }
   final blocks = <ReceiptBlock>[
-    ...receiptIdentity(profile, l10n),
+    ...receiptIdentity(profile, l10n, prominent: true),
     const ReceiptBlock('', rule: true),
     ReceiptBlock(l10n.receiptSale, strong: true, center: true),
+    ReceiptBlock(l10n.receiptNotInvoice, center: true),
     if (copy) ReceiptBlock(l10n.receiptCopy, center: true),
-    ReceiptBlock('${l10n.pdfSaleId}: ${sale.id}'),
     ReceiptBlock(
-      DateFormat.yMMMd(locale).add_jm().format(
+      DateFormat.yMMMd(locale).add_Hm().format(
         DateTime.fromMillisecondsSinceEpoch(
           sale.finalizedAtUtcMs,
           isUtc: true,
         ).toLocal(),
       ),
+      center: true,
     ),
     if (settings.showCustomer && sale.customer != null)
       ReceiptBlock('${l10n.checkoutCustomer}: ${sale.customer!.name}'),
@@ -49,7 +67,7 @@ ReceiptDocument saleReceipt({
       ReceiptBlock(line.name, strong: true),
       pair(
         '${ExactQuantity(line.quantity, line.unit).toDecimalString().replaceAll('.', money.decimalSeparator)} ${line.unit == QuantityUnit.each ? l10n.unitEach : line.unit.symbol} × ${amount(line.unitPrice)}',
-        line.total,
+        line.gross,
       ),
       if ((line.lineDiscount + line.orderDiscount + line.promotionDiscount)
               .minorUnits !=
@@ -57,13 +75,6 @@ ReceiptDocument saleReceipt({
         pair(
           l10n.totalDiscount,
           line.lineDiscount + line.orderDiscount + line.promotionDiscount,
-        ),
-      if (line.taxName != null &&
-          line.taxRateBasisPoints != null &&
-          line.tax.minorUnits != 0)
-        pair(
-          '${line.taxName} ${TaxRateLabel.format(line.taxRateBasisPoints!, money.decimalSeparator)}%',
-          line.tax,
         ),
     ],
     const ReceiptBlock('', rule: true),
@@ -75,12 +86,13 @@ ReceiptDocument saleReceipt({
         l10n.totalDiscount,
         header.lineDiscount + header.orderDiscount + header.promotionDiscount,
       ),
-    if (header.includedTax.minorUnits != 0)
-      pair(l10n.salesTaxIncluded, header.includedTax),
-    if (header.addedTax.minorUnits != 0)
-      pair(l10n.salesTaxAdded, header.addedTax),
+    for (final entry in taxes.entries)
+      pair(
+        '${entry.key.name} ${TaxRateLabel.format(entry.key.rate, money.decimalSeparator)}% · ${entry.key.mode == TaxMode.included ? l10n.receiptTaxIncluded : l10n.receiptTaxAdded}',
+        entry.value,
+      ),
     const ReceiptBlock('', rule: true),
-    pair(l10n.salesTotal, header.total, strong: true),
+    pair(l10n.salesTotal, header.total, strong: true, large: true),
     const ReceiptBlock('', rule: true),
     ReceiptBlock(l10n.salesPayments, strong: true),
     for (final payment in sale.payments) ...[
@@ -93,12 +105,12 @@ ReceiptDocument saleReceipt({
     if (sale.customer case final customer?)
       if (customer.credit.minorUnits != 0)
         pair(l10n.salesOriginalCredit, customer.credit),
-    if (settings.showSaleCode && SaleReceiptCode.encode(sale.id) != null) ...[
-      const ReceiptBlock(''),
-      ReceiptBlock(l10n.receiptScanHint, center: true),
+    const ReceiptBlock('', rule: true),
+    ReceiptBlock(l10n.pdfSaleId, center: true),
+    ReceiptBlock(sale.id, center: true),
+    if (settings.showSaleCode && SaleReceiptCode.encode(sale.id) != null)
       ReceiptBlock(SaleReceiptCode.encode(sale.id)!, qr: true),
-    ],
-    ...receiptFooter(profile, l10n),
+    ...receiptFooter(profile, l10n, showNonFiscal: false),
   ];
   return ReceiptDocument(
     title: l10n.receiptSale,
@@ -110,11 +122,13 @@ ReceiptDocument saleReceipt({
 
 List<ReceiptBlock> receiptIdentity(
   StoreProfileInput profile,
-  AppLocalizations l10n,
-) => [
+  AppLocalizations l10n, {
+  bool prominent = false,
+}) => [
   ReceiptBlock(
     profile[StoreProfileField.businessName],
     strong: true,
+    large: prominent,
     center: true,
   ),
   if (profile[StoreProfileField.legalName].isNotEmpty &&
@@ -141,10 +155,13 @@ List<ReceiptBlock> receiptIdentity(
 
 List<ReceiptBlock> receiptFooter(
   StoreProfileInput profile,
-  AppLocalizations l10n,
-) => [
-  const ReceiptBlock(''),
+  AppLocalizations l10n, {
+  bool showNonFiscal = true,
+}) => [
+  if (showNonFiscal ||
+      profile[StoreProfileField.receiptFooter].trim().isNotEmpty)
+    const ReceiptBlock(''),
   for (final line in profile[StoreProfileField.receiptFooter].split('\n'))
     if (line.isNotEmpty) ReceiptBlock(line, center: true),
-  ReceiptBlock(l10n.receiptNonFiscal, center: true),
+  if (showNonFiscal) ReceiptBlock(l10n.receiptNonFiscal, center: true),
 ];

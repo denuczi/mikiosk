@@ -64,11 +64,12 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
   var used = image == null ? 0.0 : logoHeight;
   var maxUsed = used;
 
+  double sizeOf(ReceiptBlock line) => line.large ? fontSize * 1.2 : fontSize;
   double heightOf(ReceiptBlock line) => line.qr
       ? qrHeight
       : line.rule
       ? rowHeight * .65
-      : rowHeight;
+      : sizeOf(line) * 1.55;
   void nextPage() {
     if (pages.length >= maxReceiptPages) throw const ReceiptLimitException();
     pages.add([]);
@@ -92,7 +93,7 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
     final text = typography.wrap(
       block.text,
       available,
-      fontSize,
+      sizeOf(block),
       strong: block.strong,
     );
     return [
@@ -100,6 +101,7 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
         ReceiptBlock(
           line,
           strong: block.strong,
+          large: block.large,
           center: block.center,
           right: block.right,
         ),
@@ -118,29 +120,37 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
     }
     final labelWidth = typography.measure(
       block.text,
-      fontSize,
+      sizeOf(block),
       strong: block.strong,
     );
     final amountWidth = typography.measure(
       amount,
-      fontSize,
+      sizeOf(block),
       strong: block.strong,
     );
-    if (amountWidth > available * .95) throw const ReceiptLimitException();
+    if (amountWidth > available * .95) {
+      if (!block.large) throw const ReceiptLimitException();
+      append(ReceiptBlock(block.text, strong: block.strong, amount: amount));
+      return;
+    }
     if (labelWidth + amountWidth + 8 <= available * .95) {
       addGroup([
         ReceiptBlock(
           typography.safeText(block.text),
           strong: block.strong,
+          large: block.large,
           amount: typography.safeText(amount),
         ),
       ]);
     } else {
       addGroup([
-        ...wrap(ReceiptBlock(block.text, strong: block.strong)),
+        ...wrap(
+          ReceiptBlock(block.text, strong: block.strong, large: block.large),
+        ),
         ReceiptBlock(
           typography.safeText(amount),
           strong: block.strong,
+          large: block.large,
           right: true,
         ),
       ]);
@@ -178,11 +188,11 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
   final regular = pw.Font.ttf(request.fonts.regular);
   final bold = pw.Font.ttf(request.fonts.bold);
   final pdf = pw.Document();
-  pw.Widget text(String value, bool strong) => pw.Text(
+  pw.Widget text(String value, bool strong, {double? size}) => pw.Text(
     value,
     style: pw.TextStyle(
       font: strong ? bold : regular,
-      fontSize: fontSize,
+      fontSize: size ?? fontSize,
       color: PdfColors.black,
     ),
   );
@@ -236,7 +246,7 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
                 )
               else
                 pw.SizedBox(
-                  height: rowHeight,
+                  height: heightOf(line),
                   child: pw.Align(
                     alignment: line.center
                         ? pw.Alignment.center
@@ -244,13 +254,17 @@ Future<ReceiptPdf> renderReceipt(ReceiptRenderRequest request) async {
                         ? pw.Alignment.centerRight
                         : pw.Alignment.centerLeft,
                     child: line.amount == null
-                        ? text(line.text, line.strong)
+                        ? text(line.text, line.strong, size: sizeOf(line))
                         : pw.Row(
                             mainAxisAlignment:
                                 pw.MainAxisAlignment.spaceBetween,
                             children: [
-                              text(line.text, line.strong),
-                              text(line.amount!, line.strong),
+                              text(line.text, line.strong, size: sizeOf(line)),
+                              text(
+                                line.amount!,
+                                line.strong,
+                                size: sizeOf(line),
+                              ),
                             ],
                           ),
                   ),

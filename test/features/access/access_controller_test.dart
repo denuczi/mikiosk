@@ -162,6 +162,42 @@ void main() {
     expect(controller.activity(), isTrue);
   });
 
+  test(
+    'expired scope denies operations before the delayed lock completes',
+    () async {
+      controller.dispose();
+      final clock = _IdleClock();
+      var idleCalls = 0;
+      controller = AccessController(
+        service,
+        clock: clock,
+        onIdle: () => idleCalls++,
+      );
+      final owner = await enroll();
+      expect(await controller.unlock(owner.id, password), isTrue);
+      final scope = controller.commercialScope();
+      expect(scope.captureActor(AccessAction.sell)?.id, owner.id);
+      final before = clock.time;
+      clock.time = before.add(const Duration(minutes: 5));
+      expect(scope.allows(AccessAction.sell), isFalse);
+      expect(
+        () => scope.captureActor(AccessAction.sell),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      // No UI callback was needed to revoke access, and rolling back the clock
+      // cannot resurrect the expired scope.
+      expect(idleCalls, 0);
+      clock.time = before;
+      expect(scope.allows(AccessAction.sell), isFalse);
+      expect(controller.activity(), isFalse);
+      expect(idleCalls, 1);
+      controller.lock();
+      expect(await controller.unlock(owner.id, password), isTrue);
+      expect(controller.commercialScope().allows(AccessAction.sell), isTrue);
+      expect(scope.allows(AccessAction.sell), isFalse);
+    },
+  );
+
   test('disposing during verification prevents stale session publication', () async {
     final owner = await enroll();
     final pending = controller.unlock(owner.id, password);

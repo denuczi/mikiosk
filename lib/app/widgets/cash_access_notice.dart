@@ -10,6 +10,7 @@ final class CashAccessNotice extends StatelessWidget {
     required this.onAction,
     this.icon = Icons.account_balance_wallet_outlined,
     this.compact = false,
+    this.actionKey = const Key('cash-access-action'),
     super.key,
   });
 
@@ -17,6 +18,7 @@ final class CashAccessNotice extends StatelessWidget {
   final VoidCallback? onAction;
   final IconData icon;
   final bool compact;
+  final Key actionKey;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +65,7 @@ final class CashAccessNotice extends StatelessWidget {
         if (onAction != null) ...[
           const SizedBox(height: 24),
           FilledButton(
-            key: const Key('cash-access-action'),
+            key: actionKey,
             onPressed: onAction,
             child: Text(actionLabel, textAlign: TextAlign.center),
           ),

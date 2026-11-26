@@ -21,6 +21,7 @@ final class AppSettingsScreen extends ConsumerStatefulWidget {
     this.onOpenStoreProfile,
     this.onOpenCurrencyChange,
     this.onOpenAccess,
+    this.onOpenActivity,
     this.protectionEnabled = false,
     super.key,
   });
@@ -28,6 +29,7 @@ final class AppSettingsScreen extends ConsumerStatefulWidget {
   final VoidCallback? onOpenStoreProfile;
   final VoidCallback? onOpenCurrencyChange;
   final VoidCallback? onOpenAccess;
+  final VoidCallback? onOpenActivity;
   final bool protectionEnabled;
 
   @override
@@ -404,6 +406,27 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                                       ? l10n.accessSettingsTitle
                                       : l10n.accessEnableProtection,
                                 ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                      if (widget.onOpenActivity != null) ...[
+                        _SettingsSection(
+                          title: l10n.auditTitle,
+                          icon: Icons.history,
+                          children: [
+                            Text(l10n.auditDescription),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: OutlinedButton.icon(
+                                onPressed: _saving
+                                    ? null
+                                    : widget.onOpenActivity,
+                                icon: const Icon(Icons.history),
+                                label: Text(l10n.auditTitle),
                               ),
                             ),
                           ],

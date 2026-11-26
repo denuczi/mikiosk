@@ -19,12 +19,22 @@ void main() {
     title: 'Receipt',
     characterNote: 'Unsupported character',
     blocks: [
-      const ReceiptBlock('Café São José', strong: true, center: true),
+      const ReceiptBlock(
+        'Café São José',
+        strong: true,
+        large: true,
+        center: true,
+      ),
       for (var i = 0; i < count; i++) ...[
         ReceiptBlock('Product $i ${List.filled(30, 'W').join()}'),
         const ReceiptBlock('1 × USD 12.34', amount: 'USD 12.34'),
       ],
-      const ReceiptBlock('TOTAL', amount: 'USD 12.34', strong: true),
+      const ReceiptBlock(
+        'TOTAL',
+        amount: 'USD 12.34',
+        strong: true,
+        large: true,
+      ),
       if (qr)
         const ReceiptBlock(
           'MIKIOSK:SALE:12345678-1234-7234-8234-123456789abc',

@@ -31,11 +31,13 @@ final class ProductManagementScreen extends ConsumerStatefulWidget {
   const ProductManagementScreen({
     required this.active,
     this.onOpenLabels,
+    this.viewState,
     super.key,
   });
 
   final bool active;
   final VoidCallback? onOpenLabels;
+  final ProductManagementViewState? viewState;
 
   @override
   ConsumerState<ProductManagementScreen> createState() =>
@@ -43,6 +45,15 @@ final class ProductManagementScreen extends ConsumerStatefulWidget {
 }
 
 enum _AvailabilityFilter { all, active, inactive, outOfStock, deleted }
+
+/// Owned by the workspace, not persisted across operator sessions.
+final class ProductManagementViewState {
+  String _search = '';
+  String? _categoryId;
+  _AvailabilityFilter _availability = _AvailabilityFilter.all;
+  int _offset = 0;
+  bool _showCategories = false;
+}
 
 final class _ProductManagementScreenState
     extends ConsumerState<ProductManagementScreen> {
@@ -52,6 +63,15 @@ final class _ProductManagementScreenState
   @override
   void initState() {
     super.initState();
+    final state = widget.viewState;
+    if (state != null) {
+      _search.text = state._search;
+      _query = state._search.trim();
+      _categoryId = state._categoryId;
+      _availability = state._availability;
+      _offset = state._offset;
+      _showCategories = state._showCategories;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
   }
 
@@ -177,6 +197,14 @@ final class _ProductManagementScreenState
   @override
   void dispose() {
     _debounce?.cancel();
+    final state = widget.viewState;
+    if (state != null) {
+      state._search = _search.text;
+      state._categoryId = _categoryId;
+      state._availability = _availability;
+      state._offset = _search.text.trim() == _query ? _offset : 0;
+      state._showCategories = _showCategories;
+    }
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();

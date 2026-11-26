@@ -15,19 +15,27 @@ import 'customer_detail_dialog.dart';
 import 'customer_editor_dialog.dart';
 
 /// The customer directory is mounted only while its navigation section is
-/// active. Its bounded query and transient search state are disposed on exit.
+/// active. Its bounded query is disposed on exit.
 final class CustomersScreen extends ConsumerStatefulWidget {
   const CustomersScreen({
     required this.onOpenSale,
     required this.onOpenPurchases,
+    this.viewState,
     super.key,
   });
 
   final Future<void> Function(BuildContext, String) onOpenSale;
   final Future<void> Function(BuildContext, Customer) onOpenPurchases;
+  final CustomersViewState? viewState;
 
   @override
   ConsumerState<CustomersScreen> createState() => _CustomersScreenState();
+}
+
+final class CustomersViewState {
+  String _search = '';
+  int _offset = 0;
+  bool _archived = false;
 }
 
 final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
@@ -39,8 +47,26 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   bool _archived = false;
 
   @override
+  void initState() {
+    super.initState();
+    final state = widget.viewState;
+    if (state != null) {
+      _search.text = state._search;
+      _query = state._search.trim();
+      _offset = state._offset;
+      _archived = state._archived;
+    }
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
+    final state = widget.viewState;
+    if (state != null) {
+      state._search = _search.text;
+      state._offset = _query == _search.text.trim() ? _offset : 0;
+      state._archived = _archived;
+    }
     _search.dispose();
     super.dispose();
   }

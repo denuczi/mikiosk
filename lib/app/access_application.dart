@@ -222,7 +222,7 @@ final class _AccessApplicationState extends State<AccessApplication>
   void _idle() {
     final controller = _controller;
     if (controller == null || controller.operator == null) return;
-    _idlePending = true;
+    if (!_idlePending) setState(() => _idlePending = true);
     if (controller.busy || _controls.maintenanceBusy) {
       controller.retryIdle();
       return;
@@ -269,13 +269,15 @@ final class _AccessApplicationState extends State<AccessApplication>
         onBack: _view == _AccessView.account ? _backFromAccount : null,
       ),
     };
+    final shielding =
+        _transitioning || (_idlePending && !_controls.maintenanceBusy);
     return Listener(
       onPointerDown: (_) => _activity(),
       onPointerSignal: (_) => _activity(),
       child: ExcludeFocus(
-        excluding: _transitioning,
+        excluding: shielding,
         child: AbsorbPointer(
-          absorbing: _transitioning,
+          absorbing: shielding,
           child: ProviderScope(
             key: ValueKey(_generation),
             overrides: [
@@ -290,7 +292,7 @@ final class _AccessApplicationState extends State<AccessApplication>
               ownerApprovalControllerProvider.overrideWithValue(controller),
               workspaceAccessControlsProvider.overrideWithValue(_controls),
             ],
-            child: KioskApp(home: home, transitioning: _transitioning),
+            child: KioskApp(home: home, transitioning: shielding),
           ),
         ),
       ),

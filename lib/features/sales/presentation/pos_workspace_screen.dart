@@ -44,6 +44,7 @@ final class PosWorkspaceScreen extends ConsumerStatefulWidget {
     required this.active,
     this.onOpenCash,
     this.onOpenHistory,
+    this.onResumeReturn,
     super.key,
   });
 
@@ -51,6 +52,7 @@ final class PosWorkspaceScreen extends ConsumerStatefulWidget {
   final VoidCallback onManageProducts;
   final bool active;
   final VoidCallback? onOpenCash, onOpenHistory;
+  final ValueChanged<String>? onResumeReturn;
 
   @override
   ConsumerState<PosWorkspaceScreen> createState() => PosWorkspaceScreenState();
@@ -76,6 +78,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   bool _parkedLoading = false;
   final _scans = PosScanQueue();
   int _searchRevision = 0;
+  int _draftLoadRevision = 0;
   bool _quantityDialogOpen = false;
   Future<void> _writes = Future<void>.value();
   bool _draftReady = false;
@@ -147,13 +150,18 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _loadDrafts() async {
-    if (mounted) setState(() => _draftLoading = true);
+    final revision = ++_draftLoadRevision;
+    if (!mounted) return;
+    setState(() {
+      _draftLoading = true;
+      _draftReady = false;
+    });
     try {
       final repository = ref.read(draftRepositoryProvider);
       final currency = ref.read(countryPackProvider).currency;
       final active = await repository.loadActive(widget.store.id, currency);
       final parkedCount = await repository.countParked(widget.store.id);
-      if (!mounted) return;
+      if (!mounted || revision != _draftLoadRevision) return;
       _activeDraft = active;
       _parkedCount = parkedCount;
       _parkedOffset = 0;
@@ -166,7 +174,7 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         _draftLoading = false;
       });
     } on Object {
-      if (mounted) {
+      if (mounted && revision == _draftLoadRevision) {
         setState(() {
           _draftReady = false;
           _draftLoading = false;
@@ -1063,34 +1071,13 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       );
     }
     if (_activeDraft?.checkoutLocked == true) {
-      return Scaffold(
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.receipt_long_outlined, size: 40),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.checkoutRecovery,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(l10n.checkoutRecoveryHint, textAlign: TextAlign.center),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    key: const Key('checkout-recover'),
-                    onPressed: _checkoutOpen ? null : _openCheckout,
-                    child: Text(l10n.checkoutResume),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      return CashAccessNotice(
+        title: l10n.checkoutRecovery,
+        description: l10n.checkoutRecoveryHint,
+        icon: Icons.receipt_long_outlined,
+        actionLabel: l10n.checkoutResume,
+        actionKey: const Key('checkout-recover'),
+        onAction: _checkoutOpen ? null : _openCheckout,
       );
     }
     final accessState = ref.watch(cashAccessProvider);
@@ -1112,10 +1099,16 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
     if (access.pendingReturnSaleId != null) {
       return CashAccessNotice(
         title: l10n.cashAccessPendingReturn,
-        description: l10n.returnPendingOther,
-        actionLabel: l10n.salesHistoryTitle,
+        description: widget.onResumeReturn == null
+            ? l10n.returnPendingOther
+            : l10n.returnRecoveryDirect,
+        actionLabel: widget.onResumeReturn == null
+            ? l10n.salesHistoryTitle
+            : l10n.returnResume,
         icon: Icons.history,
-        onAction: widget.onOpenHistory,
+        onAction: widget.onResumeReturn == null
+            ? widget.onOpenHistory
+            : () => widget.onResumeReturn!(access.pendingReturnSaleId!),
       );
     }
     if (access.pendingCheckout) {

@@ -13,7 +13,7 @@ final class ReceiptPreferences {
     this.verticalMargin = 4,
     this.showLogo = true,
     this.showCustomer = false,
-    this.showSaleCode = false,
+    this.showSaleCode = true,
   });
 
   final ReceiptPaper paper;
@@ -115,7 +115,7 @@ final class ReceiptPreferences {
       showCustomer: read<bool>('showCustomer'),
       showSaleCode: raw.containsKey('showSaleCode')
           ? read<bool>('showSaleCode')
-          : false,
+          : true,
     );
     result.validate();
     return result;

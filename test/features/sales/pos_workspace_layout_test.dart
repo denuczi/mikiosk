@@ -46,6 +46,7 @@ void main() {
     VoidCallback? onCatalogRead,
     String? pendingReturnSaleId,
     VoidCallback? onOpenHistory,
+    ValueChanged<String>? onResumeReturn,
     Future<CatalogItem?> Function(String)? barcodeLookup,
     FakeDraftRepository? seededDrafts,
   }) async {
@@ -135,6 +136,7 @@ void main() {
             onManageProducts: () {},
             onOpenCash: onOpenCash,
             onOpenHistory: onOpenHistory,
+            onResumeReturn: onResumeReturn,
             active: true,
           ),
         ),
@@ -448,6 +450,20 @@ void main() {
     expect(find.byKey(const Key('catalog-search')), findsNothing);
     await tester.tap(find.byKey(const Key('cash-access-action')));
     expect(navigation, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pending return opens the exact sale directly', (tester) async {
+    String? resumed;
+    await pumpPos(
+      tester,
+      size: const Size(460, 760),
+      cashOpen: () => false,
+      pendingReturnSaleId: 'sale-1',
+      onResumeReturn: (id) => resumed = id,
+    );
+    await tester.tap(find.byKey(const Key('cash-access-action')));
+    expect(resumed, 'sale-1');
     expect(tester.takeException(), isNull);
   });
 

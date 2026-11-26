@@ -8,6 +8,19 @@ import '../../../l10n/generated/app_localizations.dart';
 
 /// Owns only transient input state. The screen owns the applied query and its
 /// cursor, so changing a filter always starts a new result set.
+final class HistoryFilterViewState {
+  String search = '';
+  HistoryPeriod? period;
+  ({DateTime start, DateTime end})? range;
+
+  HistoryDateBounds bounds(HistoryPeriod fallback) => historyDateBounds(
+    period ?? fallback,
+    DateTime.now(),
+    start: range?.start,
+    end: range?.end,
+  );
+}
+
 final class HistoryFilterToolbar extends StatefulWidget {
   const HistoryFilterToolbar({
     required this.onChanged,
@@ -20,6 +33,7 @@ final class HistoryFilterToolbar extends StatefulWidget {
     this.showSearch = true,
     this.additionalActions = const [],
     this.resetPeriod = HistoryPeriod.all,
+    this.viewState,
     super.key,
   });
 
@@ -33,6 +47,7 @@ final class HistoryFilterToolbar extends StatefulWidget {
   final bool showSearch;
   final List<Widget> additionalActions;
   final HistoryPeriod resetPeriod;
+  final HistoryFilterViewState? viewState;
 
   @override
   State<HistoryFilterToolbar> createState() => HistoryFilterToolbarState();
@@ -49,6 +64,25 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    final state = widget.viewState;
+    if (state != null) {
+      _search.text = state.search;
+      _period = state.period ?? widget.initialPeriod;
+      _range = state.range;
+    }
+  }
+
+  void _remember() {
+    final state = widget.viewState;
+    if (state == null) return;
+    state.search = _search.text;
+    state.period = _period;
+    state.range = _range;
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
@@ -57,6 +91,7 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
 
   void _emit() {
     _debounce?.cancel();
+    _remember();
     final bounds = historyDateBounds(
       _period,
       DateTime.now(),
@@ -73,6 +108,7 @@ final class HistoryFilterToolbarState extends State<HistoryFilterToolbar>
   }
 
   void _searchChanged(String _) {
+    _remember();
     setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), _emit);

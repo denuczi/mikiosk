@@ -53,6 +53,17 @@ final class CommercialAccess {
         : null;
   }
 
+  /// Capture provenance at the last admission check before a write.
+  /// The caller must already have authorized the exact action (and grant,
+  /// when required). A revoked scope must never look like a legacy installation.
+  OperatorProfile? captureActor(AccessAction action) {
+    final result = decision(action);
+    if (result == AccessDecision.denied) {
+      throw CommercialAccessDenied(action, result);
+    }
+    return _profile;
+  }
+
   bool canRequest(AccessAction action) =>
       decision(action) == AccessDecision.ownerApproval;
 

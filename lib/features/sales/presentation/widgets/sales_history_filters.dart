@@ -8,9 +8,11 @@ final class SalesHistoryFilters extends StatelessWidget {
   const SalesHistoryFilters({
     required this.onChanged,
     this.toolbarKey,
+    this.viewState,
     super.key,
   });
   final GlobalKey<HistoryFilterToolbarState>? toolbarKey;
+  final HistoryFilterViewState? viewState;
   final ValueChanged<SaleHistoryFilter> onChanged;
 
   @override
@@ -18,6 +20,7 @@ final class SalesHistoryFilters extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return HistoryFilterToolbar(
       key: toolbarKey,
+      viewState: viewState,
       keyPrefix: 'sales-history',
       searchHint: l10n.salesSearchId,
       invalidSearchMessage: l10n.salesInvalidId,

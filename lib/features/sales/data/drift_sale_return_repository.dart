@@ -468,7 +468,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       saleReturnApproval(_visiblePlan(current), id, note),
       approval,
     );
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.refundOrVoid);
     await _db.customStatement(
       "INSERT INTO sale_return_attempts(id,store_id,sale_id,kind,selections,signature,reason,prepared_at,state,confirmed) VALUES(?,?,?,?,?,?,?,?,'open',0)",
       [
@@ -503,7 +503,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         if (!noRefundMade) {
           throw const SaleReturnException(SaleReturnFailure.notConfirmed);
         }
-        final actor = _access.actor;
+        final actor = _access.captureActor(AccessAction.readOperationalSales);
         final changed = await _db.customUpdate(
           "UPDATE sale_return_attempts SET state='abandoned' WHERE id=? AND store_id=? AND state='open' AND confirmed=0",
           variables: [Variable.withString(id), Variable.withString(_store.id)],
@@ -563,7 +563,8 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         throw const SaleReturnException(SaleReturnFailure.stale);
       }
       if (open.read<int>('confirmed') == 0) {
-        final actor = _access.actor;
+        _access.require(AccessAction.readOperationalSales);
+        final actor = _access.captureActor(AccessAction.readOperationalSales);
         await recordCommercialEvent(
           _db,
           kind: 'return_confirmed',
@@ -622,7 +623,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     final preparedAt = attempt.read<int>('prepared_at');
     final now = clockNow < preparedAt ? preparedAt : clockNow;
     _access.require(AccessAction.readOperationalSales);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.readOperationalSales);
     // Header insertion seals the staged children and applies the stock and cash
     // movements via triggers. The transaction rolls back on any failure.
     await _db.batch((batch) {

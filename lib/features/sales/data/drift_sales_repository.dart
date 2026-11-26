@@ -299,7 +299,7 @@ final class DriftSalesRepository
               approval,
             )
           : null;
-      final actor = _access.actor;
+      final actor = _access.captureActor(AccessAction.sell);
       await _changeStock(current, now, _StockOperation.reserve);
       await _insertAttempt(attempt);
       await recordCommercialEvent(
@@ -471,7 +471,7 @@ final class DriftSalesRepository
       state: 'superseded',
     );
     _access.require(AccessAction.sell);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.sell);
     await _insertAttempt(replacement);
     await recordCommercialEvent(
       _db,
@@ -501,7 +501,7 @@ final class DriftSalesRepository
     }
     if (position < row.confirmedCount) return _visibleAttempt(attempt);
     _access.require(AccessAction.sell);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.sell);
     await _updateAttempt(row, confirmedCount: position + 1, state: 'open');
     await recordCommercialEvent(
       _db,
@@ -529,7 +529,7 @@ final class DriftSalesRepository
           );
         }
         _access.require(AccessAction.sell);
-        final actor = _access.actor;
+        final actor = _access.captureActor(AccessAction.sell);
         final now = _clock.nowUtc().millisecondsSinceEpoch;
         await _changeStock(attempt.quote, now, _StockOperation.release);
         await _updateAttempt(row, confirmedCount: 0, state: 'abandoned');
@@ -696,7 +696,7 @@ final class DriftSalesRepository
     OperatorProfile? approver,
   }) async {
     _access.require(AccessAction.sell);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.sell);
     final header = current.header;
     await _db
         .into(_db.saleRecords)

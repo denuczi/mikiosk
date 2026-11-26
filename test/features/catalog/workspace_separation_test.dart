@@ -155,6 +155,23 @@ void main() {
         );
         expect(find.byKey(const Key('checkout-open')), findsOneWidget);
         expect(find.text(r'$ 3.49'), findsWidgets);
+        await tester.tap(find.byKey(const Key('nav-products')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('manage-search')), 'Rice');
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.tap(find.byKey(const Key('nav-pos')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nav-products')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('manage-search')))
+              .controller!
+              .text,
+          'Rice',
+        );
+        await tester.tap(find.byKey(const Key('nav-pos')));
+        await tester.pumpAndSettle();
         if (width == 1440) {
           await tester.binding.setSurfaceSize(const Size(1120, 650));
           await tester.pumpAndSettle();

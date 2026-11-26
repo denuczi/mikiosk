@@ -201,7 +201,11 @@ final class DriftCustomerRepository implements CustomerRepository {
     if (kind == AccountEntryKind.repayment) {
       _access.require(AccessAction.receiveCustomerPayment);
     }
-    final actor = _access.actor;
+    final actor = _access.captureActor(
+      kind == AccountEntryKind.debt
+          ? AccessAction.manualCustomerDebt
+          : AccessAction.receiveCustomerPayment,
+    );
     final now = _clock.nowUtc().millisecondsSinceEpoch;
     final count =
         await (_db.update(_db.customerRecords)..where(

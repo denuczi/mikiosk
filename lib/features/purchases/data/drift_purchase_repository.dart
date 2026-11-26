@@ -216,7 +216,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
       throw StateError('Stale supplier');
     }
     _access.require(AccessAction.managePurchases);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.managePurchases);
     final timestamp = _now;
     // Unique receipt ID is the consumption key. A repeated submission fails
     // before any stock write, including a retry after an uncertain result.

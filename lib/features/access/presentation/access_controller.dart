@@ -43,6 +43,7 @@ final class AccessController extends ChangeNotifier {
   Timer? _idle;
   final _idleElapsed = Stopwatch();
   DateTime? _lastActivity;
+  bool _expired = false;
   Completer<void>? _pending;
 
   /// Allows the owner of the database to wait before closing its handle.
@@ -73,7 +74,8 @@ final class AccessController extends ChangeNotifier {
           !_disposed &&
           !_unavailable &&
           _generation == generation &&
-          _operator?.id == profile.id,
+          _operator?.id == profile.id &&
+          !_deadlineExpired(),
       verifyOwner: (password) => _verifyApprovalOwner(generation, password),
     );
   }
@@ -177,6 +179,7 @@ final class AccessController extends ChangeNotifier {
       ..stop()
       ..reset();
     _lastActivity = null;
+    _expired = false;
   }
 
   /// Account administration uses a fresh commercial scope on return, even
@@ -198,13 +201,20 @@ final class AccessController extends ChangeNotifier {
 
   /// Check the deadline before accepting activity. A delayed timer or a
   /// suspended desktop must not allow the next key to renew an expired session.
-  bool checkIdle() {
+  bool _deadlineExpired() {
     final last = _lastActivity;
     if (_disposed || _operator == null || last == null) return false;
-    final wallElapsed = _clock.nowUtc().difference(last);
-    if (_idleElapsed.elapsed < idleTimeout && wallElapsed < idleTimeout) {
-      return false;
+    // Latch expiration independently of the UI transition or timer delivery.
+    // No listeners are notified from a repository permission check.
+    if (_idleElapsed.elapsed >= idleTimeout ||
+        _clock.nowUtc().difference(last) >= idleTimeout) {
+      _expired = true;
     }
+    return _expired;
+  }
+
+  bool checkIdle() {
+    if (!_deadlineExpired()) return false;
     (onIdle ?? lock)();
     return true;
   }
@@ -220,14 +230,18 @@ final class AccessController extends ChangeNotifier {
       ..reset()
       ..start();
     _idle?.cancel();
-    _idle = Timer(idleTimeout, onIdle ?? lock);
+    _idle = Timer(idleTimeout, _onIdleTimer);
     return true;
+  }
+
+  void _onIdleTimer() {
+    if (!checkIdle()) retryIdle();
   }
 
   void retryIdle() {
     if (_disposed || _operator == null) return;
     _idle?.cancel();
-    _idle = Timer(const Duration(seconds: 10), onIdle ?? lock);
+    _idle = Timer(const Duration(seconds: 10), _onIdleTimer);
   }
 
   void _requireOwner() {

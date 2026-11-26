@@ -28,11 +28,13 @@ final class SalesHistoryScreen extends ConsumerStatefulWidget {
     this.onOpenSettings,
     this.onOpenPos,
     this.onOpenTotals,
+    this.viewState,
     super.key,
   });
   final String storeId;
   final String? customerId;
   final String? customerName;
+  final HistoryFilterViewState? viewState;
   final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
   final void Function(SaleHistoryFilter filter, String? customerId)?
   onOpenTotals;
@@ -45,7 +47,19 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   final _previous = <SaleHistoryCursor?>[];
   final _historyToolbar = GlobalKey<HistoryFilterToolbarState>();
   SaleHistoryCursor? _before;
-  SaleHistoryFilter _filter = const SaleHistoryFilter();
+  late SaleHistoryFilter _filter = _initialFilter();
+
+  SaleHistoryFilter _initialFilter() {
+    final state = widget.viewState;
+    if (state == null) return const SaleHistoryFilter();
+    final bounds = state.bounds(HistoryPeriod.all);
+    return SaleHistoryFilter(
+      idPrefix: state.search,
+      fromUtcMs: bounds.fromUtcMs,
+      untilUtcMs: bounds.untilUtcMs,
+    );
+  }
+
   late Future<List<SaleHistoryEntry>> _page = _load();
   late Future<String?> _pending = ref
       .read(saleReturnRepositoryProvider)
@@ -84,7 +98,24 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     _page = _load();
   });
 
+  bool _detailOpen = false;
+
   Future<void> _open(String saleId) async {
+    if (_detailOpen ||
+        !ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.readOperationalSales)) {
+      return;
+    }
+    _detailOpen = true;
+    try {
+      await _showDetail(saleId);
+    } finally {
+      _detailOpen = false;
+    }
+  }
+
+  Future<void> _showDetail(String saleId) async {
     final repository = ref.read(salesRepositoryProvider);
     final returns = ref.read(saleReturnRepositoryProvider);
     final destination = await showDialog<_ReturnDestination>(
@@ -206,6 +237,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           SalesHistoryFilters(
             onChanged: _applyFilter,
             toolbarKey: _historyToolbar,
+            viewState: widget.viewState,
           ),
           if (widget.onOpenTotals != null &&
               access.allows(AccessAction.readProfitability))

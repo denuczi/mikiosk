@@ -247,7 +247,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
     _amount(opening);
     if (await current() != null) throw const CashException(CashFailure.stale);
     _access.require(AccessAction.openCloseCash);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.openCloseCash);
     final now = _now;
     final id = await _db.customInsert(
       'INSERT INTO cash_sessions(store_id,device_id,currency_code,fraction_digits,currency_epoch,opened_at,opening_minor) VALUES (?,?,?,?,?,?,?)',
@@ -297,7 +297,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
       cashMovementApproval(actual, kind, amount, description),
       approval,
     );
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.manualCashMovement);
     final now = _now;
     final id = await _db.customInsert(
       'INSERT INTO cash_movements(session_id,kind,amount_minor,reason,recorded_at) VALUES (?,?,?,?,?)',
@@ -330,7 +330,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
         final now = _now;
         if (now < actual.openedAt) throw const CashException(CashFailure.stale);
         _access.require(AccessAction.openCloseCash);
-        final actor = _access.actor;
+        final actor = _access.captureActor(AccessAction.openCloseCash);
         await _db.customStatement(
           'UPDATE cash_sessions SET closed_at=?,counted_minor=?,expected_minor=?,closing_note=? WHERE id=? AND closed_at IS NULL',
           [

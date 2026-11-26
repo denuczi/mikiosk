@@ -16,6 +16,13 @@ enum _ReportView { overview, sales, assets, cash }
 
 enum _TrendMetric { revenue, expenses }
 
+final class BusinessReportViewState {
+  final filters = HistoryFilterViewState();
+  _ReportView _view = _ReportView.overview;
+  ReportTrend _period = ReportTrend.sixMonths;
+  _TrendMetric _metric = _TrendMetric.revenue;
+}
+
 final class BusinessReportsScreen extends StatefulWidget {
   const BusinessReportsScreen({
     required this.repository,
@@ -23,10 +30,12 @@ final class BusinessReportsScreen extends StatefulWidget {
     required this.onOpenHistory,
     required this.onOpenInventory,
     required this.onOpenCustomers,
+    this.viewState,
     super.key,
   });
   final BusinessReportRepository repository;
   final Currency currency;
+  final BusinessReportViewState? viewState;
   final VoidCallback onOpenHistory, onOpenInventory, onOpenCustomers;
   @override
   State<BusinessReportsScreen> createState() => _BusinessReportsScreenState();
@@ -36,13 +45,12 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
   final _toolbar = GlobalKey<HistoryFilterToolbarState>();
   final _scroll = ScrollController();
   late Currency _currency = widget.currency;
-  HistoryDateBounds _bounds = historyDateBounds(
-    HistoryPeriod.thisMonth,
-    DateTime.now(),
-  );
-  ReportTrend _period = ReportTrend.sixMonths;
-  _ReportView _view = _ReportView.overview;
-  _TrendMetric _metric = _TrendMetric.revenue;
+  late HistoryDateBounds _bounds =
+      widget.viewState?.filters.bounds(HistoryPeriod.thisMonth) ??
+      historyDateBounds(HistoryPeriod.thisMonth, DateTime.now());
+  late ReportTrend _period = widget.viewState?._period ?? ReportTrend.sixMonths;
+  late _ReportView _view = widget.viewState?._view ?? _ReportView.overview;
+  late _TrendMetric _metric = widget.viewState?._metric ?? _TrendMetric.revenue;
   ReportRequest? _currencyRequest, _reportRequest, _trendRequest;
   (Currency, HistoryDateBounds)? _requestedReportScope;
   late Future<List<Currency>> _currencies = _loadCurrencies();
@@ -63,6 +71,12 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
 
   @override
   void dispose() {
+    final state = widget.viewState;
+    if (state != null) {
+      state._view = _view;
+      state._period = _period;
+      state._metric = _metric;
+    }
     _currencyRequest?.cancel();
     _reportRequest?.cancel();
     _trendRequest?.cancel();
@@ -191,6 +205,7 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
                       child: HistoryFilterToolbar(
                         key: _toolbar,
                         keyPrefix: 'reports',
+                        viewState: widget.viewState?.filters,
                         searchHint: '',
                         showSearch: false,
                         initialPeriod: HistoryPeriod.thisMonth,

@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'widgets/owner_approval_dialog.dart';
+import 'widgets/filters/history_filter_toolbar.dart';
+import 'widgets/commercial_activity_screen.dart';
+import '../features/access/data/commercial_activity_repository.dart';
 import 'workspace_access_controls.dart';
 import 'widgets/workspace_session_menu.dart';
 import '../features/access/domain/access_policy.dart';
@@ -14,6 +17,7 @@ import '../features/catalog/presentation/barcode_labels_screen.dart';
 import '../features/customers/presentation/customers_screen.dart';
 import '../features/customers/domain/customer.dart';
 import '../features/sales/presentation/widgets/sale_detail_dialog.dart';
+import '../features/sales/presentation/widgets/sale_return_dialog.dart';
 import 'providers.dart';
 import '../features/promotions/presentation/promotion_management_screen.dart';
 import '../features/taxes/presentation/tax_management_screen.dart';
@@ -77,6 +81,12 @@ AccessAction _sectionAction(_WorkspaceSection section) => switch (section) {
 final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
   final _posKey = GlobalKey<PosWorkspaceScreenState>();
+  final _productView = ProductManagementViewState();
+  final _historyView = HistoryFilterViewState();
+  final _customersView = CustomersViewState();
+  final _reportsView = BusinessReportViewState();
+  bool _resumeReturnOpen = false;
+  bool _activityOpen = false;
   bool _currencyDialogOpen = false;
   WorkspaceAccessControls? _accessControls;
   late final Future<bool> Function(bool) _prepareAccess = _readyForAccessChange;
@@ -206,6 +216,70 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
     }
   }
 
+  Future<void> _resumeReturn(String saleId) async {
+    final scope = ref.read(commercialAccessProvider);
+    if (_resumeReturnOpen || !scope.allows(AccessAction.readOperationalSales)) {
+      return;
+    }
+    _resumeReturnOpen = true;
+    try {
+      final repository = ref.read(saleReturnRepositoryProvider);
+      final state = await repository.load(saleId);
+      final attempt = await repository.pending(saleId);
+      if (!mounted ||
+          _selected != _WorkspaceSection.sale ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          !scope.allows(AccessAction.readOperationalSales) ||
+          attempt == null) {
+        return;
+      }
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SaleReturnDialog(
+          repository: repository,
+          state: state,
+          kind: attempt.plan.kind,
+          attempt: attempt,
+        ),
+      );
+    } on Object catch (error) {
+      if (mounted && scope.allows(AccessAction.readOperationalSales)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              saleReturnError(AppLocalizations.of(context)!, error),
+            ),
+          ),
+        );
+      }
+    } finally {
+      _resumeReturnOpen = false;
+      if (mounted) ref.invalidate(cashAccessProvider);
+    }
+  }
+
+  Future<void> _openActivity() async {
+    final scope = ref.read(commercialAccessProvider);
+    if (_activityOpen || !scope.allows(AccessAction.manageAccess)) return;
+    _activityOpen = true;
+    try {
+      final repository = CommercialActivityRepository(
+        ref.read(appDatabaseProvider),
+        scope,
+      );
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => WorkspaceBackground(
+            child: CommercialActivityScreen(repository: repository),
+          ),
+        ),
+      );
+    } finally {
+      _activityOpen = false;
+    }
+  }
+
   Future<void> _openCustomerSale(BuildContext context, String saleId) async {
     final repository = ref.read(salesRepositoryProvider);
     await showDialog<void>(
@@ -303,6 +377,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   @override
   Widget build(BuildContext context) {
     final access = ref.watch(commercialAccessProvider);
+    final operator = access.actor;
     final approvalPrompt = ownerApprovalPrompt(
       context,
       access,
@@ -336,10 +411,9 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                       selected: selected,
                       onSelect: _select,
                       allowed: allowed,
-                      sessionMenu:
-                          access.actor != null && _accessControls != null
+                      sessionMenu: operator != null && _accessControls != null
                           ? WorkspaceSessionMenu(
-                              operator: access.actor!,
+                              operator: operator,
                               expanded: expandedRail,
                               onAccount: _openAccount,
                               onLock: _lock,
@@ -356,14 +430,14 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                             allowed: allowed,
                           ),
                         if (!showRail &&
-                            access.actor != null &&
+                            operator != null &&
                             _accessControls != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
                             child: Align(
                               alignment: AlignmentDirectional.centerEnd,
                               child: WorkspaceSessionMenu(
-                                operator: access.actor!,
+                                operator: operator,
                                 expanded: true,
                                 onAccount: _openAccount,
                                 onLock: _lock,
@@ -384,6 +458,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                       _select(_WorkspaceSection.cash),
                                   onOpenHistory: () =>
                                       _select(_WorkspaceSection.history),
+                                  onResumeReturn: _resumeReturn,
                                   onManageProducts: () =>
                                       _select(_WorkspaceSection.products),
                                 ),
@@ -391,6 +466,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               if (selected == _WorkspaceSection.products)
                                 ProductManagementScreen(
                                   active: true,
+                                  viewState: _productView,
                                   onOpenLabels: () =>
                                       _select(_WorkspaceSection.labels),
                                 )
@@ -417,6 +493,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 const SizedBox.shrink(),
                               if (selected == _WorkspaceSection.customers)
                                 CustomersScreen(
+                                  viewState: _customersView,
                                   onOpenSale: _openCustomerSale,
                                   onOpenPurchases: _openCustomerPurchases,
                                 )
@@ -425,6 +502,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                               if (selected == _WorkspaceSection.history)
                                 SalesHistoryScreen(
                                   storeId: widget.store.id,
+                                  viewState: _historyView,
                                   onOpenTotals:
                                       access.allows(
                                         AccessAction.readProfitability,
@@ -490,6 +568,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 const SizedBox.shrink(),
                               if (selected == _WorkspaceSection.reports)
                                 BusinessReportsScreen(
+                                  viewState: _reportsView,
                                   repository: ref.watch(
                                     businessReportRepositoryProvider,
                                   ),
@@ -522,7 +601,11 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                   onOpenAccess: _accessControls == null
                                       ? null
                                       : _openAccount,
-                                  protectionEnabled: access.actor != null,
+                                  protectionEnabled: operator != null,
+                                  onOpenActivity:
+                                      access.allows(AccessAction.manageAccess)
+                                      ? _openActivity
+                                      : null,
                                 )
                               else
                                 const SizedBox.shrink(),

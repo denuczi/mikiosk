@@ -110,7 +110,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
     _requireCount(plan.lines.length);
     await _requireRevision(plan.revision);
     _access.require(AccessAction.manageCatalog);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.manageCatalog);
     final ids = <String>{};
     final stamp = _clock.nowUtc().millisecondsSinceEpoch;
     for (final line in plan.lines) {
@@ -274,7 +274,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
       throw const CatalogException(CatalogErrorCode.staleRecord);
     }
     _access.require(AccessAction.manageCatalog);
-    final actor = _access.actor;
+    final actor = _access.captureActor(AccessAction.manageCatalog);
     final stamp = _clock.nowUtc().millisecondsSinceEpoch;
     for (final item in items) {
       await _catalog.insertItem(
