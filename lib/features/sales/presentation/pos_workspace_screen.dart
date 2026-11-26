@@ -102,6 +102,13 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
         !_checkoutOpen;
   }
 
+  /// Session transitions must drain queued cart writes, but a failed draft
+  /// read must not prevent the operator from locking the application.
+  Future<bool> readyForAccessChange({bool allowPendingCheckout = false}) async {
+    await _writes;
+    return mounted && !_draftSaving && (allowPendingCheckout || !_checkoutOpen);
+  }
+
   Future<void> _loadDrafts() async {
     if (mounted) setState(() => _draftLoading = true);
     try {

@@ -1,9 +1,13 @@
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:go_router/go_router.dart';
 
 import 'store_entry_screen.dart';
 
-final appRouter = GoRouter(
+GoRouter createAppRouter({Widget? home}) => GoRouter(
   routes: [
-    GoRoute(path: '/', builder: (context, state) => const StoreEntryScreen()),
+    GoRoute(
+      path: '/',
+      builder: (context, state) => home ?? const StoreEntryScreen(),
+    ),
   ],
 );

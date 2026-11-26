@@ -8,17 +8,18 @@ import '../domain/access_policy.dart';
 import '../domain/commercial_access.dart';
 
 /// A credential check creates a process-local session, never a persisted login.
-/// This controller is not yet a commercial authorization boundary.
+/// Captured commercial scopes are revoked on every session change.
 final class AccessController extends ChangeNotifier {
-  AccessController(
-    this._service, {
-    this.idleTimeout = const Duration(minutes: 5),
-  }) {
+  AccessController(this._service, {this._idleTimeout, this.onIdle}) {
     _reload();
   }
 
   final LocalAccessService _service;
-  final Duration idleTimeout;
+  final Duration? _idleTimeout;
+  int _idleMinutes = 5;
+  Duration get idleTimeout => _idleTimeout ?? Duration(minutes: _idleMinutes);
+  List<int> get idleChoices => LocalAccessService.idleChoices;
+  final VoidCallback? onIdle;
   OperatorProfile? _operator;
   int? _epoch;
   int _generation = 0;
@@ -26,6 +27,7 @@ final class AccessController extends ChangeNotifier {
   bool _disposed = false;
   bool _busy = false;
   bool _configured = false;
+  bool _enabled = false;
   bool _unavailable = false;
   bool _credentialChanged = false;
   AccessException? _failure;
@@ -38,6 +40,7 @@ final class AccessController extends ChangeNotifier {
 
   bool get busy => _busy;
   bool get configured => _configured;
+  bool get enabled => _enabled;
   bool get unavailable => _unavailable;
   bool get credentialChanged => _credentialChanged;
   AccessException? get failure => _failure;
@@ -50,7 +53,7 @@ final class AccessController extends ChangeNotifier {
   /// A lock, recovery, credential change or disposal permanently revokes it.
   CommercialAccess commercialScope() {
     final profile = _operator;
-    if (profile == null || _disposed || _unavailable) {
+    if (profile == null || _disposed || _unavailable || !_enabled) {
       return const CommercialAccess.locked();
     }
     final generation = _generation;
@@ -136,6 +139,8 @@ final class AccessController extends ChangeNotifier {
   void _reload() {
     try {
       _configured = _service.configured;
+      _enabled = _service.enabled;
+      _idleMinutes = _service.idleMinutes;
       _profiles = _service.profiles();
       if (_operator != null && _epoch != _service.epoch) {
         _clearSession();
@@ -157,6 +162,13 @@ final class AccessController extends ChangeNotifier {
     _idle = null;
   }
 
+  /// Account administration uses a fresh commercial scope on return, even
+  /// when the authenticated owner has not changed.
+  void revokeCommercialScope() {
+    _generation++;
+    _scope = null;
+  }
+
   void lock() {
     if (_disposed) {
       return;
@@ -174,7 +186,13 @@ final class AccessController extends ChangeNotifier {
       return;
     }
     _idle?.cancel();
-    _idle = Timer(idleTimeout, lock);
+    _idle = Timer(idleTimeout, onIdle ?? lock);
+  }
+
+  void retryIdle() {
+    if (_disposed || _operator == null) return;
+    _idle?.cancel();
+    _idle = Timer(const Duration(seconds: 10), onIdle ?? lock);
   }
 
   void _requireOwner() {
@@ -241,6 +259,9 @@ final class AccessController extends ChangeNotifier {
         final profile = await _service.authenticate(id, credential);
         if (_disposed || generation != _generation) {
           return;
+        }
+        if (!_enabled && profile.role != OperatorRole.owner) {
+          throw const AccessException(AccessIssue.invalidCredential);
         }
         _epoch = _service.epoch;
         _operator = profile;
@@ -316,6 +337,15 @@ final class AccessController extends ChangeNotifier {
       newRecoveryKey: key,
     ),
   );
+
+  Future<bool> setIdleMinutes(String password, int minutes) => _manage(
+    () => _service.setIdleMinutes(ownerPassword: password, minutes: minutes),
+  );
+
+  Future<bool> setProtection(String password, {required bool enabled}) =>
+      _manage(
+        () => _service.setProtection(ownerPassword: password, enabled: enabled),
+      );
 
   @override
   void dispose() {

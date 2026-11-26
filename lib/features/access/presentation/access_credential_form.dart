@@ -15,6 +15,9 @@ enum AccessFormKind {
   deactivate,
   changePassword,
   rotateKey,
+  enableProtection,
+  disableProtection,
+  idleTimeout,
 }
 
 /// Forms are removed on lock or successful credential changes; no secret is
@@ -48,6 +51,7 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
   bool _saved = false;
   bool _submitted = false;
   bool _invalid = false;
+  late int _idleMinutes = widget.controller.idleTimeout.inMinutes;
 
   AccessFormKind get _kind => widget.kind;
   bool get _hasKey => switch (_kind) {
@@ -58,8 +62,14 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
   };
   bool get _hasName =>
       _kind == AccessFormKind.enroll || _kind == AccessFormKind.addCashier;
-  bool get _hasReplacement =>
-      _kind != AccessFormKind.deactivate && _kind != AccessFormKind.rotateKey;
+  bool get _hasReplacement => switch (_kind) {
+    AccessFormKind.deactivate ||
+    AccessFormKind.rotateKey ||
+    AccessFormKind.enableProtection ||
+    AccessFormKind.disableProtection ||
+    AccessFormKind.idleTimeout => false,
+    _ => true,
+  };
   bool get _pin =>
       _kind == AccessFormKind.addCashier || _kind == AccessFormKind.resetPin;
 
@@ -145,6 +155,18 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
         replacement,
       ),
       AccessFormKind.rotateKey => controller.rotateKey(current, _key!),
+      AccessFormKind.enableProtection => controller.setProtection(
+        current,
+        enabled: true,
+      ),
+      AccessFormKind.disableProtection => controller.setProtection(
+        current,
+        enabled: false,
+      ),
+      AccessFormKind.idleTimeout => controller.setIdleMinutes(
+        current,
+        _idleMinutes,
+      ),
     };
     if (!mounted) {
       return;
@@ -164,6 +186,9 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
     AccessFormKind.deactivate => l10n.accessDeactivate,
     AccessFormKind.changePassword => l10n.accessChangePassword,
     AccessFormKind.rotateKey => l10n.accessRotateKey,
+    AccessFormKind.enableProtection => l10n.accessEnableProtection,
+    AccessFormKind.disableProtection => l10n.accessDisableProtection,
+    AccessFormKind.idleTimeout => l10n.accessIdleTimeout,
   };
 
   @override
@@ -193,6 +218,7 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
           AccessFormKind.enroll => l10n.accessSetupHint,
           AccessFormKind.recover => l10n.accessRecoveryHint,
           AccessFormKind.deactivate => l10n.accessDeactivateHint,
+          AccessFormKind.disableProtection => l10n.accessDisableHint,
           _ => l10n.accessManageHint,
         }, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 24),
@@ -214,6 +240,22 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
                 : l10n.accessOwnerPassword,
           ),
           const SizedBox(height: 12),
+        ],
+        if (_kind == AccessFormKind.idleTimeout) ...[
+          DropdownButtonFormField<int>(
+            initialValue: _idleMinutes,
+            decoration: InputDecoration(labelText: l10n.accessIdleTimeout),
+            items: [
+              for (final minutes in controller.idleChoices)
+                DropdownMenuItem(value: minutes, child: Text('$minutes min')),
+            ],
+            onChanged: busy
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _idleMinutes = value);
+                  },
+          ),
+          const SizedBox(height: 16),
         ],
         if (_hasReplacement) ...[
           AccessSecretField(

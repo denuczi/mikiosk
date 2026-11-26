@@ -6,6 +6,7 @@ import 'widgets/workspace_background.dart';
 import '../features/settings/presentation/store_home_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'providers.dart';
+import '../features/access/domain/access_policy.dart';
 
 /// The composition root is the only layer allowed to couple feature UIs.
 final class StoreEntryScreen extends ConsumerWidget {
@@ -39,6 +40,29 @@ final class StoreEntryScreen extends ConsumerWidget {
           ),
           data: (store) {
             if (store == null) {
+              if (!ref
+                  .watch(commercialAccessProvider)
+                  .allows(AccessAction.manageStoreSettings)) {
+                return Scaffold(
+                  body: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.accessOwnerRequired),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await ref
+                                .read(workspaceAccessControlsProvider)
+                                ?.lock();
+                          },
+                          child: Text(l10n.accessSwitch),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
               return const WorkspaceBackground(child: StoreHomeScreen());
             }
             try {

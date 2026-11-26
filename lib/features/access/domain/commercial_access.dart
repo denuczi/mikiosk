@@ -10,6 +10,11 @@ final class CommercialAccess {
       _profile = null,
       _isCurrent = null,
       _verifyOwner = null;
+  const CommercialAccess.unprotectedSession(bool Function() isCurrent)
+    : _unprotected = true,
+      _profile = null,
+      _isCurrent = isCurrent,
+      _verifyOwner = null;
   const CommercialAccess.locked()
     : _unprotected = false,
       _profile = null,
@@ -29,7 +34,11 @@ final class CommercialAccess {
   final Future<OperatorProfile> Function(String)? _verifyOwner;
 
   AccessDecision decision(AccessAction action) {
-    if (_unprotected) return AccessDecision.allowed;
+    if (_unprotected) {
+      return _isCurrent == null || _isCurrent.call()
+          ? AccessDecision.allowed
+          : AccessDecision.denied;
+    }
     final profile = _profile;
     if (profile == null || !profile.active || _isCurrent?.call() != true) {
       return AccessDecision.denied;

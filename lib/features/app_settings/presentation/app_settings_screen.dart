@@ -20,11 +20,15 @@ final class AppSettingsScreen extends ConsumerStatefulWidget {
   const AppSettingsScreen({
     this.onOpenStoreProfile,
     this.onOpenCurrencyChange,
+    this.onOpenAccess,
+    this.protectionEnabled = false,
     super.key,
   });
 
   final VoidCallback? onOpenStoreProfile;
   final VoidCallback? onOpenCurrencyChange;
+  final VoidCallback? onOpenAccess;
+  final bool protectionEnabled;
 
   @override
   ConsumerState<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -370,6 +374,42 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                         _StoreProfileEntry(onOpen: widget.onOpenStoreProfile!),
                         const SizedBox(height: 18),
                       ],
+                      if (widget.onOpenAccess != null) ...[
+                        _SettingsSection(
+                          title: l10n.accessSettingsTitle,
+                          icon: Icons.shield_outlined,
+                          children: [
+                            Text(
+                              widget.protectionEnabled
+                                  ? l10n.accessProtectionOn
+                                  : l10n.accessProtectionOff,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              l10n.accessSettingsHint,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: OutlinedButton.icon(
+                                key: const Key('open-access-settings'),
+                                onPressed: _saving ? null : widget.onOpenAccess,
+                                icon: const Icon(
+                                  Icons.manage_accounts_outlined,
+                                ),
+                                label: Text(
+                                  widget.protectionEnabled
+                                      ? l10n.accessSettingsTitle
+                                      : l10n.accessEnableProtection,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                      ],
                       if (controller.readFailure) ...[
                         _SettingsSection(
                           title: l10n.appSettingsReset,
@@ -392,7 +432,16 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                         _SettingsSection(
                           title: l10n.backupTitle,
                           icon: Icons.save_outlined,
-                          children: [StorageMaintenance(enabled: !_saving)],
+                          children: [
+                            if (widget.onOpenAccess != null) ...[
+                              Text(
+                                l10n.accessBackupHint,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            StorageMaintenance(enabled: !_saving),
+                          ],
                         ),
                         const SizedBox(height: 18),
                       ],

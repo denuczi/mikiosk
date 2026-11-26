@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'widgets/owner_approval_dialog.dart';
+import 'workspace_access_controls.dart';
+import 'widgets/workspace_session_menu.dart';
 import '../features/access/domain/access_policy.dart';
 import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
@@ -76,6 +78,56 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
   final _posKey = GlobalKey<PosWorkspaceScreenState>();
   bool _currencyDialogOpen = false;
+  WorkspaceAccessControls? _accessControls;
+  late final Future<bool> Function(bool) _prepareAccess = _readyForAccessChange;
+
+  @override
+  void initState() {
+    super.initState();
+    _accessControls = ref.read(workspaceAccessControlsProvider);
+    _accessControls?.prepare = _prepareAccess;
+  }
+
+  Future<bool> _readyForAccessChange(bool automatic) async {
+    if (!mounted ||
+        (!automatic &&
+            (ModalRoute.of(context)?.isCurrent != true ||
+                _currencyDialogOpen))) {
+      return false;
+    }
+    final ready = await _posKey.currentState?.readyForAccessChange(
+      allowPendingCheckout: automatic,
+    );
+    return mounted &&
+        ready == true &&
+        (automatic || ModalRoute.of(context)?.isCurrent == true);
+  }
+
+  Future<void> _openAccount() async {
+    final result = await _accessControls?.openAccount();
+    if (mounted && result == false) _showAccessBusy();
+  }
+
+  Future<void> _lock() async {
+    final result = await _accessControls?.lock();
+    if (mounted && result == false) _showAccessBusy();
+  }
+
+  void _showAccessBusy() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.accessFinishOperation),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    if (identical(_accessControls?.prepare, _prepareAccess)) {
+      _accessControls?.prepare = null;
+    }
+    super.dispose();
+  }
 
   void _select(_WorkspaceSection section) {
     if (_selected == section ||
@@ -280,6 +332,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                       selected: selected,
                       onSelect: _select,
                       allowed: allowed,
+                      sessionMenu:
+                          access.actor != null && _accessControls != null
+                          ? WorkspaceSessionMenu(
+                              operator: access.actor!,
+                              expanded: expandedRail,
+                              onAccount: _openAccount,
+                              onLock: _lock,
+                            )
+                          : null,
                     ),
                   Expanded(
                     child: Column(
@@ -289,6 +350,21 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                             selected: selected,
                             onSelect: _select,
                             allowed: allowed,
+                          ),
+                        if (!showRail &&
+                            access.actor != null &&
+                            _accessControls != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: WorkspaceSessionMenu(
+                                operator: access.actor!,
+                                expanded: true,
+                                onAccount: _openAccount,
+                                onLock: _lock,
+                              ),
+                            ),
                           ),
                         Expanded(
                           child: IndexedStack(
@@ -439,6 +515,10 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 AppSettingsScreen(
                                   onOpenStoreProfile: _openStoreProfile,
                                   onOpenCurrencyChange: _openCurrencyChange,
+                                  onOpenAccess: _accessControls == null
+                                      ? null
+                                      : _openAccount,
+                                  protectionEnabled: access.actor != null,
                                 )
                               else
                                 const SizedBox.shrink(),
@@ -464,8 +544,10 @@ final class _WorkspaceRail extends StatefulWidget {
     required this.selected,
     required this.onSelect,
     required this.allowed,
+    this.sessionMenu,
   });
 
+  final Widget? sessionMenu;
   final Set<_WorkspaceSection> allowed;
   final bool expanded;
   final _WorkspaceSection selected;
@@ -707,6 +789,10 @@ final class _WorkspaceRailState extends State<_WorkspaceRail> {
                 ),
               ),
             ),
+          ],
+          if (widget.sessionMenu != null) ...[
+            const Divider(height: 20),
+            widget.sessionMenu!,
           ],
         ],
       ),

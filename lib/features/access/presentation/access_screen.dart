@@ -8,10 +8,16 @@ import 'access_controller.dart';
 import 'access_credential_form.dart';
 import 'access_unlock_form.dart';
 
-/// Stage 20B flow host. Never attach a commercial workspace to this screen
-/// until read/write authorization and pending-operation handling are complete.
+/// Standalone access flow. Commercial widgets are never mounted here.
 final class AccessScreen extends StatefulWidget {
-  const AccessScreen({required this.controller, super.key});
+  const AccessScreen({
+    required this.controller,
+    this.production = false,
+    this.onBack,
+    super.key,
+  });
+  final bool production;
+  final VoidCallback? onBack;
   final AccessController controller;
 
   @override
@@ -25,7 +31,7 @@ final class _AccessScreenState extends State<AccessScreen> {
   void initState() {
     super.initState();
     widget.controller.addListener(_changed);
-    HardwareKeyboard.instance.addHandler(_keyboard);
+    if (!widget.production) HardwareKeyboard.instance.addHandler(_keyboard);
   }
 
   @override
@@ -58,7 +64,7 @@ final class _AccessScreenState extends State<AccessScreen> {
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_keyboard);
+    if (!widget.production) HardwareKeyboard.instance.removeHandler(_keyboard);
     widget.controller.removeListener(_changed);
     super.dispose();
   }
@@ -80,6 +86,7 @@ final class _AccessScreenState extends State<AccessScreen> {
         key: ValueKey(operator.id),
         controller: controller,
         operator: operator,
+        production: widget.production,
       );
     }
     if (_recovering) {
@@ -103,8 +110,12 @@ final class _AccessScreenState extends State<AccessScreen> {
     return Scaffold(
       body: SafeArea(
         child: Listener(
-          onPointerDown: (_) => widget.controller.activity(),
-          onPointerSignal: (_) => widget.controller.activity(),
+          onPointerDown: widget.production
+              ? null
+              : (_) => widget.controller.activity(),
+          onPointerSignal: widget.production
+              ? null
+              : (_) => widget.controller.activity(),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 900;
@@ -136,16 +147,32 @@ final class _AccessScreenState extends State<AccessScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          l10n.accessPreviewNotice,
-                          style: theme.textTheme.bodySmall,
-                        ),
+                        if (!widget.production)
+                          Text(
+                            l10n.accessPreviewNotice,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        if (widget.onBack != null)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: widget.controller.busy
+                                  ? null
+                                  : widget.onBack,
+                              icon: const Icon(Icons.arrow_back),
+                              label: Text(l10n.accessBack),
+                            ),
+                          ),
                         const SizedBox(height: 24),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (wide) ...[
-                              const Expanded(child: _AccessIntro()),
+                              Expanded(
+                                child: _AccessIntro(
+                                  account: widget.onBack != null,
+                                ),
+                              ),
                               const SizedBox(width: 32),
                             ],
                             Expanded(
@@ -185,7 +212,8 @@ final class _AccessCard extends StatelessWidget {
 }
 
 final class _AccessIntro extends StatelessWidget {
-  const _AccessIntro();
+  const _AccessIntro({required this.account});
+  final bool account;
 
   @override
   Widget build(BuildContext context) {
@@ -203,20 +231,23 @@ final class _AccessIntro extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
-              Icons.lock_outline,
+              account ? Icons.manage_accounts_outlined : Icons.lock_outline,
               size: 32,
               color: theme.colorScheme.onPrimaryContainer,
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            l10n.accessIntroTitle,
+            account ? l10n.accessSettingsTitle : l10n.accessIntroTitle,
             style: theme.textTheme.headlineLarge?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 16),
-          Text(l10n.accessIntroBody, style: theme.textTheme.bodyLarge),
+          Text(
+            account ? l10n.accessSettingsHint : l10n.accessIntroBody,
+            style: theme.textTheme.bodyLarge,
+          ),
           const SizedBox(height: 24),
           Row(
             children: [
@@ -243,10 +274,12 @@ final class _OperatorPanel extends StatefulWidget {
   const _OperatorPanel({
     required this.controller,
     required this.operator,
+    required this.production,
     super.key,
   });
   final AccessController controller;
   final OperatorProfile operator;
+  final bool production;
 
   @override
   State<_OperatorPanel> createState() => _OperatorPanelState();
@@ -310,6 +343,15 @@ final class _OperatorPanelState extends State<_OperatorPanel> {
         Text(l10n.accessSessionActive, style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(l10n.accessIdleNotice),
+        if (widget.production) ...[
+          const SizedBox(height: 8),
+          Text(
+            controller.enabled
+                ? l10n.accessProtectionOn
+                : l10n.accessProtectionOff,
+            style: theme.textTheme.titleSmall,
+          ),
+        ],
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: controller.lock,
@@ -350,6 +392,33 @@ final class _OperatorPanelState extends State<_OperatorPanel> {
             onPressed: () => _open(AccessFormKind.rotateKey),
             child: Text(l10n.accessRotateKey),
           ),
+          if (widget.production) ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            OutlinedButton.icon(
+              onPressed: () => _open(AccessFormKind.idleTimeout),
+              icon: const Icon(Icons.timer_outlined),
+              label: Text(
+                '${l10n.accessIdleTimeout}: ${controller.idleTimeout.inMinutes} min',
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _open(
+                controller.enabled
+                    ? AccessFormKind.disableProtection
+                    : AccessFormKind.enableProtection,
+              ),
+              icon: Icon(
+                controller.enabled ? Icons.lock_open : Icons.lock_outline,
+              ),
+              label: Text(
+                controller.enabled
+                    ? l10n.accessDisableProtection
+                    : l10n.accessEnableProtection,
+              ),
+            ),
+          ],
         ],
       ],
     );

@@ -45,6 +45,9 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
   Future<void> _run(StorageOperation operation) async {
     if (!_enabled || !storageMaintenanceAvailable) return;
     final access = ref.read(commercialAccessProvider);
+    final accessControls = ref.read(workspaceAccessControlsProvider);
+    if (accessControls?.maintenanceBusy == true) return;
+    var maintenanceHeld = false;
     final permission = operation == StorageOperation.reset
         ? AccessAction.resetStore
         : AccessAction.manageBackups;
@@ -100,6 +103,11 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
           return null;
         },
       };
+      if (accessControls?.maintenanceBusy == true) return;
+      if (accessControls != null) {
+        accessControls.maintenanceBusy = true;
+        maintenanceHeld = true;
+      }
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -115,6 +123,10 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
             .showSnackBar(SnackBar(content: Text(l.backupFailure)));
       }
     } finally {
+      if (maintenanceHeld && accessControls != null) {
+        accessControls.maintenanceBusy = false;
+        accessControls.onMaintenanceFinished();
+      }
       if (mounted) setState(() => _busy = false);
     }
   }

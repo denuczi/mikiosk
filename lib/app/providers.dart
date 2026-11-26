@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'workspace_access_controls.dart';
+
 import '../core/data/app_database.dart';
 import '../features/access/domain/commercial_access.dart';
 import '../features/access/presentation/access_controller.dart';
@@ -60,15 +62,18 @@ import '../features/reports/domain/business_report.dart';
 import '../features/purchases/domain/purchase.dart';
 import '../features/purchases/data/drift_purchase_repository.dart';
 
-/// Until the full access gate is integrated, the normal installation uses the
-/// explicit legacy mode. Protected workspaces will override this provider with
-/// a revocable, identity-bound session scope (never a mutable owner flag).
+/// The production host always overrides this; isolated widget tests retain
+/// explicit legacy access.
 final commercialAccessProvider = Provider<CommercialAccess>(
   (ref) => const CommercialAccess.unprotected(),
 );
 
-/// The production access gate will supply its controller in stage 20E.
+/// The production host supplies the authenticated controller.
 final ownerApprovalControllerProvider = Provider<AccessController?>(
+  (ref) => null,
+);
+
+final workspaceAccessControlsProvider = Provider<WorkspaceAccessControls?>(
   (ref) => null,
 );
 

@@ -9,11 +9,27 @@ import 'design/pos_theme.dart';
 import 'providers.dart';
 
 /// Application preferences are independent from the active store profile.
-final class KioskApp extends ConsumerWidget {
-  const KioskApp({super.key});
+final class KioskApp extends ConsumerStatefulWidget {
+  const KioskApp({this.home, this.transitioning = false, super.key});
+
+  final Widget? home;
+  final bool transitioning;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KioskApp> createState() => _KioskAppState();
+}
+
+final class _KioskAppState extends ConsumerState<KioskApp> {
+  late final _router = createAppRouter(home: widget.home);
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.watch(appPreferencesControllerProvider);
     return ValueListenableBuilder<AppPreferences>(
       valueListenable: controller,
@@ -33,10 +49,24 @@ final class KioskApp extends ConsumerWidget {
           AppLanguagePreference.en => const Locale('en'),
           AppLanguagePreference.pt => const Locale('pt'),
         },
-        routerConfig: appRouter,
+        routerConfig: _router,
         builder: (context, child) => MoneyDisplayScope(
           preferences: preferences,
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (widget.transitioning)
+                ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: AppLocalizations.of(context)!.accessBusy,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         localizationsDelegates: [
           AppLocalizations.delegate,

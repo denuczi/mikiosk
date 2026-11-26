@@ -29,9 +29,20 @@ final class _AccessUnlockFormState extends State<AccessUnlockForm> {
   void initState() {
     super.initState();
     final active = widget.controller.profiles
-        .where((profile) => profile.active)
+        .where(
+          (profile) =>
+              profile.active &&
+              (widget.controller.enabled || profile.role == OperatorRole.owner),
+        )
         .toList();
-    if (active.length == 1) _selected = active.single;
+    if (active.length == 1) {
+      _selected = active.single;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.controller.busy) {
+          _focus.requestFocus();
+        }
+      });
+    }
   }
 
   @override
@@ -90,7 +101,11 @@ final class _AccessUnlockFormState extends State<AccessUnlockForm> {
     final pin = profile?.role == OperatorRole.cashier;
     final failure = controller.failure;
     final active = controller.profiles
-        .where((person) => person.active)
+        .where(
+          (person) =>
+              person.active &&
+              (controller.enabled || person.role == OperatorRole.owner),
+        )
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

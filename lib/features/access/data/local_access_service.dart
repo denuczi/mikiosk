@@ -9,12 +9,13 @@ import '../domain/access_policy.dart';
 import 'access_credentials.dart';
 
 /// Independent of business generations. Only open under the application's
-/// existing process lock. This foundation is deliberately not wired to UI.
+/// existing process lock. The installation host owns this connection.
 final class LocalAccessService {
   LocalAccessService._(this._db, this._clock, this._path);
 
   static final _openPaths = <String>{};
 
+  static const idleChoices = [1, 5, 10, 15, 30];
   static const fileName = 'access-control.sqlite';
   static const _ownerRole = 'owner';
   static const _recoveryScope = 'recovery';
@@ -41,10 +42,15 @@ final class LocalAccessService {
           CREATE TABLE access_meta (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             recovery_digest TEXT,
-            epoch INTEGER NOT NULL CHECK (epoch >= 0)
+            epoch INTEGER NOT NULL CHECK (epoch >= 0),
+            enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+            installation_id TEXT NOT NULL,
+            idle_minutes INTEGER NOT NULL CHECK (idle_minutes IN (1, 5, 10, 15, 30))
           );
         ''');
-        db.execute('INSERT INTO access_meta VALUES (1, NULL, 0)');
+        db.execute('INSERT INTO access_meta VALUES (1, NULL, 0, 0, ?, 5)', [
+          const Uuid().v7(),
+        ]);
         db.execute('''
           CREATE TABLE operators (
             id TEXT PRIMARY KEY NOT NULL,
@@ -76,7 +82,7 @@ final class LocalAccessService {
             occurred_at INTEGER NOT NULL
           );
         ''');
-        db.execute('PRAGMA user_version = 1');
+        db.execute('PRAGMA user_version = 2');
       });
       _openPaths.add(file.path);
       return service;
@@ -100,9 +106,29 @@ final class LocalAccessService {
     final service = LocalAccessService._(db, clock, path);
     try {
       service._configure();
-      if (db.select('PRAGMA user_version').single.values.single != 1 ||
+      final version = db.select('PRAGMA user_version').single.values.single;
+      if ((version != 1 && version != 2) ||
           db.select('PRAGMA quick_check(1)').single.values.single != 'ok') {
         throw const AccessException(AccessIssue.unavailable);
+      }
+      if (version == 1) {
+        service._validateState(legacy: true);
+        service._transaction(() {
+          db.execute(
+            'ALTER TABLE access_meta ADD COLUMN enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1))',
+          );
+          db.execute(
+            "ALTER TABLE access_meta ADD COLUMN installation_id TEXT NOT NULL DEFAULT ''",
+          );
+          db.execute(
+            'ALTER TABLE access_meta ADD COLUMN idle_minutes INTEGER NOT NULL DEFAULT 5 CHECK (idle_minutes IN (1, 5, 10, 15, 30))',
+          );
+          db.execute(
+            'UPDATE access_meta SET enabled=CASE WHEN recovery_digest IS NULL THEN 0 ELSE 1 END, installation_id=? WHERE id=1',
+            [const Uuid().v7()],
+          );
+          db.execute('PRAGMA user_version = 2');
+        });
       }
       service._validateState();
       _openPaths.add(path);
@@ -134,7 +160,7 @@ final class LocalAccessService {
   List<Row> get _owners =>
       _db.select('SELECT * FROM operators WHERE role=?', [_ownerRole]);
 
-  void _validateState() {
+  void _validateState({bool legacy = false}) {
     final meta = _meta;
     final owners = _owners;
     final count =
@@ -145,6 +171,13 @@ final class LocalAccessService {
             : owners.length != 1 ||
                   owners.single['active'] != 1 ||
                   (meta['epoch'] as int) < 1)) {
+      throw const AccessException(AccessIssue.unavailable);
+    }
+    if (!legacy &&
+        ((meta['enabled'] != 0 && meta['enabled'] != 1) ||
+            (meta['enabled'] == 1 && meta['recovery_digest'] == null) ||
+            (meta['installation_id'] as String).length != 36 ||
+            !idleChoices.contains(meta['idle_minutes']))) {
       throw const AccessException(AccessIssue.unavailable);
     }
     final recovery = meta['recovery_digest'] as String?;
@@ -173,6 +206,60 @@ final class LocalAccessService {
     _ensureOpen();
     return _meta['recovery_digest'] != null;
   }
+
+  bool get enabled {
+    _ensureOpen();
+    return _meta['enabled'] == 1;
+  }
+
+  String get installationId {
+    _ensureOpen();
+    return _meta['installation_id'] as String;
+  }
+
+  int get idleMinutes {
+    _ensureOpen();
+    return _meta['idle_minutes'] as int;
+  }
+
+  Future<void> setIdleMinutes({
+    required String ownerPassword,
+    required int minutes,
+  }) => _exclusive(() async {
+    if (!idleChoices.contains(minutes)) {
+      throw const AccessException(AccessIssue.invalidInput);
+    }
+    final owner = _owner();
+    await _verify(owner, ownerPassword);
+    _transaction(() {
+      _db.execute('UPDATE access_meta SET idle_minutes=? WHERE id=1', [
+        minutes,
+      ]);
+      _bumpEpoch();
+      _event('idle_timeout_changed', owner['id'] as String);
+    });
+  });
+
+  Future<void> setProtection({
+    required String ownerPassword,
+    required bool enabled,
+  }) => _exclusive(() async {
+    final owner = _owner();
+    await _verify(owner, ownerPassword);
+    if (this.enabled == enabled) {
+      throw const AccessException(AccessIssue.invalidInput);
+    }
+    _transaction(() {
+      _db.execute('UPDATE access_meta SET enabled=? WHERE id=1', [
+        enabled ? 1 : 0,
+      ]);
+      _bumpEpoch();
+      _event(
+        enabled ? 'protection_enabled' : 'protection_disabled',
+        owner['id'] as String,
+      );
+    });
+  });
 
   /// Credential changes invalidate future sessions bound to an older epoch.
   int get epoch {
@@ -258,7 +345,7 @@ final class LocalAccessService {
       }
       _insert(profile, salt, digest);
       _db.execute(
-        'UPDATE access_meta SET recovery_digest=?,epoch=1 WHERE id=1',
+        'UPDATE access_meta SET recovery_digest=?,epoch=1,enabled=1 WHERE id=1',
         [recoveryKey.verifier],
       );
       _event('owner_enrolled', profile.id);

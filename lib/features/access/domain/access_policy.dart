@@ -1,4 +1,4 @@
-/// Fixed operational roles. This policy is not wired into the workspace yet.
+/// Fixed operational roles shared by workspace and commercial repositories.
 enum OperatorRole { owner, cashier }
 
 enum AccessDecision { allowed, ownerApproval, denied }

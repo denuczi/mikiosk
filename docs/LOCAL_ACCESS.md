@@ -234,3 +234,64 @@ writes, navigation/dialog disposal, installation marker, backup/reset policy,
 and credential epoch invalidation across the application. Do not enable
 production access until all 20E release gates pass. No claim is made against
 OS administrators, arbitrary in-process code or direct SQLite tampering.
+
+## Stage 20E — Application integration (release candidate)
+
+The normal `main.dart` opens the independent access installation under the
+existing process lock. The commercial workspace is no longer mounted while
+access is locked or unavailable. Existing stores start unprotected unless
+access was explicitly configured. The **Users and security** entry in Settings
+opens setup or owner administration. Setup requires the recovery key to be
+saved before committing. A protected owner can change the password, replace
+recovery keys, add/reset/deactivate cashiers, configure a 1/5/10/15/30 minute
+idle timeout, or disable protection after verifying the current password.
+Disabling keeps profiles and credentials; enabling again requires owner login
+and password verification. Credential mutations require a new login. The
+password minimum remains eight characters; cashier PIN policy is unchanged.
+
+The installation's security schema upgrades from version 1 to version 2 in an
+independent transaction, retaining credential digests and security events.
+Commercial schema stays at v25. `access-installation.id` records the installation
+identity and is not included in commercial backups. If the marker exists but
+its database is missing, mismatched or unreadable, bootstrap fails closed.
+A completed temporary marker can be published after an interrupted startup;
+an inconsistent or corrupt marker requires preserving the files for diagnosis.
+A person able to remove or alter *all* installation state remains outside the
+threat model. This is not disk encryption, anti-tamper protection or forensic
+logging. Review OS filesystem permissions separately.
+
+`AccessApplication` owns the commercial database and authentication service for
+its lifetime, and creates a new root `ProviderScope` and GoRouter when switching
+between a commercial session and access screens. An authenticated scope or
+legacy scope captured by a previous workspace is revoked. Authentication,
+approvals and policy share the same controller. The desktop rail contains an
+operator menu; narrow layouts place it above the workspace. Owner-only account
+management is not mounted for cashiers.
+
+Manual transitions drain the persisted draft write queue and refuse to switch
+from a workspace with a live checkout/modal. An idle transition drains draft
+writes and passes a commercial database transaction boundary before revoking
+access, then discards the workspace/navigation tree. An already admitted
+transaction can finish under the original actor; recoverable checkout/return
+attempts remain in SQLite. Unconfirmed edits in other open forms may be lost on
+idle lock. Backup/restore/reset progress is an explicit exception: the automatic
+lock waits until the maintenance dialog ends (or the process terminates); an
+expired idle request is retried when maintenance releases. This exception is
+necessary because storage replacement is staged outside Drift. Verify that the
+native file picker, printing and external-document operations cannot expose
+privileged application state after locking. These platform scenarios and the
+complete pending-operation/lock matrix still require runtime QA.
+
+Backups contain commercial data and audit records, not credentials or access
+settings. Restore and factory reset retain the independent access installation
+(including disabled profiles and the owner password). After reset the owner
+must authenticate to configure or restore a store; a cashier cannot initialize
+one. A fresh installation restoring a commercial backup may configure a new
+owner. No downgrade to a version predating access enforcement is supported for
+protected installations: older binaries do not honor the access gate.
+
+Release gate: analyze, full tests, actual Windows/Linux packages, backup and
+restore, accessibility and UI layout, suspend/resume, native print/file picker,
+lock during split tender and pending returns, wrong-password/recovery, and
+memory/latency benchmarks. Do not claim public-release readiness solely from
+static checks. Test activation with disposable data before using real credentials.

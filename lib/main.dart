@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'app/kiosk_app.dart';
+import 'app/access_application.dart';
+import 'core/data/app_database.dart';
+import 'core/data/system_clock.dart';
+import 'features/access/data/access_installation.dart';
+import 'features/access/data/local_access_service.dart';
 import 'core/data/app_storage.dart';
-import 'app/providers.dart';
 import 'features/regional/data/bundled_country_pack_loader.dart';
 import 'features/regional/domain/country_pack_catalog.dart';
 import 'features/app_settings/data/file_app_preferences_repository.dart';
@@ -60,16 +62,22 @@ Future<void> main() async {
     repository: preferencesStore,
     readFailure: readFailure,
   );
+  LocalAccessService? accessService;
+  try {
+    accessService = openAccessInstallation(
+      await resolveStorageRoot(),
+      const SystemClock(),
+    );
+  } catch (_) {
+    // A missing or corrupt security state never enables unrestricted access.
+  }
   runApp(
-    ProviderScope(
-      overrides: [
-        applicationStartedAtProvider.overrideWithValue(startedAt),
-        countryPackCatalogProvider.overrideWithValue(CountryPackCatalog(pack)),
-        appPreferencesControllerProvider.overrideWithValue(
-          preferencesController,
-        ),
-      ],
-      child: const KioskApp(),
+    AccessApplication(
+      service: accessService,
+      database: AppDatabase.open(),
+      preferences: preferencesController,
+      catalog: CountryPackCatalog(pack),
+      startedAt: startedAt,
     ),
   );
 }
