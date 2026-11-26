@@ -53,6 +53,8 @@ import '../features/expenses/data/drift_expense_repository.dart';
 import '../features/expenses/domain/expense.dart';
 import '../features/reports/data/drift_business_report_repository.dart';
 import '../features/reports/domain/business_report.dart';
+import '../features/purchases/domain/purchase.dart';
+import '../features/purchases/data/drift_purchase_repository.dart';
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.
 /// main.dart overrides this provider with a disk-backed controller.
@@ -449,3 +451,11 @@ final businessReportRepositoryProvider = Provider<BusinessReportRepository>((
     const SystemClock(),
   );
 });
+
+final purchaseRepositoryProvider = Provider<PurchaseRepository>(
+  (ref) => DriftPurchaseRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(storeConfigurationProvider).requireValue!,
+    const SystemClock(),
+  ),
+);

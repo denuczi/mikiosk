@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
+import '../features/purchases/presentation/purchases_screen.dart';
 import '../features/sales/presentation/sales_history_screen.dart';
 import '../features/catalog/presentation/product_management_screen.dart';
 import '../features/catalog/presentation/barcode_labels_screen.dart';
@@ -42,6 +43,7 @@ enum _WorkspaceSection {
   products,
   labels,
   inventory,
+  purchases,
   customers,
   history,
   cash,
@@ -245,6 +247,17 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 const SizedBox.shrink(),
                               if (_selected == _WorkspaceSection.inventory)
                                 InventoryScreen(deviceId: widget.store.deviceId)
+                              else
+                                const SizedBox.shrink(),
+                              if (_selected == _WorkspaceSection.purchases)
+                                PurchasesScreen(
+                                  repository: ref.watch(
+                                    purchaseRepositoryProvider,
+                                  ),
+                                  currency: ref
+                                      .watch(countryPackProvider)
+                                      .currency,
+                                )
                               else
                                 const SizedBox.shrink(),
                               if (_selected == _WorkspaceSection.customers)
@@ -462,6 +475,15 @@ final class _WorkspaceRailState extends State<_WorkspaceRail> {
                     ),
                     const SizedBox(height: 8),
                     _RailDestination(
+                      label: l10n.purchaseTitle,
+                      icon: Icons.local_shipping_outlined,
+                      selected: selected == _WorkspaceSection.purchases,
+                      expanded: expanded,
+                      key: const Key('nav-purchases'),
+                      onTap: () => onSelect(_WorkspaceSection.purchases),
+                    ),
+                    const SizedBox(height: 8),
+                    _RailDestination(
                       label: l10n.customersTitle,
                       icon: Icons.people_outline,
                       selected: selected == _WorkspaceSection.customers,
@@ -663,6 +685,13 @@ final class _CompactNavigation extends StatelessWidget {
         isSelected: selected == _WorkspaceSection.inventory,
         onPressed: () => onSelect(_WorkspaceSection.inventory),
         icon: const Icon(Icons.swap_vert),
+      ),
+      IconButton(
+        key: const Key('nav-purchases'),
+        tooltip: l10n.purchaseTitle,
+        isSelected: selected == _WorkspaceSection.purchases,
+        onPressed: () => onSelect(_WorkspaceSection.purchases),
+        icon: const Icon(Icons.local_shipping_outlined),
       ),
       IconButton(
         key: const Key('nav-customers'),
