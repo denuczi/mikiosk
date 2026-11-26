@@ -538,3 +538,7 @@ See [BACKUP_RESTORE.md](BACKUP_RESTORE.md). The database remains schema v23. A s
 - Fix Windows executable-relative Flutter data loading, COM lifetime, message loop error handling and missing-engine font refresh.
 - Manual GitHub Actions Windows x64 MSIX packaging uses MakeAppx and the exact Partner Center product identity. Store package version is independent of Dart version until a release decision. No signing secret or automatic publication.
 - See `RELEASE_READINESS.md`, `WINDOWS_STORE.md` and the publisher-review `PRIVACY_POLICY.md` draft. Flutter/Windows QA and 4 GB profiling remain release gates.
+
+### Stage 18A: suppliers and received purchases (schema v24)
+
+See [PURCHASES.md](PURCHASES.md). Additive procurement tables link immutable received-purchase lines to existing inventory receipt movements. Purchases do not represent supplier payments or debt. Supplier accounting and reversals are a separate follow-up. Existing v23 backups can be upgraded in the staged restore directory after validation. Flutter and native QA remain required.
