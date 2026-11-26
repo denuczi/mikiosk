@@ -16,6 +16,7 @@ import '../../../app/providers.dart';
 import '../../../app/widgets/catalog_pager.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../access/domain/access_policy.dart';
 import '../../settings/domain/store_configuration.dart';
 import '../domain/barcode_labels.dart';
 import '../domain/catalog_models.dart';
@@ -185,11 +186,12 @@ final class _BarcodeLabelsScreenState
     );
     final database = ref.read(appDatabaseProvider);
     final profiles = ref.read(storeProfileRepositoryProvider);
+    final access = ref.read(commercialAccessProvider);
     _change(() => _busy = true);
     try {
       final entries = await loadBarcodeLabelEntries(
         database: database,
-        access: ref.read(commercialAccessProvider),
+        access: access,
         repository: repository,
         profiles: profiles,
         selection: selection,
@@ -212,6 +214,7 @@ final class _BarcodeLabelsScreenState
       if (!mounted) {
         return;
       }
+      access.require(AccessAction.manageCatalog);
       final notes = [
         l10n.labelsPrintScale,
         if (pdf.shortenedNames) l10n.labelsShortened,
@@ -234,15 +237,23 @@ final class _BarcodeLabelsScreenState
           save: (context) => savePdfDocument(
             context,
             pdf.bytes,
+            access: access,
+            action: AccessAction.manageCatalog,
             filenamePrefix: 'mikiosk-labels',
           ),
-          printDocument: () => Printing.layoutPdf(
-            name: 'Mikiosk-labels.pdf',
-            format: labelPageFormat(layout),
-            dynamicLayout: false,
-            forceCustomPrintPaper: layout.paper == LabelPaper.roll,
-            onLayout: (_) => pdf.bytes,
-          ),
+          printDocument: () {
+            access.require(AccessAction.manageCatalog);
+            return Printing.layoutPdf(
+              name: 'Mikiosk-labels.pdf',
+              format: labelPageFormat(layout),
+              dynamicLayout: false,
+              forceCustomPrintPaper: layout.paper == LabelPaper.roll,
+              onLayout: (_) {
+                access.require(AccessAction.manageCatalog);
+                return pdf.bytes;
+              },
+            );
+          },
         ),
       );
       if (mounted && saved != null) {

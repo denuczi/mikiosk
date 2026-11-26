@@ -418,6 +418,7 @@ final class BackupService {
     final names = <String>{};
     var legacyV23 = false;
     var legacyAudit = false;
+    var legacyAuditGuard = false;
     try {
       if (ascii.decode(_read(reader, _magic.length)) != _magic) {
         throw const BackupException(BackupIssue.invalid);
@@ -433,9 +434,16 @@ final class BackupService {
         throw const BackupException(BackupIssue.invalid);
       }
       legacyV23 =
-          (schemaVersion == 24 || schemaVersion == 25) && raw['schema'] == 23;
-      legacyAudit = schemaVersion == 25 && (raw['schema'] == 24 || legacyV23);
-      if (raw['schema'] != schemaVersion && !legacyV23 && !legacyAudit) {
+          (schemaVersion == 24 || schemaVersion == 25 || schemaVersion == 26) &&
+          raw['schema'] == 23;
+      legacyAudit =
+          (schemaVersion == 25 || schemaVersion == 26) &&
+          (raw['schema'] == 24 || legacyV23);
+      legacyAuditGuard = schemaVersion == 26 && raw['schema'] == 25;
+      if (raw['schema'] != schemaVersion &&
+          !legacyV23 &&
+          !legacyAudit &&
+          !legacyAuditGuard) {
         throw const BackupException(BackupIssue.incompatible);
       }
       final entries = raw['files'];
@@ -498,7 +506,13 @@ final class BackupService {
     try {
       _validate(
         restored,
-        expectedVersion: legacyV23 ? 23 : (legacyAudit ? 24 : schemaVersion),
+        expectedVersion: legacyV23
+            ? 23
+            : legacyAudit
+            ? 24
+            : legacyAuditGuard
+            ? 25
+            : schemaVersion,
       );
       final current = _open(active);
       try {
@@ -511,6 +525,11 @@ final class BackupService {
         if (legacyAudit) {
           expected.removeWhere(
             (entry) => entry.split(':')[1].startsWith('commercial_audit_'),
+          );
+        }
+        if (legacyAuditGuard) {
+          expected.removeWhere(
+            (entry) => entry.startsWith('trigger:commercial_audit_no_replace:'),
           );
         }
         final actual = _schema(restored);
@@ -530,7 +549,7 @@ final class BackupService {
     }
     // The staged file has passed hash, integrity, FK, image and schema checks.
     // Upgrade only the staged copy, never the current database or source backup.
-    if (legacyV23 || legacyAudit) {
+    if (legacyV23 || legacyAudit || legacyAuditGuard) {
       final staged = sqlite3.open(
         _file(directory, StorageGenerations.databaseName).path,
       );
@@ -546,8 +565,15 @@ final class BackupService {
           }
           if (legacyAudit) {
             for (final statement in commercialAuditSchemaStatements) {
+              if (schemaVersion == 25 &&
+                  statement == commercialAuditNoReplaceStatement) {
+                continue;
+              }
               staged.execute(statement);
             }
+          }
+          if (legacyAuditGuard) {
+            staged.execute(commercialAuditNoReplaceStatement);
           }
           staged.execute('PRAGMA user_version=$schemaVersion');
           _validate(staged);

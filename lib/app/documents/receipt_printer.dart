@@ -7,6 +7,7 @@ typedef ReceiptSubmission = Future<bool> Function(
   ReceiptPdf,
   ReceiptPreferences,
   bool,
+  void Function(),
 );
 
 /// Serialize physical submissions. Never retry or redirect an ambiguous job.
@@ -20,12 +21,14 @@ final class ReceiptPrinter {
     ReceiptPdf pdf,
     ReceiptPreferences settings, {
     required bool direct,
+    required void Function() authorize,
   }) async {
     if (_busy) throw StateError('Receipt printer busy');
     _busy = true;
     try {
+      authorize();
       settings.validate();
-      return await _submit(pdf, settings, direct);
+      return await _submit(pdf, settings, direct, authorize);
     } finally {
       _busy = false;
     }
@@ -46,15 +49,21 @@ Future<bool> _submitNative(
   ReceiptPdf pdf,
   ReceiptPreferences settings,
   bool direct,
+  void Function() authorize,
 ) async {
+  authorize();
   final info = await Printing.info();
+  authorize();
   if (!info.canPrint) throw StateError('Printing unavailable');
   if (!direct) {
     return Printing.layoutPdf(
       name: 'Mikiosk-receipt.pdf',
       format: pdf.format,
       dynamicLayout: false,
-      onLayout: (_) async => pdf.bytes,
+      onLayout: (_) async {
+        authorize();
+        return pdf.bytes;
+      },
     );
   }
   if (!info.directPrint || !info.canListPrinters) {
@@ -64,12 +73,16 @@ Future<bool> _submitNative(
     await Printing.listPrinters(),
     settings.printerUrl,
   );
+  authorize();
   return await Printing.directPrintPdf(
     printer: printer,
     name: 'Mikiosk-receipt.pdf',
     format: pdf.format,
     dynamicLayout: false,
     forceCustomPrintPaper: settings.roll,
-    onLayout: (_) async => pdf.bytes,
+    onLayout: (_) async {
+      authorize();
+      return pdf.bytes;
+    },
   );
 }

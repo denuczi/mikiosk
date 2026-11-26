@@ -222,8 +222,8 @@ browser or permission-customization system is shipped. Replacement attempts
 retain the original approval via the existing `replaces_id` chain. Recovery
 records the operator completing the operation without rewriting earlier events.
 
-Commercial backups include v25 audit rows but not `access-control.sqlite`.
-Validated v23 and v24 backups can be upgraded on the staged copy. Earlier
+Commercial backups include v25 and later audit rows but not `access-control.sqlite`.
+Validated v23, v24 and v25 backups can be upgraded on the staged copy. Earlier
 backups contain no attribution rows; they cannot restore retired credentials.
 A restore rolls back commercial history including attribution to the backup
 point, not the independent security state. There is no automatic audit purge;
@@ -251,7 +251,8 @@ password minimum remains eight characters; cashier PIN policy is unchanged.
 
 The installation's security schema upgrades from version 1 to version 2 in an
 independent transaction, retaining credential digests and security events.
-Commercial schema stays at v25. `access-installation.id` records the installation
+Commercial schema v26 adds an insert guard to prevent replacement of audit
+events even with recursive triggers disabled. `access-installation.id` records the installation
 identity and is not included in commercial backups. If the marker exists but
 its database is missing, mismatched or unreadable, bootstrap fails closed.
 A completed temporary marker can be published after an interrupted startup;
@@ -295,3 +296,16 @@ restore, accessibility and UI layout, suspend/resume, native print/file picker,
 lock during split tender and pending returns, wrong-password/recovery, and
 memory/latency benchmarks. Do not claim public-release readiness solely from
 static checks. Test activation with disposable data before using real credentials.
+
+### Stage 20 audit hardening
+
+Idle expiry is checked before renewing activity and on application resume,
+using both monotonic elapsed time and UTC elapsed time. A forward clock jump
+may conservatively lock a session. Authentication, PIN and recovery fields
+reject oversized or invalid edits instead of silently truncating secrets.
+Queued privileged writes recheck the captured scope inside their transaction.
+Document exports and native printing check the captured scope again before
+writing or submitting bytes. Already submitted native jobs cannot be recalled.
+The v26 audit insert guard preserves old event rows, even when SQLite recursive
+triggers are disabled; restoring older commercial backups still rolls back
+commercial history, not security credentials.

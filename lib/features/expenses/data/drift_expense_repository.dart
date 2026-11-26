@@ -478,7 +478,10 @@ SELECT p.idx,COALESCE(SUM($_signed),0) AS net
   @override
   Future<ExpenseCashContext> cashContext() async {
     _access.require(AccessAction.manageExpenses);
-    return _db.transaction(_readCash);
+    return _db.transaction(() {
+      _access.require(AccessAction.manageExpenses);
+      return _readCash();
+    });
   }
 
   Future<ExpenseCashContext> _readCash() async {

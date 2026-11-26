@@ -12,6 +12,7 @@ import '../../../app/widgets/commerce_editor_dialog.dart';
 import '../../../core/domain/money.dart';
 import '../../../core/presentation/money_display.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../access/domain/access_policy.dart';
 import '../data/catalog_import_file.dart';
 import '../domain/bulk_catalog.dart';
 import '../domain/catalog_models.dart';
@@ -182,6 +183,8 @@ final class _BulkCatalogDialogState extends ConsumerState<BulkCatalogDialog> {
           context,
           bytes,
           xlsx: true,
+          access: ref.read(commercialAccessProvider),
+          action: AccessAction.manageCatalog,
           filenamePrefix: 'mikiosk-products-template',
         );
       }

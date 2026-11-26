@@ -61,11 +61,12 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
     final locale = Localizations.localeOf(context).toString();
     final display = MoneyDisplay.of(context);
     final load = widget.load;
+    final action = widget.action;
     setState(() => _busy = true);
     try {
       final container = ProviderScope.containerOf(context, listen: false);
       final access = container.read(commercialAccessProvider);
-      access.require(widget.action);
+      access.require(action);
       await initializeDateFormatting(locale);
       if (!mounted) {
         return;
@@ -82,7 +83,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         return;
       }
       final (all, contacts, xlsx) = selection;
-      access.require(widget.action);
+      access.require(action);
       final db = container.read(appDatabaseProvider);
       final profiles = container.read(storeProfileRepositoryProvider);
       widget.beforeLoad?.call();
@@ -90,7 +91,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         if (!mounted) {
           throw StateError('Export screen closed');
         }
-        access.require(widget.action);
+        access.require(action);
         final sources = DocumentSources(db, l, display, locale, access: access);
         final content = await load(sources, all, contacts);
         final profile = (await profiles.load()).details;
@@ -153,8 +154,14 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         if (!mounted) {
           return;
         }
-        access.require(widget.action);
-        final path = await savePdfDocument(context, bytes, xlsx: true);
+        access.require(action);
+        final path = await savePdfDocument(
+          context,
+          bytes,
+          access: access,
+          action: action,
+          xlsx: true,
+        );
         if (mounted && path != null) {
           await showPdfSavedConfirmation(context, path, title: l.xlsxSaved);
         }
@@ -168,7 +175,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       if (!mounted) {
         return;
       }
-      access.require(widget.action);
+      access.require(action);
       final savedPath = await showDialog<String>(
         context: context,
         barrierDismissible: false,
@@ -180,17 +187,22 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
             dpi: 120,
           ).first).toPng(),
           save: (context) {
-            access.require(widget.action);
-            return savePdfDocument(context, bytes);
+            access.require(action);
+            return savePdfDocument(
+              context,
+              bytes,
+              access: access,
+              action: action,
+            );
           },
           printDocument: () {
-            access.require(widget.action);
+            access.require(action);
             return Printing.layoutPdf(
               name: 'Mikiosk.pdf',
               format: documentFormat(snapshot.content),
               dynamicLayout: false,
               onLayout: (_) async {
-                access.require(widget.action);
+                access.require(action);
                 return bytes;
               },
             );
@@ -262,9 +274,12 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
 Future<String?> savePdfDocument(
   BuildContext context,
   Uint8List bytes, {
+  required CommercialAccess access,
+  required AccessAction action,
   bool xlsx = false,
   String filenamePrefix = 'mikiosk',
 }) async {
+  access.require(action);
   final extension = xlsx ? "xlsx" : "pdf";
   final l = AppLocalizations.of(context)!;
   final selected = await getSaveLocation(
@@ -277,6 +292,7 @@ Future<String?> savePdfDocument(
   if (selected == null || !context.mounted) {
     return null;
   }
+  access.require(action);
   final path = selected.path.toLowerCase().endsWith('.$extension')
       ? selected.path
       : '${selected.path}.$extension';
@@ -313,10 +329,14 @@ Future<String?> savePdfDocument(
   }
   final temporary = await file.parent.createTemp('.mikiosk-pdf-');
   try {
+    if (!context.mounted) return null;
+    access.require(action);
     // Only report success once the destination has been written and renamed.
     final staged = await File(
       '${temporary.path}${Platform.pathSeparator}document.$extension',
     ).writeAsBytes(bytes, flush: true);
+    if (!context.mounted) return null;
+    access.require(action);
     await staged.rename(file.path);
     return file.path;
   } finally {

@@ -45,8 +45,7 @@ final class _AccessScreenState extends State<AccessScreen> {
   }
 
   bool _keyboard(KeyEvent event) {
-    widget.controller.activity();
-    return false;
+    return !widget.controller.activity();
   }
 
   void _changed() {

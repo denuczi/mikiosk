@@ -132,6 +132,7 @@ final class DriftPromotionRepository implements PromotionRepository {
   }) async {
     _access.require(AccessAction.managePromotionsAndTaxes);
     await _db.transaction(() async {
+      _access.require(AccessAction.managePromotionsAndTaxes);
       await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
       await _assertCodeAvailable(rule);
@@ -169,6 +170,7 @@ final class DriftPromotionRepository implements PromotionRepository {
   }) async {
     _access.require(AccessAction.managePromotionsAndTaxes);
     await _db.transaction(() async {
+      _access.require(AccessAction.managePromotionsAndTaxes);
       await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
       await _assertCodeAvailable(rule);

@@ -10,10 +10,53 @@ import 'package:mikiosk/features/access/data/local_access_service.dart';
 import 'package:mikiosk/features/access/data/access_credentials.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:mikiosk/features/access/presentation/access_controller.dart';
+import 'package:mikiosk/features/access/presentation/access_fields.dart';
 import 'package:mikiosk/features/access/presentation/access_screen.dart';
 import 'package:mikiosk/l10n/generated/app_localizations.dart';
 
 void main() {
+  testWidgets('secret fields reject invalid edits without truncating', (
+    tester,
+  ) async {
+    final password = TextEditingController();
+    final pin = TextEditingController();
+    addTearDown(password.dispose);
+    addTearDown(pin.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              AccessSecretField(
+                controller: password,
+                label: 'Password',
+                enabled: true,
+              ),
+              AccessSecretField(
+                controller: pin,
+                label: 'PIN',
+                enabled: true,
+                pin: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'valid password');
+    await tester.enterText(fields.at(0), 'a' * 257);
+    expect(password.text, 'valid password');
+    await tester.enterText(fields.at(1), '048295');
+    await tester.enterText(fields.at(1), '048295a');
+    expect(pin.text, '048295');
+    await tester.enterText(fields.at(1), '012345678');
+    expect(pin.text, '048295');
+    await tester.enterText(fields.at(1), '04829573');
+    expect(pin.text, '04829573');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('setup requires recovery confirmation and fits narrow viewport', (
     tester,
   ) async {

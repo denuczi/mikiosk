@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyEvent;
+import 'package:flutter/widgets.dart'
+    as fw
+    show AppLifecycleState, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,7 +44,8 @@ final class AccessApplication extends StatefulWidget {
   State<AccessApplication> createState() => _AccessApplicationState();
 }
 
-final class _AccessApplicationState extends State<AccessApplication> {
+final class _AccessApplicationState extends State<AccessApplication>
+    with fw.WidgetsBindingObserver {
   AccessController? _controller;
   late final _controls = WorkspaceAccessControls(
     openAccount: _openAccount,
@@ -68,6 +72,7 @@ final class _AccessApplicationState extends State<AccessApplication> {
     _view = _desiredView();
     _scope = _newScope();
     HardwareKeyboard.instance.addHandler(_keyboard);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   _AccessView _desiredView() {
@@ -116,6 +121,7 @@ final class _AccessApplicationState extends State<AccessApplication> {
         _management = false;
       }
       _wasEnabled = controller.enabled;
+      if (controller.operator == null) _idlePending = false;
       _syncView();
     });
     if (_idlePending && !controller.busy && !_controls.maintenanceBusy) {
@@ -126,16 +132,22 @@ final class _AccessApplicationState extends State<AccessApplication> {
   }
 
   bool _keyboard(KeyEvent event) {
-    if (_transitioning) return true;
-    _activity();
-    return false;
+    return !_activity();
   }
 
   Future<bool> _openAccount() => _leaveWorkspace(account: true);
   Future<bool> _lock() => _leaveWorkspace(account: false);
 
-  void _activity() {
-    if (!_idlePending && !_transitioning) _controller?.activity();
+  bool _activity() {
+    if (_idlePending || _transitioning) return false;
+    return _controller?.activity() ?? true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(fw.AppLifecycleState state) {
+    if (state == fw.AppLifecycleState.resumed) {
+      _controller?.checkIdle();
+    }
   }
 
   Future<bool> _leaveWorkspace({
@@ -228,6 +240,7 @@ final class _AccessApplicationState extends State<AccessApplication> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_keyboard);
+    WidgetsBinding.instance.removeObserver(this);
     final controller = _controller;
     if (controller != null) {
       controller.removeListener(_changed);

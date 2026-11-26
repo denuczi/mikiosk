@@ -39,9 +39,16 @@ Future<void> previewReceipt(
   ReceiptPreferences settings, {
   bool direct = false,
 }) async {
+  final access = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(commercialAccessProvider);
+  void authorize() => access.require(AccessAction.printReceipt);
+  authorize();
   final l10n = AppLocalizations.of(context)!;
   final pdf = await _render(document, settings);
   if (!context.mounted) return;
+  authorize();
   final saved = await showDialog<String>(
     context: context,
     barrierDismissible: false,
@@ -62,10 +69,17 @@ Future<void> previewReceipt(
       save: (context) => savePdfDocument(
         context,
         pdf.bytes,
+        access: access,
+        action: AccessAction.printReceipt,
         filenamePrefix: 'mikiosk-receipt',
       ),
       printDocument: () async {
-        final sent = await _printer.send(pdf, settings, direct: direct);
+        final sent = await _printer.send(
+          pdf,
+          settings,
+          direct: direct,
+          authorize: authorize,
+        );
         if (direct && !sent) throw StateError('Direct print not confirmed');
         return sent;
       },
@@ -163,6 +177,12 @@ Future<bool> printCompletedSale(
   if (_automaticBusy) return false;
   _automaticBusy = true;
   try {
+    final access = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(commercialAccessProvider);
+    void authorize() => access.require(AccessAction.printReceipt);
+    authorize();
     final document = await loadSaleReceipt(
       context,
       sale,
@@ -171,7 +191,12 @@ Future<bool> printCompletedSale(
     );
     final pdf = await _render(document, settings);
     if (!context.mounted) return false;
-    return await _printer.send(pdf, settings, direct: true);
+    return await _printer.send(
+      pdf,
+      settings,
+      direct: true,
+      authorize: authorize,
+    );
   } finally {
     _automaticBusy = false;
   }

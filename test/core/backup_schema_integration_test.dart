@@ -85,9 +85,9 @@ void main() {
       }
     },
   );
-  for (final legacyVersion in [23, 24]) {
+  for (final legacyVersion in [23, 24, 25]) {
     test(
-      'restore a verified v$legacyVersion backup into v25 without changing source',
+      'restore a verified v$legacyVersion backup into v26 without changing source',
       () async {
         final sandbox = Directory.systemTemp.createTempSync(
           'mikiosk-v23-backup-',
@@ -121,8 +121,13 @@ void main() {
         try {
           if (legacyVersion == 23) {
             removeV24Purchases(raw);
-          } else {
+          } else if (legacyVersion == 24) {
             raw.execute('DROP TABLE commercial_audit_events');
+          } else {
+            raw.execute('DROP TRIGGER commercial_audit_no_replace');
+            raw.execute(
+              "INSERT INTO commercial_audit_events VALUES ('sale_completed','sale-1','owner-1','Owner','owner',NULL,NULL,1000)",
+            );
           }
           raw.execute('PRAGMA user_version=$legacyVersion');
         } finally {
@@ -140,7 +145,7 @@ void main() {
           await BackupService(
             root: target,
             active: target,
-            schemaVersion: 25,
+            schemaVersion: 26,
           ).restore(backup);
         } finally {
           await current.close();
@@ -157,7 +162,7 @@ void main() {
             await restored
                 .customSelect('SELECT * FROM commercial_audit_events')
                 .get(),
-            isEmpty,
+            hasLength(legacyVersion == 25 ? 1 : 0),
           );
           expect(
             await restored
@@ -166,9 +171,17 @@ void main() {
             isEmpty,
           );
           expect(
+            await restored
+                .customSelect(
+                  "SELECT name FROM sqlite_schema WHERE type='trigger' AND name='commercial_audit_no_replace'",
+                )
+                .get(),
+            hasLength(1),
+          );
+          expect(
             (await restored.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),
-            25,
+            26,
           );
         } finally {
           await restored.close();

@@ -46,6 +46,7 @@ final class DriftStoreConfigurationRepository
   Future<void> create(StoreConfiguration configuration) async {
     _access.require(AccessAction.manageStoreSettings);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageStoreSettings);
       final existing = await (_database.select(
         _database.storeProfiles,
       )..where((table) => table.slot.equals(_primarySlot))).getSingleOrNull();

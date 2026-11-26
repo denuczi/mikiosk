@@ -18,14 +18,14 @@ void main() {
       final response = Completer<bool>();
       var attempts = 0;
       final printer = ReceiptPrinter(
-        submit: (_, _, _) {
+        submit: (_, _, _, _) {
           attempts++;
           return response.future;
         },
       );
-      final first = printer.send(pdf, settings, direct: true);
+      final first = printer.send(pdf, settings, direct: true, authorize: () {});
       await expectLater(
-        printer.send(pdf, settings, direct: true),
+        printer.send(pdf, settings, direct: true, authorize: () {}),
         throwsStateError,
       );
       final failure = expectLater(first, throwsStateError);
@@ -39,12 +39,47 @@ void main() {
     'a failure releases the submission guard for a deliberate retry',
     () async {
       var attempts = 0;
-      final printer = ReceiptPrinter(submit: (_, _, _) async => ++attempts > 1);
-      expect(await printer.send(pdf, settings, direct: true), isFalse);
-      expect(await printer.send(pdf, settings, direct: false), isTrue);
+      final printer = ReceiptPrinter(
+        submit: (_, _, _, _) async => ++attempts > 1,
+      );
+      expect(
+        await printer.send(pdf, settings, direct: true, authorize: () {}),
+        isFalse,
+      );
+      expect(
+        await printer.send(pdf, settings, direct: false, authorize: () {}),
+        isTrue,
+      );
       expect(attempts, 2);
     },
   );
+
+  test('revoked permission prevents a delayed native submission', () async {
+    var authorized = true;
+    final ready = Completer<void>();
+    var submitted = false;
+    final printer = ReceiptPrinter(
+      submit: (_, _, _, authorize) async {
+        await ready.future;
+        authorize();
+        submitted = true;
+        return true;
+      },
+    );
+    final pending = printer.send(
+      pdf,
+      settings,
+      direct: true,
+      authorize: () {
+        if (!authorized) throw StateError('Revoked');
+      },
+    );
+    final rejected = expectLater(pending, throwsStateError);
+    authorized = false;
+    ready.complete();
+    await rejected;
+    expect(submitted, isFalse);
+  });
 
   test('missing or ambiguous printers do not redirect to another device', () {
     const available = Printer(

@@ -33,7 +33,10 @@ final class DriftStoreCurrencyChangeRepository
     CurrencyConversionRate rate,
   ) async {
     _access.require(AccessAction.manageStoreSettings);
-    return _db.transaction(() async => (await _plan(target, rate)).preview);
+    return _db.transaction(() async {
+      _access.require(AccessAction.manageStoreSettings);
+      return (await _plan(target, rate)).preview;
+    });
   }
 
   Future<_ChangePlan> _plan(

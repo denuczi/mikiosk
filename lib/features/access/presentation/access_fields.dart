@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -23,6 +24,7 @@ final class AccessSecretField extends StatelessWidget {
     required this.label,
     required this.enabled,
     this.pin = false,
+    this.maxCodeUnits = 256,
     this.onSubmit,
     this.focusNode,
     super.key,
@@ -32,6 +34,7 @@ final class AccessSecretField extends StatelessWidget {
   final String label;
   final bool enabled;
   final bool pin;
+  final int maxCodeUnits;
   final VoidCallback? onSubmit;
   final FocusNode? focusNode;
 
@@ -41,6 +44,18 @@ final class AccessSecretField extends StatelessWidget {
     focusNode: focusNode,
     enabled: enabled,
     obscureText: true,
+    // Reject the entire invalid edit rather than silently truncating a secret
+    // (which could authenticate a valid prefix of an oversized pasted value).
+    inputFormatters: [
+      TextInputFormatter.withFunction((oldValue, newValue) {
+        final text = newValue.text;
+        if (text.length > (pin ? 8 : maxCodeUnits) ||
+            (pin && !RegExp(r'^[0-9]*$').hasMatch(text))) {
+          return oldValue;
+        }
+        return newValue;
+      }),
+    ],
     autocorrect: false,
     enableSuggestions: false,
     enableIMEPersonalizedLearning: false,

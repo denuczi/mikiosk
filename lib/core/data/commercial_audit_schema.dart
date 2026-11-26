@@ -1,5 +1,10 @@
 import 'package:drift/drift.dart';
 
+// SQLite REPLACE can bypass DELETE triggers when recursive_triggers is off.
+const commercialAuditNoReplaceStatement = """CREATE TRIGGER commercial_audit_no_replace BEFORE INSERT ON commercial_audit_events
+    WHEN EXISTS (SELECT 1 FROM commercial_audit_events WHERE event_kind=NEW.event_kind AND resource_id=NEW.resource_id)
+    BEGIN SELECT RAISE(ABORT, 'Immutable commercial audit'); END""";
+
 const commercialAuditSchemaStatements = <String>[
   """CREATE TABLE commercial_audit_events (
     event_kind TEXT NOT NULL, resource_id TEXT NOT NULL,
@@ -15,6 +20,7 @@ const commercialAuditSchemaStatements = <String>[
     BEGIN SELECT RAISE(ABORT, 'Immutable commercial audit'); END""",
   """CREATE TRIGGER commercial_audit_immutable_delete BEFORE DELETE ON commercial_audit_events
     BEGIN SELECT RAISE(ABORT, 'Immutable commercial audit'); END""",
+  commercialAuditNoReplaceStatement,
 ];
 
 Future<void> createCommercialAuditSchema(GeneratedDatabase db) async {

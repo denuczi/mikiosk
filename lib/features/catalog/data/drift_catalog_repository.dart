@@ -563,6 +563,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await (_database.select(
         _database.catalogProducts,
@@ -718,6 +719,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final stored =
           await (_database.select(_database.catalogProducts)..where(
@@ -806,6 +808,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final linkedProducts = await countProductsInCategory(category.id);
       if (expectedLinkedProducts != null &&
@@ -862,6 +865,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final duplicate = await _database
           .customSelect(
@@ -905,6 +909,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
       if (item.price.minorUnits < 0) {
@@ -950,6 +955,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
       if (item.price.minorUnits < 0) {
@@ -1038,6 +1044,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await _database
           .customSelect(
@@ -1072,6 +1079,7 @@ final class DriftCatalogRepository
   }) async {
     _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
+      _access.require(AccessAction.manageCatalog);
       await requireCurrencyEpoch(_database, _currencyEpoch);
       // Enforce uniqueness even if two editors attempt the same name.
       final duplicate = await _database

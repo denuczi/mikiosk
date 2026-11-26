@@ -40,7 +40,10 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
   @override
   Future<SaleReturnState> load(String saleId) async {
     _access.require(AccessAction.readOperationalSales);
-    return _db.transaction(() => _load(saleId));
+    return _db.transaction(() {
+      _access.require(AccessAction.readOperationalSales);
+      return _load(saleId);
+    });
   }
 
   Future<SaleReturnState> _load(String saleId) async {
@@ -98,9 +101,10 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
     List<ReturnSelection> selections,
   ) async {
     _access.require(AccessAction.readOperationalSales);
-    return _db.transaction(
-      () async => _visiblePlan(await _plan(saleId, kind, selections)),
-    );
+    return _db.transaction(() async {
+      _access.require(AccessAction.readOperationalSales);
+      return _visiblePlan(await _plan(saleId, kind, selections));
+    });
   }
 
   Future<SaleReturnPlan> _plan(

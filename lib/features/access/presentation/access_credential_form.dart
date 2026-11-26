@@ -235,6 +235,7 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
           AccessSecretField(
             controller: _current,
             enabled: !busy,
+            maxCodeUnits: _kind == AccessFormKind.recover ? 64 : 256,
             label: _kind == AccessFormKind.recover
                 ? l10n.accessRecoveryKey
                 : l10n.accessOwnerPassword,

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/data/system_clock.dart';
+import '../../../core/domain/clock.dart';
 import '../data/access_credentials.dart';
 import '../data/local_access_service.dart';
 import '../domain/access_policy.dart';
@@ -10,11 +12,17 @@ import '../domain/commercial_access.dart';
 /// A credential check creates a process-local session, never a persisted login.
 /// Captured commercial scopes are revoked on every session change.
 final class AccessController extends ChangeNotifier {
-  AccessController(this._service, {this._idleTimeout, this.onIdle}) {
+  AccessController(
+    this._service, {
+    this._idleTimeout,
+    this.onIdle,
+    this._clock = const SystemClock(),
+  }) {
     _reload();
   }
 
   final LocalAccessService _service;
+  final Clock _clock;
   final Duration? _idleTimeout;
   int _idleMinutes = 5;
   Duration get idleTimeout => _idleTimeout ?? Duration(minutes: _idleMinutes);
@@ -33,6 +41,8 @@ final class AccessController extends ChangeNotifier {
   AccessException? _failure;
   List<OperatorProfile> _profiles = const [];
   Timer? _idle;
+  final _idleElapsed = Stopwatch();
+  DateTime? _lastActivity;
   Completer<void>? _pending;
 
   /// Allows the owner of the database to wait before closing its handle.
@@ -87,7 +97,8 @@ final class AccessController extends ChangeNotifier {
     if (_disposed ||
         _unavailable ||
         generation != _generation ||
-        _operator?.role != OperatorRole.cashier) {
+        _operator?.role != OperatorRole.cashier ||
+        checkIdle()) {
       throw const AccessException(AccessIssue.invalidCredential);
     }
     if (_busy) {
@@ -112,7 +123,9 @@ final class AccessController extends ChangeNotifier {
         lock();
         throw const AccessException(AccessIssue.invalidCredential);
       }
-      activity();
+      if (!activity()) {
+        throw const AccessException(AccessIssue.invalidCredential);
+      }
       return verified;
     } on AccessException catch (error) {
       if (!_disposed && error.issue == AccessIssue.unavailable) {
@@ -160,6 +173,10 @@ final class AccessController extends ChangeNotifier {
     _epoch = null;
     _idle?.cancel();
     _idle = null;
+    _idleElapsed
+      ..stop()
+      ..reset();
+    _lastActivity = null;
   }
 
   /// Account administration uses a fresh commercial scope on return, even
@@ -179,14 +196,32 @@ final class AccessController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Called by input events, not by rebuilds. Only authenticated sessions
-  /// have an idle timer. Locking never opens another user's session.
-  void activity() {
-    if (_disposed || _operator == null) {
-      return;
+  /// Check the deadline before accepting activity. A delayed timer or a
+  /// suspended desktop must not allow the next key to renew an expired session.
+  bool checkIdle() {
+    final last = _lastActivity;
+    if (_disposed || _operator == null || last == null) return false;
+    final wallElapsed = _clock.nowUtc().difference(last);
+    if (_idleElapsed.elapsed < idleTimeout && wallElapsed < idleTimeout) {
+      return false;
     }
+    (onIdle ?? lock)();
+    return true;
+  }
+
+  /// Called by input events, not by rebuilds. Only authenticated sessions
+  /// have an idle timer. Returns false if the input must not renew the session.
+  bool activity() {
+    if (_disposed) return false;
+    if (_operator == null) return true;
+    if (checkIdle()) return false;
+    _lastActivity = _clock.nowUtc();
+    _idleElapsed
+      ..reset()
+      ..start();
     _idle?.cancel();
     _idle = Timer(idleTimeout, onIdle ?? lock);
+    return true;
   }
 
   void retryIdle() {
@@ -196,7 +231,7 @@ final class AccessController extends ChangeNotifier {
   }
 
   void _requireOwner() {
-    if (!canManage || _epoch != _service.epoch) {
+    if (!canManage || checkIdle() || _epoch != _service.epoch) {
       throw const AccessException(AccessIssue.invalidCredential);
     }
   }

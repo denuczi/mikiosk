@@ -2,11 +2,19 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/system_clock.dart';
+import 'package:mikiosk/core/domain/clock.dart';
 import 'package:mikiosk/features/access/data/access_credentials.dart';
 import 'package:mikiosk/features/access/data/local_access_service.dart';
 import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:mikiosk/features/access/presentation/access_controller.dart';
+
+final class _IdleClock implements Clock {
+  DateTime time = DateTime.utc(2026, 1, 1);
+
+  @override
+  DateTime nowUtc() => time;
+}
 
 void main() {
   const password = 'a memorable owner passphrase';
@@ -134,6 +142,24 @@ void main() {
     expect(await controller.unlock(owner.id, password), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(controller.operator, isNull);
+  });
+
+  test('input cannot renew a session after the idle deadline', () async {
+    controller.dispose();
+    final clock = _IdleClock();
+    controller = AccessController(service, clock: clock);
+    final owner = await enroll();
+    expect(await controller.unlock(owner.id, password), isTrue);
+    final scope = controller.commercialScope();
+    clock.time = clock.time.add(const Duration(minutes: 4));
+    expect(controller.activity(), isTrue);
+    clock.time = clock.time.add(const Duration(minutes: 5));
+    // No timer callback has run: the next input must still fail closed.
+    expect(controller.activity(), isFalse);
+    expect(controller.operator, isNull);
+    expect(scope.allows(AccessAction.sell), isFalse);
+    expect(await controller.unlock(owner.id, password), isTrue);
+    expect(controller.activity(), isTrue);
   });
 
   test('disposing during verification prevents stale session publication', () async {

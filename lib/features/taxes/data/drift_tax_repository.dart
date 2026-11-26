@@ -94,6 +94,7 @@ final class DriftTaxRepository implements TaxRepository {
     _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     await _db.transaction(() async {
+      _access.require(AccessAction.managePromotionsAndTaxes);
       await _validateTarget(rule);
       await _db
           .into(_db.taxRuleRecords)
@@ -124,6 +125,7 @@ final class DriftTaxRepository implements TaxRepository {
     _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     await _db.transaction(() async {
+      _access.require(AccessAction.managePromotionsAndTaxes);
       await _validateTarget(rule);
       final written =
           await (_db.update(_db.taxRuleRecords)..where(
@@ -156,7 +158,7 @@ final class DriftTaxRepository implements TaxRepository {
     TaxRule rule, {
     required String deviceId,
     required int timestampUtcMs,
-  }) async {
+  }) => _db.transaction(() async {
     _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     final written =
@@ -177,5 +179,5 @@ final class DriftTaxRepository implements TaxRepository {
     if (written != 1) {
       throw const TaxException(TaxFailure.staleRecord);
     }
-  }
+  });
 }

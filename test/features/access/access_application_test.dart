@@ -104,6 +104,39 @@ void main() {
       expect(ownerScope.allows(AccessAction.sell), isFalse);
       expect(find.byType(StoreEntryScreen), findsNothing);
       expect(find.text('Unlock Mikiosk'), findsOneWidget);
+      // When protection is disabled, account management remains accessible only
+      // after owner authentication. An idle request must not poison the next login.
+      final owner = controller.profiles.single;
+      expect(
+        await tester.runAsync(() => controller.unlock(owner.id, 'Tienda42')),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(await controls.openAccount(), isTrue);
+      await tester.pumpAndSettle();
+      expect(
+        await tester.runAsync(
+          () => controller.setProtection('Tienda42', enabled: false),
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(await controls.openAccount(), isTrue);
+      await tester.pumpAndSettle();
+      expect(
+        await tester.runAsync(() => controller.unlock(owner.id, 'Tienda42')),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      controller.onIdle!();
+      await tester.pumpAndSettle();
+      expect(controller.operator, isNull);
+      expect(
+        await tester.runAsync(() => controller.unlock(owner.id, 'Tienda42')),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.operator?.id, owner.id);
       expect(tester.takeException(), isNull);
     },
   );

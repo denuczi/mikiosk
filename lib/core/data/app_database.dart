@@ -379,7 +379,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -420,7 +420,7 @@ final class AppDatabase extends _$AppDatabase {
         await transaction(() async {
           // Each step is additive and preserves merchant data. A fresh catalog
           // table from v1 already carries the columns introduced by later steps.
-          if (to != 25 || from < 1 || from >= to) {
+          if (to != 26 || from < 1 || from >= to) {
             throw StateError('Unsupported database migration $from → $to');
           }
           var version = from;
@@ -593,7 +593,11 @@ INSERT INTO product_price_records
           if (from < 24) {
             await createPurchaseSchema(this);
           }
-          await createCommercialAuditSchema(this);
+          if (from < 25) {
+            await createCommercialAuditSchema(this);
+          } else {
+            await customStatement(commercialAuditNoReplaceStatement);
+          }
         });
       } finally {
         if (rebuildLedger) {
