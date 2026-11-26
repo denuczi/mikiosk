@@ -82,3 +82,52 @@ Resolve the pinned dependency with `flutter pub get` and retain the generated
 test/features/access`, `flutter analyze --no-pub`, `flutter test --no-pub
 test/features/access`, then the full test suite and existing quality scripts.
 The Argon2id test vector uses an independently computed Argon2id v19 reference.
+
+## Stage 20B: isolated graphical access preview
+
+The graphical flows are implemented but **not** mounted by `main.dart`,
+`StoreEntryScreen`, or `WorkspaceShell`. Commercial access is not enforced yet.
+Use the dedicated development entry point only with invented test credentials:
+
+```sh
+flutter run -d linux -t tool/access_preview.dart
+```
+
+It creates a unique temporary directory and a real independent access database,
+never resolving the commercial storage root. A new run starts from enrollment;
+closing the window or terminating the process may leave a temporary directory
+named `mikiosk-access-preview-*`. Normal widget disposal waits for pending
+credential work, closes the handle and attempts to remove that directory. Do
+not enter actual credentials. The normal application is unchanged.
+
+The preview reuses `PosPalette`, the brand asset and generated ES/EN/PT
+localizations. Its toolbar switches the language and theme for visual QA. It
+supports owner enrollment with explicit recovery-key acknowledgement, profile
+selection, password/PIN entry (physical or on-screen numeric keyboard), owner
+recovery, adding and deactivating cashiers, resetting PINs, changing the owner
+password, and replacing the recovery key. Deactivated profiles remain visible
+only in the owner administration view. Credential mutations require the current
+owner password and deliberately lock the preview after success. Recovery also
+requires a fresh sign-in. There is no unrestricted emergency access.
+
+`AccessController` owns in-memory identity, credential epoch and a five-minute
+idle timer. It serializes requests and invalidates pending authentication
+results when locked or disposed. It reloads persisted state before commands
+and clears stale sessions. `AccessScreen` observes input with a single keyboard
+handler and pointer listener; both its listener and all form controllers are
+removed on disposal. The preview's idle policy is not yet a business-operation
+coordinator: no sales, payments, drafts or commercial dialogs are attached.
+
+A persistent installation marker, fail-closed production startup, optional
+security activation, commercial permissions, approvals, backup/reset handling,
+and transaction-aware idle locking remain release gates. Do not wire the
+preview into the normal workspace or distribute it as an access-control feature
+until those gates are complete. No business schema changes or additional
+packages are necessary for this preview.
+
+Run `flutter gen-l10n`, `dart format lib/features/access test/features/access
+ tool/access_preview.dart`, `flutter analyze --no-pub` and `flutter test --no-pub
+ test/features/access` before manual QA. Validate setup, recovery, lock, role
+switching, failed credentials, PIN reset, deactivation, both themes, three
+locales, window resizing, and keyboard/touch interaction. The tests exercise
+real temporary access databases; they never open the commercial store.

@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../data/access_credentials.dart';
+import '../data/local_access_service.dart';
+import '../domain/access_policy.dart';
+
+/// A credential check creates a process-local session, never a persisted login.
+/// This controller is not yet a commercial authorization boundary.
+final class AccessController extends ChangeNotifier {
+  AccessController(
+    this._service, {
+    this.idleTimeout = const Duration(minutes: 5),
+  }) {
+    _reload();
+  }
+
+  final LocalAccessService _service;
+  final Duration idleTimeout;
+  OperatorProfile? _operator;
+  int? _epoch;
+  int _generation = 0;
+  bool _disposed = false;
+  bool _busy = false;
+  bool _configured = false;
+  bool _unavailable = false;
+  bool _credentialChanged = false;
+  AccessException? _failure;
+  List<OperatorProfile> _profiles = const [];
+  Timer? _idle;
+  Completer<void>? _pending;
+
+  /// Allows the owner of the database to wait before closing its handle.
+  Future<void> get settled => _pending?.future ?? Future<void>.value();
+
+  bool get busy => _busy;
+  bool get configured => _configured;
+  bool get unavailable => _unavailable;
+  bool get credentialChanged => _credentialChanged;
+  AccessException? get failure => _failure;
+  List<OperatorProfile> get profiles => _profiles;
+
+  OperatorProfile? get operator => _operator;
+  bool get canManage => _operator?.role == OperatorRole.owner;
+
+  void _reload() {
+    try {
+      _configured = _service.configured;
+      _profiles = _service.profiles();
+      if (_operator != null && _epoch != _service.epoch) {
+        _clearSession();
+      }
+      _unavailable = false;
+    } catch (_) {
+      _clearSession();
+      _profiles = const [];
+      _unavailable = true;
+    }
+  }
+
+  void _clearSession() {
+    _generation++;
+    _operator = null;
+    _epoch = null;
+    _idle?.cancel();
+    _idle = null;
+  }
+
+  void lock() {
+    if (_disposed) {
+      return;
+    }
+    _clearSession();
+    _failure = null;
+    _credentialChanged = false;
+    notifyListeners();
+  }
+
+  /// Called by input events, not by rebuilds. Only authenticated sessions
+  /// have an idle timer. Locking never opens another user's session.
+  void activity() {
+    if (_disposed || _operator == null) {
+      return;
+    }
+    _idle?.cancel();
+    _idle = Timer(idleTimeout, lock);
+  }
+
+  void _requireOwner() {
+    if (!canManage || _epoch != _service.epoch) {
+      throw const AccessException(AccessIssue.invalidCredential);
+    }
+  }
+
+  Future<bool> _run(Future<void> Function(int generation) operation) async {
+    if (_disposed || _busy || _unavailable) {
+      return false;
+    }
+    _reload();
+    if (_unavailable) {
+      notifyListeners();
+      return false;
+    }
+    _busy = true;
+    _pending = Completer<void>();
+    _failure = null;
+    _credentialChanged = false;
+    final generation = _generation;
+    notifyListeners();
+    try {
+      if (_disposed || generation != _generation) {
+        return false;
+      }
+      await operation(generation);
+      if (_disposed) {
+        return false;
+      }
+      _reload();
+      return !_unavailable;
+    } on AccessException catch (error) {
+      if (!_disposed) {
+        if (error.issue == AccessIssue.unavailable) {
+          _clearSession();
+          _unavailable = true;
+          _profiles = const [];
+        }
+        if (generation == _generation || _unavailable) _failure = error;
+      }
+      return false;
+    } catch (_) {
+      if (!_disposed) {
+        _clearSession();
+        _unavailable = true;
+        _failure = const AccessException(AccessIssue.unavailable);
+      }
+      return false;
+    } finally {
+      _busy = false;
+      _pending?.complete();
+      _pending = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> unlock(String id, String credential) async =>
+      (await _run((generation) async {
+        if (_operator != null || !_configured) {
+          throw const AccessException(AccessIssue.invalidInput);
+        }
+        final profile = await _service.authenticate(id, credential);
+        if (_disposed || generation != _generation) {
+          return;
+        }
+        _epoch = _service.epoch;
+        _operator = profile;
+        activity();
+      })) &&
+      _operator != null;
+
+  Future<bool> enroll(String name, String password, RecoveryKey key) =>
+      _run((_) async {
+        if (_configured) {
+          throw const AccessException(AccessIssue.invalidInput);
+        }
+        await _service.enrollOwner(
+          name: name,
+          password: password,
+          recoveryKey: key,
+        );
+        if (!_disposed) _credentialChanged = true;
+      });
+
+  Future<bool> recover(String key, String password, RecoveryKey replacement) =>
+      _run((_) async {
+        if (!_configured || _operator != null) {
+          throw const AccessException(AccessIssue.invalidInput);
+        }
+        await _service.recoverOwner(
+          recoveryKey: key,
+          newPassword: password,
+          newRecoveryKey: replacement,
+        );
+        if (!_disposed) _credentialChanged = true;
+      });
+
+  Future<bool> _manage(Future<void> Function() operation) => _run((_) async {
+    _requireOwner();
+    await operation();
+    // Every credential mutation increments the persistent epoch. Deliberately
+    // require a fresh login instead of silently renewing administrative access.
+    if (!_disposed) {
+      _clearSession();
+      _credentialChanged = true;
+    }
+  });
+
+  Future<bool> addCashier(String password, String name, String pin) => _manage(
+    () async {
+      await _service.addCashier(ownerPassword: password, name: name, pin: pin);
+    },
+  );
+
+  Future<bool> resetPin(String password, String id, String pin) => _manage(
+    () => _service.resetCashierPin(
+      ownerPassword: password,
+      cashierId: id,
+      pin: pin,
+    ),
+  );
+
+  Future<bool> deactivate(String password, String id) => _manage(
+    () => _service.deactivateCashier(ownerPassword: password, cashierId: id),
+  );
+
+  Future<bool> changePassword(String password, String replacement) => _manage(
+    () => _service.changeOwnerPassword(
+      ownerPassword: password,
+      newPassword: replacement,
+    ),
+  );
+
+  Future<bool> rotateKey(String password, RecoveryKey key) => _manage(
+    () => _service.rotateRecoveryKey(
+      ownerPassword: password,
+      newRecoveryKey: key,
+    ),
+  );
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _clearSession();
+    super.dispose();
+  }
+}
