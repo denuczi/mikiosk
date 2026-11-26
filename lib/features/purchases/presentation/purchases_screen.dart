@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/domain/money.dart';
@@ -26,6 +28,7 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
   int _offset = 0;
   String _search = '';
   final _controller = TextEditingController();
+  Timer? _debounce;
   late Future<List<Supplier>> _suppliers;
   late Future<List<PurchaseRecord>> _receipts;
   @override
@@ -45,8 +48,21 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _applySearch(String value) {
+    _debounce?.cancel();
+    if (!mounted || _history || _busy || value.trim() == _search) {
+      return;
+    }
+    setState(() {
+      _search = value.trim();
+      _offset = 0;
+      _load();
+    });
   }
 
   void _load() {
@@ -209,39 +225,59 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
           children: [
             Expanded(
               child: items.isEmpty
-                  ? Center(child: Text(l10n.purchaseEmpty))
+                  ? Center(
+                      child: Text(
+                        _history
+                            ? l10n.purchaseNoHistory
+                            : l10n.purchaseNoSuppliers,
+                      ),
+                    )
                   : ListView.separated(
                       itemCount: items.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) => row(items[index]),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) => Container(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        child: row(items[index]),
+                      ),
                     ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  tooltip: l10n.catalogPreviousPage,
-                  onPressed: _offset == 0 || _busy
-                      ? null
-                      : () => setState(() {
-                          _offset -= 30;
-                          _load();
-                        }),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Text('${_offset ~/ 30 + 1}'),
-                IconButton(
-                  tooltip: l10n.catalogNextPage,
-                  onPressed: items.length < 30 || _busy
-                      ? null
-                      : () => setState(() {
-                          _offset += 30;
-                          _load();
-                        }),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
+            if (_offset > 0 || items.length >= 30)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: l10n.catalogPreviousPage,
+                    onPressed: _offset == 0 || _busy
+                        ? null
+                        : () => setState(() {
+                            _offset -= 30;
+                            _load();
+                          }),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text('${_offset ~/ 30 + 1}'),
+                  IconButton(
+                    tooltip: l10n.catalogNextPage,
+                    onPressed: items.length < 30 || _busy
+                        ? null
+                        : () => setState(() {
+                            _offset += 30;
+                            _load();
+                          }),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
           ],
         );
       },
@@ -259,7 +295,8 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
             children: [
               Text(
                 supplier.name,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               if (supplier.reference.isNotEmpty) Text(supplier.reference),
               if (supplier.contact.isNotEmpty)
@@ -275,10 +312,10 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (!supplier.archived) ...[
-                OutlinedButton.icon(
+                FilledButton.icon(
                   onPressed: _busy ? null : () => _receive(supplier),
-                  icon: const Icon(Icons.add_shopping_cart),
-                  label: Text(l10n.purchaseReceive),
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  label: Text(l10n.purchaseReceiveAction),
                 ),
                 IconButton(
                   tooltip: l10n.purchaseEditSupplier,
@@ -297,15 +334,29 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
               ),
             ],
           );
-          if (constraints.maxWidth < 580) {
+          final identity = Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.local_shipping_outlined),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: info),
+            ],
+          );
+          if (constraints.maxWidth < 700) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [info, const SizedBox(height: 8), actions],
+              children: [identity, const SizedBox(height: 12), actions],
             );
           }
           return Row(
             children: [
-              Expanded(child: info),
+              Expanded(child: identity),
               const SizedBox(width: 12),
               actions,
             ],
@@ -326,47 +377,66 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l10n.purchaseTitle,
+            l10n.purchasePageTitle,
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
           ),
           Text(l10n.purchaseSubtitle, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ChoiceChip(
-                label: Text(l10n.purchaseSuppliers),
-                selected: !_history,
-                onSelected: _busy
-                    ? null
-                    : (_) => setState(() {
-                        _history = false;
-                        _offset = 0;
-                        _load();
-                      }),
-              ),
-              ChoiceChip(
-                label: Text(l10n.purchaseHistory),
-                selected: _history,
-                onSelected: _busy
-                    ? null
-                    : (_) => setState(() {
-                        _history = true;
-                        _offset = 0;
-                        _load();
-                      }),
-              ),
-              if (!_history)
-                FilledButton.icon(
-                  onPressed: _busy ? null : () => _supplier(null),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.purchaseNewSupplier),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tabs = Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(l10n.purchaseSuppliers),
+                    selected: !_history,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() {
+                            _history = false;
+                            _offset = 0;
+                            _load();
+                          }),
+                  ),
+                  ChoiceChip(
+                    label: Text(l10n.purchaseHistory),
+                    selected: _history,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() {
+                            _history = true;
+                            _offset = 0;
+                            _load();
+                          }),
+                  ),
+                ],
+              );
+              final create = FilledButton.icon(
+                onPressed: _busy ? null : () => _supplier(null),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.purchaseNewSupplier),
+              );
+              if (_history) {
+                return tabs;
+              }
+              if (constraints.maxWidth < 640) {
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [tabs, create],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: tabs),
+                  const SizedBox(width: 12),
+                  create,
+                ],
+              );
+            },
           ),
           if (!_history) ...[
             const SizedBox(height: 12),
@@ -375,18 +445,21 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
+                    enabled: !_busy,
                     maxLength: 120,
                     decoration: InputDecoration(
-                      labelText: l10n.purchaseSearch,
+                      hintText: l10n.purchaseSearchSupplier,
+                      prefixIcon: const Icon(Icons.search),
                       counterText: '',
                     ),
-                    onSubmitted: _busy
-                        ? null
-                        : (value) => setState(() {
-                            _search = value.trim();
-                            _offset = 0;
-                            _load();
-                          }),
+                    onChanged: (value) {
+                      _debounce?.cancel();
+                      _debounce = Timer(
+                        const Duration(milliseconds: 250),
+                        () => _applySearch(value),
+                      );
+                    },
+                    onSubmitted: _applySearch,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -406,35 +479,27 @@ final class _PurchasesScreenState extends State<PurchasesScreen> {
           ],
           const SizedBox(height: 12),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: _history
-                  ? _page<PurchaseRecord>(_receipts, (record) {
-                      final date = MaterialLocalizations.of(context)
-                          .formatShortDate(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              record.recordedAt,
-                              isUtc: true,
-                            ).toLocal(),
-                          );
-                      return ListTile(
-                        title: Text(record.supplier),
-                        subtitle: Text(
-                          record.reference.isEmpty
-                              ? date
-                              : '$date · ${record.reference}',
-                        ),
-                        trailing: Text(money.formatWithCode(record.total)),
-                        onTap: () => _details(record),
-                      );
-                    })
-                  : _page<Supplier>(_suppliers, _supplierRow),
-            ),
+            child: _history
+                ? _page<PurchaseRecord>(_receipts, (record) {
+                    final date = MaterialLocalizations.of(context)
+                        .formatShortDate(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            record.recordedAt,
+                            isUtc: true,
+                          ).toLocal(),
+                        );
+                    return ListTile(
+                      title: Text(record.supplier),
+                      subtitle: Text(
+                        record.reference.isEmpty
+                            ? date
+                            : '$date · ${record.reference}',
+                      ),
+                      trailing: Text(money.formatWithCode(record.total)),
+                      onTap: () => _details(record),
+                    );
+                  })
+                : _page<Supplier>(_suppliers, _supplierRow),
           ),
         ],
       ),
