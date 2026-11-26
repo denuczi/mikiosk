@@ -1164,6 +1164,7 @@
   "pdfNumber": "Número",
   "pdfReference": "Referência",
   "pdfSaleDocument": "Comprovante de venda",
+  "receiptNonFiscal": "Comprovante não fiscal",
   "pdfNonFiscal": "Documento não fiscal. Não equivale a uma nota fiscal.",
   "pdfCurrentIdentity": "A identidade comercial corresponde ao perfil atual da loja.",
   "pdfOriginalOnly": "Apenas valores originais da venda. Este documento não inclui devoluções.",

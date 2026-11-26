@@ -146,6 +146,5 @@ List<ReceiptBlock> receiptFooter(
   const ReceiptBlock(''),
   for (final line in profile[StoreProfileField.receiptFooter].split('\n'))
     if (line.isNotEmpty) ReceiptBlock(line, center: true),
-  ReceiptBlock(l10n.pdfNonFiscal, center: true),
-  ReceiptBlock(l10n.pdfCurrentIdentity, center: true),
+  ReceiptBlock(l10n.receiptNonFiscal, center: true),
 ];

@@ -25,8 +25,9 @@ profile owns the logo, identity and footer; settings do not duplicate these.
 - `receipt_ledger_source.dart` reads sealed return allocations in one read
   transaction with bound IDs and checks both totals and tender reconciliation.
 - The commercial identity and repayment customer name are current, not
-  historical; the documents say so. Existing schema v23 does not snapshot
-  issuer identity. No invented history and no migration in this stage.
+  historical. Receipt settings disclose this limitation; the receipt footer
+  retains only a brief non-fiscal notice and the optional merchant message.
+  The schema does not snapshot issuer identity. No invented history.
 - Checkout still returns `true` to existing callers. The optional completion
   callback provides the actual committed sale. Receipt generation and print
   submission take place after checkout and draft recovery, never inside their
@@ -62,7 +63,8 @@ Manual QA on Linux and Windows:
 3. Verify mixed payment, cash received/change, discount/tax, fractional units,
    credit, historical currency, very long product names and ES/EN/PT accents.
 4. Change a product's price, reprint, and verify original sale values. Change
-   store identity; verify disclosure of current identity on reprinted documents.
+   store identity; verify the current identity on reprinted receipts and the
+   disclosure in receipt settings. Verify the concise non-fiscal footer.
 5. Verify return and cancellation allocations and account repayments against
    their ledger, including original sale reference and no inferred payment type.
 6. Test printer unavailable, cancelled dialog, ambiguous result, rapid clicks,

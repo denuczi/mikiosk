@@ -100,8 +100,9 @@ void main() {
     expect(all, contains('${l10n.paymentChange} USD 5.00'));
     expect(all, contains('${l10n.salesOriginalCredit} USD 10.00'));
     expect(all, contains(l10n.receiptCopy));
-    expect(all, contains(l10n.pdfCurrentIdentity));
-    expect(all, contains(l10n.pdfNonFiscal));
+    expect(all, isNot(contains(l10n.pdfCurrentIdentity)));
+    expect(all, isNot(contains(l10n.pdfNonFiscal)));
+    expect(all, contains(l10n.receiptNonFiscal));
     expect(all, isNot(contains('USD 12.34')));
     expect(all, isNot(contains('Private reference')));
     expect(all, isNot(contains('Private customer')));

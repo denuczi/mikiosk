@@ -1240,6 +1240,7 @@
   "pdfNumber": "Number",
   "pdfReference": "Reference",
   "pdfSaleDocument": "Sale record",
+  "receiptNonFiscal": "Non-fiscal receipt",
   "pdfNonFiscal": "Non-fiscal document. Not a tax invoice.",
   "pdfCurrentIdentity": "Business identity reflects the current store profile.",
   "pdfOriginalOnly": "Original sale amounts only. Returns are not included in this document.",
