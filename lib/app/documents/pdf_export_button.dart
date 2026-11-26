@@ -66,7 +66,14 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
       final access = container.read(commercialAccessProvider);
-      access.require(action);
+      void checkActive() {
+        if (!mounted) {
+          throw StateError('Export screen closed');
+        }
+        access.require(action);
+      }
+
+      checkActive();
       await initializeDateFormatting(locale);
       if (!mounted) {
         return;
@@ -88,13 +95,19 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       final profiles = container.read(storeProfileRepositoryProvider);
       widget.beforeLoad?.call();
       final snapshot = await db.transaction(() async {
-        if (!mounted) {
-          throw StateError('Export screen closed');
-        }
-        access.require(action);
-        final sources = DocumentSources(db, l, display, locale, access: access);
+        checkActive();
+        final sources = DocumentSources(
+          db,
+          l,
+          display,
+          locale,
+          access: access,
+          checkActive: checkActive,
+        );
         final content = await load(sources, all, contacts);
+        checkActive();
         final profile = (await profiles.load()).details;
+        checkActive();
         String value(StoreProfileField field) => profile[field];
         final name = value(StoreProfileField.businessName);
         final address = [
@@ -130,12 +143,15 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
           pageLabel: l.pdfPage,
           emptyLabel: l.reportNoData,
           characterNote: l.pdfCharacterNote,
-          logo: profile.logo == null ? null : Uint8List.fromList(profile.logo!),
+          logo: xlsx || profile.logo == null
+              ? null
+              : Uint8List.fromList(profile.logo!),
           receiptFooter: content.receipt
               ? value(StoreProfileField.receiptFooter)
               : '',
         );
       });
+      checkActive();
       if (xlsx) {
         final bytes = await compute(
           renderXlsx,
@@ -171,6 +187,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       if (!mounted) {
         return;
       }
+      checkActive();
       final bytes = await compute(renderPdf, PdfRenderRequest(snapshot, fonts));
       if (!mounted) {
         return;

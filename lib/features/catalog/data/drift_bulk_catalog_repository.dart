@@ -63,19 +63,27 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
         final revision = await _revision();
         final lines = <BulkPriceLine>[];
         var offset = 0;
+        var total = 0;
         while (true) {
-          final page = await _catalog.readPage(
-            CatalogPageQuery(
-              scope: CatalogPageScope.live,
-              categoryId: categoryId,
-              offset: offset,
-              limit: 100,
-            ),
+          _access.require(AccessAction.manageCatalog);
+          final query = CatalogPageQuery(
+            scope: CatalogPageScope.live,
+            categoryId: categoryId,
+            offset: offset,
+            limit: 100,
           );
-          if (page.total > bulkCatalogLimit) {
-            throw const FormatException('Select a smaller category');
+          final List<CatalogItem> items;
+          if (offset == 0) {
+            final page = await _catalog.readPage(query);
+            total = page.total;
+            if (total > bulkCatalogLimit) {
+              throw const FormatException('Select a smaller category');
+            }
+            items = page.items;
+          } else {
+            items = await _catalog.readPageItems(query);
           }
-          for (final item in page.items) {
+          for (final item in items) {
             if (item.price.currency != currency) {
               throw const CatalogException(CatalogErrorCode.staleRecord);
             }
@@ -84,8 +92,14 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
               lines.add(BulkPriceLine(item, next));
             }
           }
-          offset += page.items.length;
-          if (offset >= page.total || page.items.isEmpty) break;
+          offset += items.length;
+          if (offset == total) break;
+          if (offset > total) {
+            throw StateError('Catalog page changed');
+          }
+          if (items.isEmpty) {
+            throw StateError('Catalog page changed');
+          }
         }
         return BulkPricePlan(revision, lines);
       });

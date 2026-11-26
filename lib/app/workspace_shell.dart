@@ -231,7 +231,11 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
     showDialog<void>(
       context: context,
       builder: (_) => HistoryReportDialog(
-        load: () => repository.history(filter, customerId: customerId),
+        load: (request) => repository.history(
+          filter,
+          customerId: customerId,
+          request: request,
+        ),
       ),
     );
   }

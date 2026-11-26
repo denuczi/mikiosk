@@ -10,6 +10,7 @@ import '../domain/app_preferences.dart';
 import 'storage_generations.dart';
 import 'purchase_schema.dart';
 import 'commercial_audit_schema.dart';
+import 'report_performance_schema.dart';
 
 enum BackupIssue {
   invalid,
@@ -419,6 +420,7 @@ final class BackupService {
     var legacyV23 = false;
     var legacyAudit = false;
     var legacyAuditGuard = false;
+    var legacyReportIndexes = false;
     try {
       if (ascii.decode(_read(reader, _magic.length)) != _magic) {
         throw const BackupException(BackupIssue.invalid);
@@ -434,16 +436,20 @@ final class BackupService {
         throw const BackupException(BackupIssue.invalid);
       }
       legacyV23 =
-          (schemaVersion == 24 || schemaVersion == 25 || schemaVersion == 26) &&
-          raw['schema'] == 23;
+          (schemaVersion >= 24 && schemaVersion <= 27) && raw['schema'] == 23;
       legacyAudit =
-          (schemaVersion == 25 || schemaVersion == 26) &&
+          (schemaVersion >= 25 && schemaVersion <= 27) &&
           (raw['schema'] == 24 || legacyV23);
-      legacyAuditGuard = schemaVersion == 26 && raw['schema'] == 25;
+      legacyAuditGuard =
+          (schemaVersion == 26 || schemaVersion == 27) && raw['schema'] == 25;
+      legacyReportIndexes =
+          schemaVersion == 27 &&
+          (legacyV23 || legacyAudit || legacyAuditGuard || raw['schema'] == 26);
       if (raw['schema'] != schemaVersion &&
           !legacyV23 &&
           !legacyAudit &&
-          !legacyAuditGuard) {
+          !legacyAuditGuard &&
+          !legacyReportIndexes) {
         throw const BackupException(BackupIssue.incompatible);
       }
       final entries = raw['files'];
@@ -512,6 +518,8 @@ final class BackupService {
             ? 24
             : legacyAuditGuard
             ? 25
+            : legacyReportIndexes
+            ? 26
             : schemaVersion,
       );
       final current = _open(active);
@@ -532,6 +540,12 @@ final class BackupService {
             (entry) => entry.startsWith('trigger:commercial_audit_no_replace:'),
           );
         }
+        if (legacyReportIndexes) {
+          expected.removeWhere(
+            (entry) =>
+                reportPerformanceIndexes.containsKey(entry.split(':')[1]),
+          );
+        }
         final actual = _schema(restored);
         if (expected.length != actual.length || !expected.containsAll(actual)) {
           throw const BackupException(BackupIssue.incompatible);
@@ -549,7 +563,7 @@ final class BackupService {
     }
     // The staged file has passed hash, integrity, FK, image and schema checks.
     // Upgrade only the staged copy, never the current database or source backup.
-    if (legacyV23 || legacyAudit || legacyAuditGuard) {
+    if (legacyV23 || legacyAudit || legacyAuditGuard || legacyReportIndexes) {
       final staged = sqlite3.open(
         _file(directory, StorageGenerations.databaseName).path,
       );
@@ -574,6 +588,11 @@ final class BackupService {
           }
           if (legacyAuditGuard) {
             staged.execute(commercialAuditNoReplaceStatement);
+          }
+          if (legacyReportIndexes) {
+            for (final statement in reportPerformanceStatements) {
+              staged.execute(statement);
+            }
           }
           staged.execute('PRAGMA user_version=$schemaVersion');
           _validate(staged);

@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
 import 'package:mikiosk/core/data/backup_service.dart';
+import 'package:mikiosk/core/data/report_performance_schema.dart';
 import 'package:mikiosk/core/data/storage_generations.dart';
 import 'package:mikiosk/features/settings/data/drift_store_configuration_repository.dart';
 import 'package:mikiosk/features/settings/domain/store_configuration.dart';
@@ -85,9 +86,9 @@ void main() {
       }
     },
   );
-  for (final legacyVersion in [23, 24, 25]) {
+  for (final legacyVersion in [23, 24, 25, 26]) {
     test(
-      'restore a verified v$legacyVersion backup into v26 without changing source',
+      'restore a verified v$legacyVersion backup into v27 without changing source',
       () async {
         final sandbox = Directory.systemTemp.createTempSync(
           'mikiosk-v23-backup-',
@@ -119,12 +120,17 @@ void main() {
         await legacy.close();
         final raw = sqlite3.open('${source.path}/mikiosk.sqlite');
         try {
+          for (final name in reportPerformanceIndexes.keys) {
+            raw.execute('DROP INDEX $name');
+          }
           if (legacyVersion == 23) {
             removeV24Purchases(raw);
           } else if (legacyVersion == 24) {
             raw.execute('DROP TABLE commercial_audit_events');
           } else {
-            raw.execute('DROP TRIGGER commercial_audit_no_replace');
+            if (legacyVersion == 25) {
+              raw.execute('DROP TRIGGER commercial_audit_no_replace');
+            }
             raw.execute(
               "INSERT INTO commercial_audit_events VALUES ('sale_completed','sale-1','owner-1','Owner','owner',NULL,NULL,1000)",
             );
@@ -145,7 +151,7 @@ void main() {
           await BackupService(
             root: target,
             active: target,
-            schemaVersion: 26,
+            schemaVersion: 27,
           ).restore(backup);
         } finally {
           await current.close();
@@ -162,7 +168,7 @@ void main() {
             await restored
                 .customSelect('SELECT * FROM commercial_audit_events')
                 .get(),
-            hasLength(legacyVersion == 25 ? 1 : 0),
+            hasLength(legacyVersion >= 25 ? 1 : 0),
           );
           expect(
             await restored
@@ -178,10 +184,17 @@ void main() {
                 .get(),
             hasLength(1),
           );
+          final indexes = await restored
+              .customSelect("SELECT name FROM sqlite_schema WHERE type='index'")
+              .get();
+          expect(
+            indexes.map((row) => row.read<String>('name')),
+            containsAll(reportPerformanceIndexes.keys),
+          );
           expect(
             (await restored.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),
-            26,
+            restored.schemaVersion,
           );
         } finally {
           await restored.close();

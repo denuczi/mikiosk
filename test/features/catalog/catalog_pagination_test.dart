@@ -174,6 +174,55 @@ void main() {
     },
   );
 
+  test(
+    'batch page has the same filtered order without counting again',
+    () async {
+      for (var i = 0; i < 5; i++) {
+        await repository.insertItem(
+          CatalogItem(
+            id: '${i.toString().padLeft(8, '0')}-1111-4111-8111-111111111111',
+            name: i.isEven ? 'Mixed name $i' : 'Other $i',
+            price: Money(100, Currency('USD', 2)),
+            categoryId: null,
+            barcode: 'Code-$i',
+            isActive: true,
+            rowVersion: 1,
+          ),
+          deviceId: device,
+          timestampUtcMs: created,
+        );
+      }
+      final live = await repository.readPage(
+        const CatalogPageQuery(scope: CatalogPageScope.live, search: 'cOdE'),
+      );
+      expect(live.total, 5);
+      await repository.archiveItem(
+        live.items.first,
+        deviceId: device,
+        timestampUtcMs: created + 3,
+      );
+      for (final scope in [CatalogPageScope.live, CatalogPageScope.archived]) {
+        await db.transaction(() async {
+          for (final offset in [0, 2, 10]) {
+            final query = CatalogPageQuery(
+              scope: scope,
+              search: 'cOdE',
+              offset: offset,
+              limit: 2,
+            );
+            final counted = await repository.readPage(query);
+            final items = await repository.readPageItems(query);
+            expect(
+              items.map((item) => item.id),
+              counted.items.map((item) => item.id),
+            );
+            expect(counted.total, scope == CatalogPageScope.live ? 4 : 1);
+          }
+        });
+      }
+    },
+  );
+
   test('invalid page limits are rejected', () {
     expect(
       () => repository.watchPage(

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
+import 'package:mikiosk/core/data/report_performance_schema.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 const _insert =
@@ -40,36 +41,52 @@ void main() {
     },
   );
 
-  test(
-    'v25 migration retains audit history and installs replacement guard',
-    () async {
-      final root = Directory.systemTemp.createTempSync('mikiosk-audit-v25-');
-      addTearDown(() => root.deleteSync(recursive: true));
-      final file = File('${root.path}/mikiosk.sqlite');
-      final initial = AppDatabase(NativeDatabase(file));
-      try {
-        await initial.customStatement(_insert);
-      } finally {
-        await initial.close();
-      }
-      final legacy = sqlite3.open(file.path);
-      try {
-        legacy.execute('DROP TRIGGER commercial_audit_no_replace');
-        legacy.execute('PRAGMA user_version=25');
-      } finally {
-        legacy.close();
-      }
-      final migrated = AppDatabase(NativeDatabase(file));
-      try {
-        expect(
-          (await migrated.customSelect('PRAGMA user_version').getSingle())
-              .read<int>('user_version'),
-          26,
+  for (final version in [25, 26]) {
+    test(
+      'v$version migration retains audit history and installs report indexes',
+      () async {
+        final root = Directory.systemTemp.createTempSync(
+          'mikiosk-audit-v$version-',
         );
-        await _assertImmutable(migrated);
-      } finally {
-        await migrated.close();
-      }
-    },
-  );
+        addTearDown(() => root.deleteSync(recursive: true));
+        final file = File('${root.path}/mikiosk.sqlite');
+        final initial = AppDatabase(NativeDatabase(file));
+        try {
+          await initial.customStatement(_insert);
+        } finally {
+          await initial.close();
+        }
+        final legacy = sqlite3.open(file.path);
+        try {
+          if (version == 25) {
+            legacy.execute('DROP TRIGGER commercial_audit_no_replace');
+          }
+          for (final name in reportPerformanceIndexes.keys) {
+            legacy.execute('DROP INDEX $name');
+          }
+          legacy.execute('PRAGMA user_version=$version');
+        } finally {
+          legacy.close();
+        }
+        final migrated = AppDatabase(NativeDatabase(file));
+        try {
+          expect(
+            (await migrated.customSelect('PRAGMA user_version').getSingle())
+                .read<int>('user_version'),
+            migrated.schemaVersion,
+          );
+          final indexes = await migrated
+              .customSelect("SELECT name FROM sqlite_schema WHERE type='index'")
+              .get();
+          expect(
+            indexes.map((row) => row.read<String>('name')),
+            containsAll(reportPerformanceIndexes.keys),
+          );
+          await _assertImmutable(migrated);
+        } finally {
+          await migrated.close();
+        }
+      },
+    );
+  }
 }

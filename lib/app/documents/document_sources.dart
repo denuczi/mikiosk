@@ -37,8 +37,10 @@ final class DocumentSources {
     this.display,
     this.locale, {
     required this._access,
+    this._checkActive,
   }) : _date = DateFormat.yMMMd(locale).add_jm();
   final CommercialAccess _access;
+  final void Function()? _checkActive;
   final AppDatabase db;
   final AppLocalizations l;
   final MoneyDisplay display;
@@ -75,6 +77,11 @@ final class DocumentSources {
     weights: [2.4, 1],
     numeric: {1},
   );
+  void _checkpoint(AccessAction action) {
+    _checkActive?.call();
+    _access.require(action);
+  }
+
   void _check(int count) {
     if (count > pdfRecordLimit) {
       throw const PdfLimitException();
@@ -90,7 +97,7 @@ final class DocumentSources {
   };
 
   Future<PdfContent> products(CatalogPageQuery filter, bool all) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     final repository = DriftCatalogRepository(
       db,
       const UuidV7Generator(),
@@ -111,18 +118,26 @@ final class DocumentSources {
     var missing = 0;
     var total = 0;
     for (var offset = 0; ; offset += 100) {
-      final page = await repository.readPage(
-        CatalogPageQuery(
-          scope: scope,
-          search: search,
-          categoryId: category,
-          offset: offset,
-          limit: 100,
-        ),
+      _checkpoint(AccessAction.exportBulkData);
+      final query = CatalogPageQuery(
+        scope: scope,
+        search: search,
+        categoryId: category,
+        offset: offset,
+        limit: 100,
       );
-      total = page.total;
-      _check(total);
-      for (final p in page.items) {
+      final List<CatalogItem> items;
+      if (offset == 0) {
+        final page = await repository.readPage(query);
+        total = page.total;
+        _check(total);
+        items = page.items;
+      } else {
+        items = await repository.readPageItems(query);
+      }
+      _checkpoint(AccessAction.exportBulkData);
+      for (final p in items) {
+        _check(rows.length + 1);
         final stockValue = p.stockSteps == 0
             ? Money(0, p.price.currency)
             : PricingMath.extendedPrice(
@@ -168,12 +183,15 @@ final class DocumentSources {
           amount(stockValue),
         ]);
       }
-      if (offset + page.items.length >= total) {
+      if (offset + items.length >= total) {
         break;
       }
-      if (page.items.isEmpty) {
+      if (items.isEmpty) {
         throw StateError('Catalog page changed');
       }
+    }
+    if (rows.length != total) {
+      throw StateError('Catalog page changed');
     }
     return PdfContent(
       l.productsSection,
@@ -225,14 +243,16 @@ final class DocumentSources {
     bool all, {
     bool contacts = false,
   }) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     final term = all ? '' : search;
     final rows = <List<Object>>[];
     final balances = <Currency, Money>{};
     var total = 0;
     var debtors = 0;
     for (var offset = 0; ; offset += customerPageSize) {
+      _checkpoint(AccessAction.exportBulkData);
       final page = await repo.page(term, offset, archived: archived);
+      _checkpoint(AccessAction.exportBulkData);
       total = page.total;
       _check(total);
       for (final c in page.items) {
@@ -324,11 +344,12 @@ final class DocumentSources {
     String? customerId,
     String? customerName,
   }) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     final selected = all ? const SaleHistoryFilter() : filter;
     final rows = <List<Object>>[];
     SaleHistoryCursor? before;
     while (true) {
+      _checkpoint(AccessAction.exportBulkData);
       final page = await repo.history(
         storeId,
         customerId: customerId,
@@ -336,6 +357,7 @@ final class DocumentSources {
         before: before,
         limit: 100,
       );
+      _checkpoint(AccessAction.exportBulkData);
       for (final sale in page) {
         _check(rows.length + 1);
         rows.add([
@@ -360,7 +382,12 @@ final class DocumentSources {
       }
       before = (finalizedAtUtcMs: page.last.finalizedAtUtcMs, id: page.last.id);
     }
-    final totals = await reports.history(selected, customerId: customerId);
+    final totals = await reports.history(
+      selected,
+      customerId: customerId,
+      request: ReportRequest(onCheck: _checkActive),
+    );
+    _checkpoint(AccessAction.exportBulkData);
     return PdfContent(
       l.salesHistoryTitle,
       [
@@ -408,7 +435,7 @@ final class DocumentSources {
     String storeId,
     String id,
   ) async {
-    _access.require(AccessAction.printReceipt);
+    _checkpoint(AccessAction.printReceipt);
     final sale = await repo.find(storeId, id);
     if (sale == null) {
       throw StateError('Sale no longer available');
@@ -542,12 +569,14 @@ final class DocumentSources {
     ExpenseFilter filter,
     bool all,
   ) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     final chosen = all ? ExpenseFilter(currency: filter.currency) : filter;
     final rows = <List<Object>>[];
     int? before;
     while (true) {
+      _checkpoint(AccessAction.exportBulkData);
       final page = await repo.history(before: before, filter: chosen);
+      _checkpoint(AccessAction.exportBulkData);
       final visible = page.take(ExpenseRepository.pageSize);
       for (final e in visible) {
         _check(rows.length + 1);
@@ -578,6 +607,7 @@ final class DocumentSources {
       }
       before = visible.last.sequence;
     }
+    _checkpoint(AccessAction.exportBulkData);
     final summary = await repo.summary(chosen);
     final category = chosen.categoryId == null
         ? l.expenseAll
@@ -629,7 +659,7 @@ final class DocumentSources {
   }
 
   Future<PdfContent> cash(CashRepository repo, CashSession selected) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     // Closed sessions are immutable. Open sessions must be re-read.
     final current = selected.isOpen ? await repo.current() : selected;
     if (current == null || current.id != selected.id) {
@@ -638,7 +668,9 @@ final class DocumentSources {
     final rows = <List<Object>>[];
     int? before;
     while (true) {
+      _checkpoint(AccessAction.exportBulkData);
       final page = await repo.movements(current, beforeId: before);
+      _checkpoint(AccessAction.exportBulkData);
       final visible = page.take(CashRepository.pageSize);
       for (final m in visible) {
         _check(rows.length + 1);
@@ -660,6 +692,7 @@ final class DocumentSources {
       }
       before = visible.last.id;
     }
+    _checkpoint(AccessAction.exportBulkData);
     final payments = await repo.paymentBreakdown(current);
     return PdfContent(
       '${l.cashDetails} #${current.id}',
@@ -718,9 +751,11 @@ final class DocumentSources {
     HistoryDateBounds bounds,
     ReportTrend period,
   ) async {
-    _access.require(AccessAction.exportBulkData);
-    final r = await repo.load(currency, bounds);
-    final trend = await repo.trend(currency, period);
+    _checkpoint(AccessAction.exportBulkData);
+    final request = ReportRequest(onCheck: _checkActive);
+    final r = await repo.load(currency, bounds, request: request);
+    final trend = await repo.trend(currency, period, request: request);
+    _checkpoint(AccessAction.exportBulkData);
     return PdfContent(
       l.reportTitle,
       [
@@ -840,7 +875,7 @@ final class DocumentSources {
     int? fromUtcMs,
     int? untilUtcMs,
   }) async {
-    _access.require(AccessAction.exportBulkData);
+    _checkpoint(AccessAction.exportBulkData);
     final term = all ? '' : search;
     final type = all ? null : kind;
     final from = all ? null : fromUtcMs;
@@ -848,6 +883,7 @@ final class DocumentSources {
     final rows = <List<Object>>[];
     int? before;
     while (true) {
+      _checkpoint(AccessAction.exportBulkData);
       final page = await repo.history(
         productId: productId,
         search: term,
@@ -857,6 +893,7 @@ final class DocumentSources {
         beforeId: before,
         limit: 100,
       );
+      _checkpoint(AccessAction.exportBulkData);
       for (final movement in page) {
         _check(rows.length + 1);
         rows.add([
@@ -918,10 +955,12 @@ final class DocumentSources {
     CustomerRepository repo,
     Customer customer,
   ) async {
-    _access.require(AccessAction.manageCustomers);
+    _checkpoint(AccessAction.manageCustomers);
     final rows = <List<Object>>[];
     for (var offset = 0; ; offset += customerPageSize) {
+      _checkpoint(AccessAction.manageCustomers);
       final page = await repo.history(customer.id, offset);
+      _checkpoint(AccessAction.manageCustomers);
       for (final entry in page.take(customerPageSize)) {
         _check(rows.length + 1);
         rows.add([

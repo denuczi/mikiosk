@@ -62,7 +62,22 @@ final class DriftCatalogRepository
     return _mapPage(rows);
   }
 
-  Selectable<QueryRow> _pageSelection(CatalogPageQuery query) {
+  /// Use for subsequent pages of a bounded export/bulk operation that already
+  /// counted the same filter inside its enclosing read transaction.
+  Future<List<CatalogItem>> readPageItems(CatalogPageQuery query) async {
+    final action = query.scope == CatalogPageScope.archived
+        ? AccessAction.manageCatalog
+        : AccessAction.readCatalog;
+    _access.require(action);
+    final rows = await _pageSelection(query, includeMetadata: false).get();
+    _access.require(action);
+    return List<CatalogItem>.unmodifiable(rows.map(_pageItem));
+  }
+
+  Selectable<QueryRow> _pageSelection(
+    CatalogPageQuery query, {
+    bool includeMetadata = true,
+  }) {
     if (query.offset < 0 || query.limit < 1 || query.limit > 100) {
       throw RangeError('Invalid catalog page offset or limit');
     }
@@ -71,24 +86,29 @@ final class DriftCatalogRepository
     final barcodeJoin = archived
         ? 'b.product_id = p.id AND b.deleted_at = p.deleted_at'
         : 'b.product_id = p.id AND b.deleted_at IS NULL';
-    // One statement reads the page, count and selection revision from the
-    // same SQLite snapshot. A left join preserves metadata on empty pages.
+    final pageSql =
+        'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
+        'p.currency_code, p.currency_fraction_digits, p.unit_code, '
+        'p.image_path, p.is_active, p.row_version, p.stock_steps, '
+        'p.reserved_steps, b.value AS barcode '
+        'FROM catalog_products p LEFT JOIN catalog_barcodes b ON $barcodeJoin '
+        'WHERE ${predicate.sql} '
+        'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC LIMIT ? OFFSET ?';
+    // Preserve the exact count, revision and page in one SQLite snapshot for
+    // interactive pages, including empty results. Batch readers already know
+    // the total and need only the bounded page on subsequent calls.
+    final sql = includeMetadata
+        ? 'SELECT meta.total, meta.revision, page.* FROM ('
+              'SELECT COUNT(*) AS total, '
+              '(SELECT revision FROM catalog_selection_revision) AS revision '
+              'FROM catalog_products p WHERE ${predicate.sql}'
+              ') meta LEFT JOIN ($pageSql) page ON 1 = 1 '
+              'ORDER BY page.name COLLATE NOCASE ASC, page.id ASC'
+        : pageSql;
     return _database.customSelect(
-      'SELECT meta.total, meta.revision, page.* FROM ('
-      'SELECT COUNT(*) AS total, '
-      '(SELECT revision FROM catalog_selection_revision) AS revision '
-      'FROM catalog_products p WHERE ${predicate.sql}'
-      ') meta LEFT JOIN ('
-      'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
-      'p.currency_code, p.currency_fraction_digits, p.unit_code, '
-      'p.image_path, p.is_active, p.row_version, p.stock_steps, '
-      'p.reserved_steps, b.value AS barcode '
-      'FROM catalog_products p LEFT JOIN catalog_barcodes b ON $barcodeJoin '
-      'WHERE ${predicate.sql} '
-      'ORDER BY p.name COLLATE NOCASE ASC, p.id ASC LIMIT ? OFFSET ?'
-      ') page ON 1 = 1 ORDER BY page.name COLLATE NOCASE ASC, page.id ASC',
+      sql,
       variables: [
-        ...predicate.variables,
+        if (includeMetadata) ...predicate.variables,
         ...predicate.variables,
         Variable.withInt(query.limit),
         Variable.withInt(query.offset),
@@ -284,16 +304,27 @@ final class DriftCatalogRepository
           .replaceAll('%', r'\%')
           .replaceAll('_', r'\_');
       final pattern = '%$escaped%';
-      final barcodeDeletionCondition = query.scope == CatalogPageScope.archived
+      // Live barcode matches are independent of the outer product. SQLite can
+      // evaluate the set once rather than probing the barcode table per row.
+      // Archived products still need the exact matching tombstone timestamp.
+      final archived = query.scope == CatalogPageScope.archived;
+      final barcodeDeletion = archived
           ? 'bs.deleted_at = p.deleted_at'
           : 'bs.deleted_at IS NULL';
+      // A category filter can already narrow the product set substantially.
+      // In that case the existing product/barcode index is cheaper than
+      // scanning every live barcode to build the matching set.
+      final barcodePredicate = archived || query.categoryId != null
+          ? 'EXISTS (SELECT 1 FROM catalog_barcodes bs '
+                'WHERE bs.product_id = p.id AND $barcodeDeletion '
+                r"AND bs.value LIKE ? ESCAPE '\' COLLATE NOCASE)"
+          : 'p.id IN (SELECT bs.product_id FROM catalog_barcodes bs '
+                'WHERE bs.deleted_at IS NULL '
+                r"AND bs.value LIKE ? ESCAPE '\' COLLATE NOCASE)";
       clauses.add(
         '('
         r"p.name LIKE ? ESCAPE '\' COLLATE NOCASE OR "
-        'EXISTS (SELECT 1 FROM catalog_barcodes bs '
-        'WHERE bs.product_id = p.id AND '
-        '$barcodeDeletionCondition '
-        r"AND bs.value LIKE ? ESCAPE '\' COLLATE NOCASE))",
+        '$barcodePredicate)',
       );
       variables.add(Variable.withString(pattern));
       variables.add(Variable.withString(pattern));

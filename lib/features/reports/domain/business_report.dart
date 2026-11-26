@@ -116,12 +116,47 @@ final class ReportBucket {
   final Money revenue, expenses;
 }
 
+/// One caller owns a request. Cancelling it never affects exports or another
+/// report screen. SQLite statements already executing are not interrupted.
+final class ReportRequest {
+  ReportRequest({this._onCheck});
+  final void Function()? _onCheck;
+  bool _cancelled = false;
+  void cancel() {
+    _cancelled = true;
+  }
+
+  void check() {
+    if (_cancelled) {
+      throw const ReportRequestCancelled();
+    }
+    _onCheck?.call();
+  }
+}
+
+final class ReportRequestCancelled implements Exception {
+  const ReportRequestCancelled();
+}
+
 abstract interface class BusinessReportRepository {
-  Future<List<Currency>> currencies();
-  Future<BusinessReport> load(Currency currency, HistoryDateBounds bounds);
-  Future<List<ReportBucket>> trend(Currency currency, ReportTrend period);
+  Future<List<Currency>> currencies({ReportRequest? request});
+
+  /// Only standalone UI reads may opt into revision-based reuse. Callers
+  /// holding an enclosing transaction (including exports) must use the default.
+  Future<BusinessReport> load(
+    Currency currency,
+    HistoryDateBounds bounds, {
+    ReportRequest? request,
+    bool reuseCurrentAssets = false,
+  });
+  Future<List<ReportBucket>> trend(
+    Currency currency,
+    ReportTrend period, {
+    ReportRequest? request,
+  });
   Future<List<SalesReport>> history(
     SaleHistoryFilter filter, {
     String? customerId,
+    ReportRequest? request,
   });
 }

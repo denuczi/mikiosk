@@ -43,14 +43,29 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
   ReportTrend _period = ReportTrend.sixMonths;
   _ReportView _view = _ReportView.overview;
   _TrendMetric _metric = _TrendMetric.revenue;
-  late Future<List<Currency>> _currencies = _track(
-    widget.repository.currencies(),
-  );
+  ReportRequest? _currencyRequest, _reportRequest, _trendRequest;
+  (Currency, HistoryDateBounds)? _requestedReportScope;
+  late Future<List<Currency>> _currencies = _loadCurrencies();
   late Future<BusinessReport> _report = _load();
   late Future<List<ReportBucket>> _trend = _loadTrend();
 
   @override
+  void didUpdateWidget(covariant BusinessReportsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.currency != widget.currency) {
+      _currency = widget.currency;
+      _currencies = _loadCurrencies();
+      _report = _load();
+      _trend = _loadTrend();
+    }
+  }
+
+  @override
   void dispose() {
+    _currencyRequest?.cancel();
+    _reportRequest?.cancel();
+    _trendRequest?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -60,13 +75,37 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
     return future;
   }
 
-  Future<BusinessReport> _load() =>
-      _track(widget.repository.load(_currency, _bounds));
-  Future<List<ReportBucket>> _loadTrend() =>
-      _track(widget.repository.trend(_currency, _period));
+  Future<List<Currency>> _loadCurrencies() {
+    _currencyRequest?.cancel();
+    final request = _currencyRequest = ReportRequest();
+    return _track(widget.repository.currencies(request: request));
+  }
+
+  Future<BusinessReport> _load({bool reuseCurrentAssets = true}) {
+    _reportRequest?.cancel();
+    final request = _reportRequest = ReportRequest();
+    _requestedReportScope = (_currency, _bounds);
+    return _track(
+      widget.repository.load(
+        _currency,
+        _bounds,
+        request: request,
+        reuseCurrentAssets: reuseCurrentAssets,
+      ),
+    );
+  }
+
+  Future<List<ReportBucket>> _loadTrend() {
+    _trendRequest?.cancel();
+    final request = _trendRequest = ReportRequest();
+    return _track(
+      widget.repository.trend(_currency, _period, request: request),
+    );
+  }
+
   void _refresh() => setState(() {
-    _currencies = _track(widget.repository.currencies());
-    _report = _load();
+    _currencies = _loadCurrencies();
+    _report = _load(reuseCurrentAssets: false);
     _trend = _loadTrend();
   });
 
@@ -196,10 +235,15 @@ final class _BusinessReportsScreenState extends State<BusinessReportsScreen> {
                                 _currency = widget.currency;
                                 _trend = _loadTrend();
                               }),
-                        onChanged: (_, bounds) => setState(() {
-                          _bounds = bounds;
-                          _report = _load();
-                        }),
+                        onChanged: (_, bounds) {
+                          if (_requestedReportScope == (_currency, bounds)) {
+                            return;
+                          }
+                          setState(() {
+                            _bounds = bounds;
+                            _report = _load();
+                          });
+                        },
                       ),
                     ),
                     const SizedBox(height: 12),

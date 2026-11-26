@@ -14,6 +14,7 @@ import 'expense_reporting_schema.dart';
 import 'sale_return_schema.dart';
 import 'purchase_schema.dart';
 import 'commercial_audit_schema.dart';
+import 'report_performance_schema.dart';
 
 part 'app_database.g.dart';
 
@@ -379,7 +380,7 @@ final class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -407,6 +408,7 @@ final class AppDatabase extends _$AppDatabase {
       await createSaleReturnSchema(this);
       await createPurchaseSchema(this);
       await createCommercialAuditSchema(this);
+      await createReportPerformanceSchema(this);
     },
     onUpgrade: (migrator, from, to) async {
       // SQLite cannot change foreign_keys inside a transaction. Rebuilding the
@@ -420,7 +422,7 @@ final class AppDatabase extends _$AppDatabase {
         await transaction(() async {
           // Each step is additive and preserves merchant data. A fresh catalog
           // table from v1 already carries the columns introduced by later steps.
-          if (to != 26 || from < 1 || from >= to) {
+          if (to != 27 || from < 1 || from >= to) {
             throw StateError('Unsupported database migration $from → $to');
           }
           var version = from;
@@ -595,8 +597,11 @@ INSERT INTO product_price_records
           }
           if (from < 25) {
             await createCommercialAuditSchema(this);
-          } else {
+          } else if (from < 26) {
             await customStatement(commercialAuditNoReplaceStatement);
+          }
+          if (from < 27) {
+            await createReportPerformanceSchema(this);
           }
         });
       } finally {

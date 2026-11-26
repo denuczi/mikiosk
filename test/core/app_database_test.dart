@@ -33,7 +33,7 @@ void main() {
   );
 
   test('current schema preserves store profile support', () async {
-    expect(db.schemaVersion, 26);
+    expect(db.schemaVersion, 27);
     expect(await repository.load(), isNull);
     final columns = await db
         .customSelect('PRAGMA table_info(store_profiles)')

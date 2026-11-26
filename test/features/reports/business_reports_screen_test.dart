@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mikiosk/app/widgets/charts/financial_bar_chart.dart';
+import 'package:mikiosk/app/widgets/filters/history_filter_toolbar.dart';
 import 'package:mikiosk/core/domain/money.dart';
 import 'package:mikiosk/features/reports/domain/business_report.dart';
 import 'package:mikiosk/features/reports/presentation/business_reports_screen.dart';
@@ -11,15 +12,23 @@ final class _Reports implements BusinessReportRepository {
   _Reports(this.currency);
   final Currency currency;
   int loads = 0;
+  final requests = <ReportRequest>[];
   Money money(int minor) => Money(minor, currency);
   @override
-  Future<List<Currency>> currencies() async => [currency];
+  Future<List<Currency>> currencies({ReportRequest? request}) async => [
+    currency,
+  ];
   @override
   Future<BusinessReport> load(
     Currency currency,
-    HistoryDateBounds bounds,
-  ) async {
+    HistoryDateBounds bounds, {
+    ReportRequest? request,
+    bool reuseCurrentAssets = false,
+  }) async {
     loads++;
+    if (request != null) {
+      requests.add(request);
+    }
     return BusinessReport(
       SalesReport(
         gross: money(5000),
@@ -47,8 +56,9 @@ final class _Reports implements BusinessReportRepository {
   @override
   Future<List<ReportBucket>> trend(
     Currency currency,
-    ReportTrend period,
-  ) async => [
+    ReportTrend period, {
+    ReportRequest? request,
+  }) async => [
     ReportBucket(
       DateTime(2026, 11),
       DateTime(2026, 12),
@@ -60,6 +70,7 @@ final class _Reports implements BusinessReportRepository {
   Future<List<SalesReport>> history(
     SaleHistoryFilter filter, {
     String? customerId,
+    ReportRequest? request,
   }) async => [];
 }
 
@@ -148,6 +159,46 @@ void main() {
       );
       expect(repo.loads, 1);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'changing filters and leaving reports cancels only obsolete requests',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final currency = Currency('USD', 2);
+      final repo = _Reports(currency);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: BusinessReportsScreen(
+              repository: repo,
+              currency: currency,
+              onOpenHistory: () {},
+              onOpenInventory: () {},
+              onOpenCustomers: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final first = repo.requests.single;
+      final toolbar = tester.state<HistoryFilterToolbarState>(
+        find.byType(HistoryFilterToolbar),
+      );
+      toolbar.selectRange(DateTime(2025, 1, 1), DateTime(2025, 1, 31));
+      toolbar.selectRange(DateTime(2025, 2, 1), DateTime(2025, 2, 28));
+      await tester.pumpAndSettle();
+      expect(repo.requests, hasLength(3));
+      expect(first.check, throwsA(isA<ReportRequestCancelled>()));
+      expect(repo.requests[1].check, throwsA(isA<ReportRequestCancelled>()));
+      expect(repo.requests.last.check, returnsNormally);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(repo.requests.last.check, throwsA(isA<ReportRequestCancelled>()));
     },
   );
 }

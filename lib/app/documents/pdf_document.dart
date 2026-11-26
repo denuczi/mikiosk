@@ -18,9 +18,6 @@ final class PdfTableData {
        values = List<List<Object>>.unmodifiable(
          rows.map(List<Object>.unmodifiable),
        ),
-       rows = List<List<String>>.unmodifiable(
-         rows.map((r) => List<String>.unmodifiable(r.map((v) => v.toString()))),
-       ),
        weights = List<double>.unmodifiable(
          weights ?? List<double>.filled(headers.length, 1.0),
        ),
@@ -28,14 +25,19 @@ final class PdfTableData {
     if (headers.isEmpty ||
         this.weights.length != headers.length ||
         this.weights.any((w) => !w.isFinite || w <= 0) ||
-        this.rows.any((r) => r.length != headers.length)) {
+        values.any((r) => r.length != headers.length)) {
       throw ArgumentError('Invalid document table');
     }
   }
   final String title;
   final List<String> headers;
-  final List<List<String>> rows;
   final List<List<Object>> values;
+
+  /// Compatibility view for callers that need the entire formatted matrix.
+  /// The renderers use [values] directly, one row at a time.
+  List<List<String>> get rows => List<List<String>>.unmodifiable(
+    values.map((r) => List<String>.unmodifiable(r.map((v) => v.toString()))),
+  );
   final List<double> weights;
   final Set<int> numeric;
 }
@@ -134,7 +136,7 @@ final class PdfRenderRequest {
 Future<Uint8List> renderPdf(PdfRenderRequest request) async {
   final snapshot = request.snapshot;
   final data = snapshot.content;
-  if (data.tables.any((t) => t.rows.length > pdfRecordLimit)) {
+  if (data.tables.any((t) => t.values.length > pdfRecordLimit)) {
     throw const PdfLimitException();
   }
   final format = documentFormat(data);
@@ -229,10 +231,12 @@ Future<Uint8List> renderPdf(PdfRenderRequest request) async {
         ],
       ),
     ];
-    for (var row = 0; row < section.rows.length; row++) {
+    for (var row = 0; row < section.values.length; row++) {
       final lines = [
         for (var i = 0; i < widths.length; i++)
-          typography.wrap(section.rows[row][i], widths[i] - 12, 9).split('\n'),
+          typography
+              .wrap(section.values[row][i].toString(), widths[i] - 12, 9)
+              .split('\n'),
       ];
       final height = lines.fold<int>(0, (n, l) => l.length > n ? l.length : n);
       // A physical table row must always fit on a page. Long text continues
@@ -461,7 +465,7 @@ Future<Uint8List> renderPdf(PdfRenderRequest request) async {
         for (var index = 0; index < data.tables.length; index++) ...[
           text(data.tables[index].title, size: 13, strong: true),
           pw.SizedBox(height: 6),
-          if (data.tables[index].rows.isEmpty)
+          if (data.tables[index].values.isEmpty)
             text(snapshot.emptyLabel, color: _muted)
           else
             table(data.tables[index]),

@@ -45,6 +45,18 @@ void main() {
     expect(typography.wrap('USD 1.234,56', 100, 9), 'USD 1.234,56');
   });
 
+  test('typed rows are immutable and the formatted view preserves labels', () {
+    final input = <List<Object>>[
+      ['Product', 42],
+    ];
+    final table = PdfTableData('Rows', ['Name', 'Value'], input);
+    input.single[0] = 'Changed';
+    expect(table.values.single, ['Product', 42]);
+    expect(table.rows.single, ['Product', '42']);
+    expect(() => table.values.single[0] = 'Changed', throwsUnsupportedError);
+    expect(() => table.rows.single[0] = 'Changed', throwsUnsupportedError);
+  });
+
   test('malformed tables and oversized exports are rejected', () async {
     expect(
       () => PdfTableData(

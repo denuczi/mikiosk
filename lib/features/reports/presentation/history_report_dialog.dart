@@ -6,17 +6,26 @@ import 'report_sections.dart';
 
 final class HistoryReportDialog extends StatefulWidget {
   const HistoryReportDialog({required this.load, super.key});
-  final Future<List<SalesReport>> Function() load;
+  final Future<List<SalesReport>> Function(ReportRequest request) load;
   @override
   State<HistoryReportDialog> createState() => _HistoryReportDialogState();
 }
 
 final class _HistoryReportDialogState extends State<HistoryReportDialog> {
+  ReportRequest? _request;
   late Future<List<SalesReport>> _report = _load();
   Future<List<SalesReport>> _load() {
-    final future = widget.load();
+    _request?.cancel();
+    final request = _request = ReportRequest();
+    final future = widget.load(request);
     future.ignore();
     return future;
+  }
+
+  @override
+  void dispose() {
+    _request?.cancel();
+    super.dispose();
   }
 
   @override

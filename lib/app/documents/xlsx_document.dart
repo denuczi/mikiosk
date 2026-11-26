@@ -93,6 +93,8 @@ Uint8List renderXlsx(XlsxRequest request) {
     backgroundColorHex: ExcelColor.fromHexString('F0F4F0'),
   );
   final styles = <(bool, String), CellStyle>{};
+  final integerStyles = <bool, CellStyle>{};
+  final dateStyles = <bool, CellStyle>{};
   CellIndex index(int row, int col) =>
       CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row);
   void text(Sheet sheet, int row, int col, String value, CellStyle style) {
@@ -105,7 +107,7 @@ Uint8List renderXlsx(XlsxRequest request) {
 
   for (var tableIndex = 0; tableIndex < tables.length; tableIndex++) {
     final table = tables[tableIndex];
-    if (table.rows.length > pdfRecordLimit) {
+    if (table.values.length > pdfRecordLimit) {
       throw const PdfLimitException();
     }
     final name = tableIndex == 0 ? firstName : _name(table.title, used);
@@ -153,7 +155,7 @@ Uint8List renderXlsx(XlsxRequest request) {
       var lines = 1;
       for (var col = 0; col < table.headers.length; col++) {
         final width = (table.weights[col] * 18).clamp(16.0, 48.0).toInt();
-        final label = table.rows[r][col];
+        final label = table.values[r][col].toString();
         final count = label
             .split('\n')
             .fold<int>(0, (sum, part) => sum + 1 + part.length ~/ (width - 2));
@@ -223,8 +225,9 @@ Uint8List renderXlsx(XlsxRequest request) {
             sheet.updateCell(
               at,
               IntCellValue(value),
-              cellStyle: style.copyWith(
-                horizontalAlignVal: HorizontalAlign.Right,
+              cellStyle: integerStyles.putIfAbsent(
+                shaded,
+                () => style.copyWith(horizontalAlignVal: HorizontalAlign.Right),
               ),
             );
           }
@@ -242,9 +245,12 @@ Uint8List renderXlsx(XlsxRequest request) {
                 minute: value.minute,
                 second: value.second,
               ),
-              cellStyle: style.copyWith(
-                numberFormat: CustomDateTimeNumFormat(
-                  formatCode: 'yyyy-mm-dd hh:mm:ss',
+              cellStyle: dateStyles.putIfAbsent(
+                shaded,
+                () => style.copyWith(
+                  numberFormat: CustomDateTimeNumFormat(
+                    formatCode: 'yyyy-mm-dd hh:mm:ss',
+                  ),
                 ),
               ),
             );

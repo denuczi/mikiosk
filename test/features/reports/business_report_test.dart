@@ -349,6 +349,118 @@ void main() {
     },
   );
 
+  test(
+    'current aggregates reuse only unchanged transactional revisions',
+    () async {
+      final first = await reports.load(currency, all, reuseCurrentAssets: true);
+      final second = await reports.load(Currency('ARS', 2), (
+        fromUtcMs: 1,
+        untilUtcMs: 100,
+      ), reuseCurrentAssets: true);
+      expect(identical(second.inventory, first.inventory), isTrue);
+      expect(identical(second.debts, first.debts), isTrue);
+      final customers = DriftCustomerRepository(
+        db,
+        id,
+        device,
+        currency,
+        clock,
+        ids,
+        access: const CommercialAccess.unprotected(),
+      );
+      final customer = await customers.save(CustomerInput(name: 'Buyer'));
+      await customers.postEntry(
+        customer,
+        AccountEntryKind.debt,
+        Money(321, currency),
+      );
+      final debtChanged = await reports.load(
+        currency,
+        all,
+        reuseCurrentAssets: true,
+      );
+      expect(identical(debtChanged.inventory, first.inventory), isTrue);
+      expect(debtChanged.debts.single.balance, Money(321, currency));
+      expect(identical(debtChanged.debts, first.debts), isFalse);
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(priceMinor: Value(2000)));
+      final stockChanged = await reports.load(
+        currency,
+        all,
+        reuseCurrentAssets: true,
+      );
+      expect(stockChanged.inventory.retail, Money(20000, currency));
+      expect(identical(stockChanged.debts, debtChanged.debts), isTrue);
+      final fresh = await reports.load(currency, all);
+      expect(identical(fresh.inventory, stockChanged.inventory), isFalse);
+      expect(fresh.inventory.retail, stockChanged.inventory.retail);
+      expect(fresh.debts.single.balance, stockChanged.debts.single.balance);
+    },
+  );
+
+  test(
+    'obsolete report exits at a checkpoint and does not block the next request',
+    () async {
+      var checks = 0;
+      late final ReportRequest request;
+      request = ReportRequest(
+        onCheck: () {
+          checks++;
+          if (checks == 4) {
+            request.cancel();
+          }
+        },
+      );
+      await expectLater(
+        reports.load(currency, all, request: request, reuseCurrentAssets: true),
+        throwsA(isA<ReportRequestCancelled>()),
+      );
+      expect(checks, 4);
+      final current = await reports.load(
+        currency,
+        all,
+        reuseCurrentAssets: true,
+      );
+      expect(current.inventory.retail, Money(10000, currency));
+      final cancelled = ReportRequest()..cancel();
+      await expectLater(
+        reports.trend(currency, ReportTrend.year, request: cancelled),
+        throwsA(isA<ReportRequestCancelled>()),
+      );
+    },
+  );
+
+  test('document snapshot stops when its caller is no longer active', () async {
+    var checks = 0;
+    final sources = DocumentSources(
+      db,
+      AppLocalizationsEn(),
+      MoneyDisplay.forLocale('en'),
+      'en',
+      access: const CommercialAccess.unprotected(),
+      checkActive: () {
+        if (++checks == 3) {
+          throw StateError('Export closed');
+        }
+      },
+    );
+    await expectLater(
+      db.transaction(
+        () => sources.products(
+          const CatalogPageQuery(scope: CatalogPageScope.live),
+          false,
+        ),
+      ),
+      throwsStateError,
+    );
+    expect(checks, 3);
+    expect(
+      (await reports.load(currency, all)).inventory.retail,
+      Money(10000, currency),
+    );
+  });
+
   test('physical stock is multiplied by scaled quantity and debts sum current balances', () async {
     final customers = DriftCustomerRepository(
       db,
