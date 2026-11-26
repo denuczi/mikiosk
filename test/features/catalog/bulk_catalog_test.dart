@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:excel_community/excel_community.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,7 +126,11 @@ void main() {
     const ids = UuidV7Generator();
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      catalog = DriftCatalogRepository(db, ids);
+      catalog = DriftCatalogRepository(
+        db,
+        ids,
+        access: const CommercialAccess.unprotected(),
+      );
       commands = CatalogCommands(
         repository: catalog,
         clock: clock,
@@ -141,6 +146,7 @@ void main() {
         0,
         device,
         clock,
+        access: const CommercialAccess.unprotected(),
       );
     });
     tearDown(() async => db.close());

@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -6,7 +8,8 @@ import '../domain/tax_rule.dart';
 
 /// Draft settings are versioned and soft-deleted, never used to collect taxes.
 final class DriftTaxRepository implements TaxRepository {
-  const DriftTaxRepository(this._db);
+  const DriftTaxRepository(this._db, {required this._access});
+  final CommercialAccess _access;
   final AppDatabase _db;
 
   TaxRule _map(TaxRuleRecord row) => TaxRule(
@@ -22,6 +25,7 @@ final class DriftTaxRepository implements TaxRepository {
 
   /// A fresh database read for transactional checkout, not a stream cache.
   Future<List<TaxRule>> readRules() async {
+    _access.require(AccessAction.sell);
     final rows = await (_db.select(
       _db.taxRuleRecords,
     )..where((row) => row.deletedAt.isNull())).get();
@@ -29,12 +33,14 @@ final class DriftTaxRepository implements TaxRepository {
   }
 
   @override
-  Stream<List<TaxRule>> watchRules() =>
-      (_db.select(_db.taxRuleRecords)
-            ..where((row) => row.deletedAt.isNull())
-            ..orderBy([(row) => OrderingTerm.asc(row.name)]))
-          .watch()
-          .map((rows) => List<TaxRule>.unmodifiable(rows.map(_map)));
+  Stream<List<TaxRule>> watchRules() {
+    _access.require(AccessAction.sell);
+    return (_db.select(_db.taxRuleRecords)
+          ..where((row) => row.deletedAt.isNull())
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .watch()
+        .map((rows) => List<TaxRule>.unmodifiable(rows.map(_map)));
+  }
 
   void _validateRule(TaxRule rule) {
     if (rule.rowVersion < 1) {
@@ -85,6 +91,7 @@ final class DriftTaxRepository implements TaxRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     await _db.transaction(() async {
       await _validateTarget(rule);
@@ -114,6 +121,7 @@ final class DriftTaxRepository implements TaxRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     await _db.transaction(() async {
       await _validateTarget(rule);
@@ -149,6 +157,7 @@ final class DriftTaxRepository implements TaxRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     _validateRule(rule);
     final written =
         await (_db.update(_db.taxRuleRecords)..where(

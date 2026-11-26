@@ -16,9 +16,14 @@ final class CartLineAdjustment {
 }
 
 final class CartLineAdjustmentDialog extends StatefulWidget {
-  const CartLineAdjustmentDialog({required this.line, super.key});
+  const CartLineAdjustmentDialog({
+    required this.line,
+    this.allowDiscount = true,
+    super.key,
+  });
 
   final DraftCartLine line;
+  final bool allowDiscount;
 
   @override
   State<CartLineAdjustmentDialog> createState() =>
@@ -55,7 +60,9 @@ final class _CartLineAdjustmentDialogState
         _quantity.text,
         widget.line.unit,
       ).steps;
-      final discount = DiscountRate.parse(_discount.text);
+      final discount = widget.allowDiscount
+          ? DiscountRate.parse(_discount.text)
+          : widget.line.discount;
       final gross = PricingMath.extendedPrice(
         widget.line.unitPrice,
         ExactQuantity(quantity, widget.line.unit),
@@ -103,7 +110,10 @@ final class _CartLineAdjustmentDialogState
               keyboardType: TextInputType.numberWithOptions(
                 decimal: widget.line.unit != QuantityUnit.each,
               ),
-              textInputAction: TextInputAction.next,
+              textInputAction: widget.allowDiscount
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              onSubmitted: widget.allowDiscount ? null : (_) => _submit(),
               decoration: InputDecoration(
                 labelText: widget.line.unit == QuantityUnit.each
                     ? l10n.quantityUnits
@@ -113,20 +123,22 @@ final class _CartLineAdjustmentDialogState
                     : l10n.quantityPrecisionHint,
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('edit-line-discount'),
-              controller: _discount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (widget.allowDiscount) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('edit-line-discount'),
+                controller: _discount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: l10n.lineDiscountPercent,
+                  suffixText: '%',
+                ),
               ),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: l10n.lineDiscountPercent,
-                suffixText: '%',
-              ),
-            ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(

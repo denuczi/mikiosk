@@ -19,9 +19,12 @@ final class CashScreen extends StatefulWidget {
     this.onOpenSale,
     this.onOpenPos,
     this.onOpenHistory,
+    this.allowManualMovements = true,
+    this.allowExport = true,
     super.key,
   });
   final CashRepository repository;
+  final bool allowManualMovements, allowExport;
   final Currency currency;
   final VoidCallback? onOpenPos, onOpenHistory;
   final Future<void> Function(BuildContext, String)? onOpenSale;
@@ -58,7 +61,10 @@ final class _CashScreenState extends State<CashScreen> {
   });
 
   Future<void> _edit(_CashAction action, [CashSession? session]) async {
-    if (_dialogOpen) {
+    if (_dialogOpen ||
+        (!widget.allowManualMovements &&
+            (action == _CashAction.deposit ||
+                action == _CashAction.withdrawal))) {
       return;
     }
     _dialogOpen = true;
@@ -90,6 +96,7 @@ final class _CashScreenState extends State<CashScreen> {
       await showDialog<void>(
         context: context,
         builder: (_) => _CashDetails(
+          allowExport: widget.allowExport,
           repository: widget.repository,
           session: session,
           onOpenSale: widget.onOpenSale,
@@ -220,28 +227,30 @@ final class _CashScreenState extends State<CashScreen> {
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                    OutlinedButton.icon(
-                                      key: const Key('cash-deposit'),
-                                      onPressed: pending
-                                          ? null
-                                          : () => _edit(
-                                              _CashAction.deposit,
-                                              current,
-                                            ),
-                                      icon: const Icon(Icons.add_rounded),
-                                      label: Text(l10n.cashDeposit),
-                                    ),
-                                    OutlinedButton.icon(
-                                      key: const Key('cash-withdraw'),
-                                      onPressed: pending
-                                          ? null
-                                          : () => _edit(
-                                              _CashAction.withdrawal,
-                                              current,
-                                            ),
-                                      icon: const Icon(Icons.remove_rounded),
-                                      label: Text(l10n.cashWithdrawal),
-                                    ),
+                                    if (widget.allowManualMovements)
+                                      OutlinedButton.icon(
+                                        key: const Key('cash-deposit'),
+                                        onPressed: pending
+                                            ? null
+                                            : () => _edit(
+                                                _CashAction.deposit,
+                                                current,
+                                              ),
+                                        icon: const Icon(Icons.add_rounded),
+                                        label: Text(l10n.cashDeposit),
+                                      ),
+                                    if (widget.allowManualMovements)
+                                      OutlinedButton.icon(
+                                        key: const Key('cash-withdraw'),
+                                        onPressed: pending
+                                            ? null
+                                            : () => _edit(
+                                                _CashAction.withdrawal,
+                                                current,
+                                              ),
+                                        icon: const Icon(Icons.remove_rounded),
+                                        label: Text(l10n.cashWithdrawal),
+                                      ),
                                     TextButton(
                                       onPressed: () => _detail(current),
                                       child: Text(l10n.cashDetails),
@@ -608,10 +617,12 @@ final class _CashEditorState extends State<_CashEditor> {
 final class _CashDetails extends StatefulWidget {
   const _CashDetails({
     required this.repository,
+    required this.allowExport,
     required this.session,
     this.onOpenSale,
   });
   final CashRepository repository;
+  final bool allowExport;
   final CashSession session;
   final Future<void> Function(BuildContext, String)? onOpenSale;
   @override
@@ -650,13 +661,14 @@ final class _CashDetailsState extends State<_CashDetails> {
         ),
       ],
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: PdfExportButton(
-            load: (sources, _, _) =>
-                sources.cash(widget.repository, widget.session),
+        if (widget.allowExport)
+          Align(
+            alignment: Alignment.centerRight,
+            child: PdfExportButton(
+              load: (sources, _, _) =>
+                  sources.cash(widget.repository, widget.session),
+            ),
           ),
-        ),
         CashSessionSummary(session: widget.session),
         const Divider(height: 28),
         CashNonCashSummary(session: widget.session),

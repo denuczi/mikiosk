@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -10,7 +12,14 @@ import '../../sales/domain/sale_payments.dart';
 import '../domain/cash_session.dart';
 
 final class DriftCashRepository implements CashRepository {
-  const DriftCashRepository(this._db, this._store, this._currency, this._clock);
+  const DriftCashRepository(
+    this._db,
+    this._store,
+    this._currency,
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final StoreConfiguration _store;
   final Currency _currency;
@@ -52,6 +61,7 @@ final class DriftCashRepository implements CashRepository {
 
   @override
   Future<CashSession?> current() async {
+    _access.require(AccessAction.openCloseCash);
     final row = await _db
         .customSelect(
           '$_query WHERE s.store_id=? AND s.closed_at IS NULL',
@@ -62,64 +72,70 @@ final class DriftCashRepository implements CashRepository {
   }
 
   @override
-  Future<List<CashSession>> history({int? beforeId}) async =>
-      (await _db
-              .customSelect(
-                '$_query WHERE s.store_id=? AND s.closed_at IS NOT NULL ${beforeId == null ? '' : 'AND s.id<?'} ORDER BY s.id DESC LIMIT ${pageSize + 1}',
-                variables: [
-                  Variable.withString(_store.id),
-                  if (beforeId != null) Variable.withInt(beforeId),
-                ],
-              )
-              .get())
-          .map(_map)
-          .toList(growable: false);
+  Future<List<CashSession>> history({int? beforeId}) async {
+    _access.require(AccessAction.openCloseCash);
+    return (await _db
+            .customSelect(
+              '$_query WHERE s.store_id=? AND s.closed_at IS NOT NULL ${beforeId == null ? '' : 'AND s.id<?'} ORDER BY s.id DESC LIMIT ${pageSize + 1}',
+              variables: [
+                Variable.withString(_store.id),
+                if (beforeId != null) Variable.withInt(beforeId),
+              ],
+            )
+            .get())
+        .map(_map)
+        .toList(growable: false);
+  }
 
   @override
   Future<List<CashMovement>> movements(
     CashSession session, {
     int? beforeId,
-  }) async =>
-      (await _db
-              .customSelect(
-                '''
+  }) async {
+    _access.require(AccessAction.openCloseCash);
+    return (await _db
+            .customSelect(
+              '''
 SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq,rl.return_id AS return_id FROM cash_movements m JOIN cash_sessions s ON s.id=m.session_id
  LEFT JOIN expense_cash_links l ON l.movement_id=m.id LEFT JOIN expense_records e ON e.id=l.expense_id
  LEFT JOIN sale_return_cash_links rl ON rl.movement_id=m.id
  WHERE s.store_id=? AND s.id=? ${beforeId == null ? '' : 'AND m.id<?'} ORDER BY m.id DESC LIMIT ${pageSize + 1}
 ''',
-                variables: [
-                  Variable.withString(_store.id),
-                  Variable.withInt(session.id),
-                  if (beforeId != null) Variable.withInt(beforeId),
-                ],
-              )
-              .get())
-          .map(
-            (r) => CashMovement(
-              r.read<int>('id'),
-              CashMovementKind.values.byName(r.read<String>('kind')),
-              Money(r.read<int>('amount_minor'), _readCurrency(r)),
-              r.read<String>('reason'),
-              r.read<int>('recorded_at'),
-              expenseSequence: r.readNullable<int>('expense_seq'),
-              saleReturnId: r.readNullable<String>('return_id'),
-            ),
-          )
-          .toList(growable: false);
+              variables: [
+                Variable.withString(_store.id),
+                Variable.withInt(session.id),
+                if (beforeId != null) Variable.withInt(beforeId),
+              ],
+            )
+            .get())
+        .map(
+          (r) => CashMovement(
+            r.read<int>('id'),
+            CashMovementKind.values.byName(r.read<String>('kind')),
+            Money(r.read<int>('amount_minor'), _readCurrency(r)),
+            r.read<String>('reason'),
+            r.read<int>('recorded_at'),
+            expenseSequence: r.readNullable<int>('expense_seq'),
+            saleReturnId: r.readNullable<String>('return_id'),
+          ),
+        )
+        .toList(growable: false);
+  }
 
   @override
-  Future<bool> hasPendingCheckout() async =>
-      (await _db
-          .customSelect(
-            "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' UNION ALL SELECT 1 FROM sale_return_attempts WHERE store_id=? AND state='open' LIMIT 1",
-            variables: [
-              Variable.withString(_store.id),
-              Variable.withString(_store.id),
-            ],
-          )
-          .getSingleOrNull()) !=
-      null;
+  Future<bool> hasPendingCheckout() async {
+    _access.require(AccessAction.openCloseCash);
+    return (await _db
+            .customSelect(
+              "SELECT 1 FROM checkout_attempt_records WHERE store_id=? AND state='open' UNION ALL SELECT 1 FROM sale_return_attempts WHERE store_id=? AND state='open' LIMIT 1",
+              variables: [
+                Variable.withString(_store.id),
+                Variable.withString(_store.id),
+              ],
+            )
+            .getSingleOrNull()) !=
+        null;
+  }
 
   Future<void> _checkPending() async {
     if (await hasPendingCheckout()) {
@@ -129,6 +145,7 @@ SELECT m.*,s.currency_code,s.fraction_digits,e.seq AS expense_seq,rl.return_id A
 
   @override
   Future<Map<PaymentKind, Money>> paymentBreakdown(CashSession session) async {
+    _access.require(AccessAction.openCloseCash);
     final rows = await _db
         .customSelect(
           '''
@@ -154,6 +171,7 @@ SELECT p.kind, s.currency_code, s.fraction_digits, SUM(p.applied_minor) AS amoun
 
   @override
   Future<List<CashSale>> sales(CashSession session, {String? beforeId}) async {
+    _access.require(AccessAction.openCloseCash);
     final rows = await _db
         .customSelect(
           '''
@@ -222,6 +240,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
 
   @override
   Future<void> open(Money opening) => _db.transaction(() async {
+    _access.require(AccessAction.openCloseCash);
     await _checkEpoch();
     await _checkPending();
     _amount(opening);
@@ -247,6 +266,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
     Money amount,
     String reason,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.manualCashMovement);
     final actual = await _requireCurrent(session);
     await _checkPending();
     _amount(amount, positive: true);
@@ -270,6 +290,7 @@ SELECT r.id,r.finalized_at,r.total_minor,COALESCE(r.credit_minor,0) AS credit_mi
   @override
   Future<void> close(CashSession session, Money counted, String note) =>
       _db.transaction(() async {
+        _access.require(AccessAction.openCloseCash);
         final actual = await _requireCurrent(session);
         await _checkPending();
         _amount(counted);

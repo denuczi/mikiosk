@@ -1,10 +1,13 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
 import '../domain/inventory_stock.dart';
 
 final class DriftInventoryStockRepository implements InventoryStockRepository {
-  const DriftInventoryStockRepository(this._database);
+  const DriftInventoryStockRepository(this._database, {required this._access});
+  final CommercialAccess _access;
   final AppDatabase _database;
 
   @override
@@ -13,6 +16,7 @@ final class DriftInventoryStockRepository implements InventoryStockRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     final product = change.product;
     final table = _database.catalogProducts;
     final current = await (_database.select(

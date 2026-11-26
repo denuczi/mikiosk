@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/access_credentials.dart';
 import '../data/local_access_service.dart';
 import '../domain/access_policy.dart';
+import '../domain/commercial_access.dart';
 
 /// A credential check creates a process-local session, never a persisted login.
 /// This controller is not yet a commercial authorization boundary.
@@ -43,6 +44,24 @@ final class AccessController extends ChangeNotifier {
 
   OperatorProfile? get operator => _operator;
   bool get canManage => _operator?.role == OperatorRole.owner;
+
+  /// A captured scope never acquires a different operator's privileges.
+  /// A lock, recovery, credential change or disposal permanently revokes it.
+  CommercialAccess commercialScope() {
+    final profile = _operator;
+    if (profile == null || _disposed || _unavailable) {
+      return const CommercialAccess.locked();
+    }
+    final generation = _generation;
+    return CommercialAccess.session(
+      profile,
+      () =>
+          !_disposed &&
+          !_unavailable &&
+          _generation == generation &&
+          _operator?.id == profile.id,
+    );
+  }
 
   void _reload() {
     try {

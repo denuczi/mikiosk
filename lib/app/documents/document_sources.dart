@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../../features/access/domain/access_policy.dart';
+import '../../features/access/domain/commercial_access.dart';
 import '../../core/data/app_database.dart';
 import '../../core/data/uuid_v7_generator.dart';
 import '../../core/domain/history_date_range.dart';
@@ -29,8 +31,14 @@ import 'document_value.dart';
 /// Query adapters use the same filters and domain objects as the workspaces.
 /// The caller holds a single read transaction until the snapshot is complete.
 final class DocumentSources {
-  DocumentSources(this.db, this.l, this.display, this.locale)
-    : _date = DateFormat.yMMMd(locale).add_jm();
+  DocumentSources(
+    this.db,
+    this.l,
+    this.display,
+    this.locale, {
+    required this._access,
+  }) : _date = DateFormat.yMMMd(locale).add_jm();
+  final CommercialAccess _access;
   final AppDatabase db;
   final AppLocalizations l;
   final MoneyDisplay display;
@@ -82,7 +90,12 @@ final class DocumentSources {
   };
 
   Future<PdfContent> products(CatalogPageQuery filter, bool all) async {
-    final repository = DriftCatalogRepository(db, const UuidV7Generator());
+    _access.require(AccessAction.exportBulkData);
+    final repository = DriftCatalogRepository(
+      db,
+      const UuidV7Generator(),
+      access: _access,
+    );
     final scope = all && filter.scope != CatalogPageScope.archived
         ? CatalogPageScope.live
         : filter.scope;
@@ -212,6 +225,7 @@ final class DocumentSources {
     bool all, {
     bool contacts = false,
   }) async {
+    _access.require(AccessAction.exportBulkData);
     final term = all ? '' : search;
     final rows = <List<Object>>[];
     final balances = <Currency, Money>{};
@@ -310,6 +324,7 @@ final class DocumentSources {
     String? customerId,
     String? customerName,
   }) async {
+    _access.require(AccessAction.exportBulkData);
     final selected = all ? const SaleHistoryFilter() : filter;
     final rows = <List<Object>>[];
     SaleHistoryCursor? before;
@@ -393,6 +408,7 @@ final class DocumentSources {
     String storeId,
     String id,
   ) async {
+    _access.require(AccessAction.printReceipt);
     final sale = await repo.find(storeId, id);
     if (sale == null) {
       throw StateError('Sale no longer available');
@@ -526,6 +542,7 @@ final class DocumentSources {
     ExpenseFilter filter,
     bool all,
   ) async {
+    _access.require(AccessAction.exportBulkData);
     final chosen = all ? ExpenseFilter(currency: filter.currency) : filter;
     final rows = <List<Object>>[];
     int? before;
@@ -612,6 +629,7 @@ final class DocumentSources {
   }
 
   Future<PdfContent> cash(CashRepository repo, CashSession selected) async {
+    _access.require(AccessAction.exportBulkData);
     // Closed sessions are immutable. Open sessions must be re-read.
     final current = selected.isOpen ? await repo.current() : selected;
     if (current == null || current.id != selected.id) {
@@ -700,6 +718,7 @@ final class DocumentSources {
     HistoryDateBounds bounds,
     ReportTrend period,
   ) async {
+    _access.require(AccessAction.exportBulkData);
     final r = await repo.load(currency, bounds);
     final trend = await repo.trend(currency, period);
     return PdfContent(
@@ -821,6 +840,7 @@ final class DocumentSources {
     int? fromUtcMs,
     int? untilUtcMs,
   }) async {
+    _access.require(AccessAction.exportBulkData);
     final term = all ? '' : search;
     final type = all ? null : kind;
     final from = all ? null : fromUtcMs;
@@ -898,6 +918,7 @@ final class DocumentSources {
     CustomerRepository repo,
     Customer customer,
   ) async {
+    _access.require(AccessAction.manageCustomers);
     final rows = <List<Object>>[];
     for (var offset = 0; ; offset += customerPageSize) {
       final page = await repo.history(customer.id, offset);

@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -8,11 +10,16 @@ import '../domain/promotion_rule.dart';
 
 /// All writes use optimistic row versions and retain archived definitions.
 final class DriftPromotionRepository implements PromotionRepository {
-  const DriftPromotionRepository(this._db, {this._currencyEpoch = 0});
+  const DriftPromotionRepository(
+    this._db, {
+    this._currencyEpoch = 0,
+    required this._access,
+  });
+  final CommercialAccess _access;
   final int _currencyEpoch;
 
   DriftPromotionRepository forCurrencyEpoch(int epoch) =>
-      DriftPromotionRepository(_db, currencyEpoch: epoch);
+      DriftPromotionRepository(_db, currencyEpoch: epoch, access: _access);
   final AppDatabase _db;
 
   PromotionRule _map(DiscountRule row) => PromotionRule(
@@ -33,6 +40,7 @@ final class DriftPromotionRepository implements PromotionRepository {
 
   /// A fresh database read for transactional checkout, not a stream cache.
   Future<List<PromotionRule>> readRules() async {
+    _access.require(AccessAction.sell);
     final rows = await (_db.select(
       _db.discountRules,
     )..where((row) => row.deletedAt.isNull())).get();
@@ -40,12 +48,14 @@ final class DriftPromotionRepository implements PromotionRepository {
   }
 
   @override
-  Stream<List<PromotionRule>> watchRules() =>
-      (_db.select(_db.discountRules)
-            ..where((row) => row.deletedAt.isNull())
-            ..orderBy([(row) => OrderingTerm.asc(row.name)]))
-          .watch()
-          .map((rows) => List<PromotionRule>.unmodifiable(rows.map(_map)));
+  Stream<List<PromotionRule>> watchRules() {
+    _access.require(AccessAction.sell);
+    return (_db.select(_db.discountRules)
+          ..where((row) => row.deletedAt.isNull())
+          ..orderBy([(row) => OrderingTerm.asc(row.name)]))
+        .watch()
+        .map((rows) => List<PromotionRule>.unmodifiable(rows.map(_map)));
+  }
 
   Future<void> _validateTarget(PromotionRule rule) async {
     if (rule.scope == PromotionScope.order) {
@@ -120,6 +130,7 @@ final class DriftPromotionRepository implements PromotionRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     await _db.transaction(() async {
       await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
@@ -156,6 +167,7 @@ final class DriftPromotionRepository implements PromotionRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     await _db.transaction(() async {
       await requireCurrencyEpoch(_db, _currencyEpoch);
       await _validateTarget(rule);
@@ -187,6 +199,7 @@ final class DriftPromotionRepository implements PromotionRepository {
     required String deviceId,
     required int timestampUtcMs,
   }) => _db.transaction(() async {
+    _access.require(AccessAction.managePromotionsAndTaxes);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final written =
         await (_db.update(_db.discountRules)..where(

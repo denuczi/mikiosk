@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data' as typed;
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -8,7 +10,12 @@ import '../../../core/domain/clock.dart';
 import '../domain/store_profile.dart';
 
 final class DriftStoreProfileRepository implements StoreProfileRepository {
-  const DriftStoreProfileRepository(this._database, this._clock);
+  const DriftStoreProfileRepository(
+    this._database,
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
 
   final AppDatabase _database;
   final Clock _clock;
@@ -29,6 +36,7 @@ final class DriftStoreProfileRepository implements StoreProfileRepository {
 
   @override
   Future<StoreBusinessProfile> load() async {
+    _access.require(AccessAction.printReceipt);
     final row = await _database.customSelect('''
 SELECT s.id, s.business_name, s.row_version, s.currency_code, d.*
 FROM store_profiles s LEFT JOIN store_profile_details d ON d.store_id = s.id
@@ -52,6 +60,7 @@ WHERE s.slot = 'primary' AND s.deleted_at IS NULL
     StoreBusinessProfile original,
     StoreProfileInput input,
   ) => _database.transaction(() async {
+    _access.require(AccessAction.manageStoreSettings);
     final table = _database.storeProfiles;
     final current =
         await (_database.select(table)..where(

@@ -14,6 +14,7 @@ import '../../../app/widgets/category_picker_dialog.dart';
 import '../../../app/widgets/search_shortcuts.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_models.dart';
+import '../../access/domain/access_policy.dart';
 import '../../settings/domain/store_configuration.dart';
 import '../domain/draft_cart.dart';
 import '../domain/price_calculation.dart';
@@ -542,7 +543,12 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   Future<void> _editCartLine(DraftCartLine line) async {
     final adjustment = await showDialog<CartLineAdjustment>(
       context: context,
-      builder: (context) => CartLineAdjustmentDialog(line: line),
+      builder: (context) => CartLineAdjustmentDialog(
+        line: line,
+        allowDiscount: ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.manualDiscount),
+      ),
     );
     if (!mounted || adjustment == null) return;
     try {
@@ -564,7 +570,12 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
           cart.withLineOptions(
             line.productId,
             quantity: adjustment.quantity,
-            discount: adjustment.discount,
+            discount:
+                ref
+                    .read(commercialAccessProvider)
+                    .allows(AccessAction.manualDiscount)
+                ? adjustment.discount
+                : current.discount,
           ),
           _couponCode.value,
         );
@@ -577,12 +588,23 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
   }
 
   Future<void> _editOrderDiscount() async {
+    if (!ref
+        .read(commercialAccessProvider)
+        .allows(AccessAction.manualDiscount)) {
+      return;
+    }
     final discount = await showDialog<DiscountRate>(
       context: context,
       builder: (context) =>
           CartDiscountDialog(initial: _cart.value.orderDiscount),
     );
-    if (!mounted || discount == null) return;
+    if (!mounted ||
+        discount == null ||
+        !ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.manualDiscount)) {
+      return;
+    }
     try {
       _updateDraft((cart) => cart.withOrderDiscount(discount));
     } on RangeError {
@@ -674,6 +696,19 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
       // Existing durable checkouts must be recoverable even if no drawer was
       // used by an older version. New checkouts always require an open drawer.
       if (_activeDraft?.checkoutLocked != true) {
+        if (_cart.value.hasManualDiscounts &&
+            !ref
+                .read(commercialAccessProvider)
+                .allows(AccessAction.manualDiscount)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)!.accessDiscountBlocked,
+              ),
+            ),
+          );
+          return;
+        }
         final access = await ref.refresh(cashAccessProvider.future);
         if (!mounted ||
             !widget.active ||
@@ -741,7 +776,21 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                   cart: _cart,
                   onQuantityChanged: _changeQuantity,
                   onLineEdit: _editCartLine,
-                  onOrderDiscountEdit: _editOrderDiscount,
+                  onOrderDiscountEdit:
+                      ref
+                          .read(commercialAccessProvider)
+                          .allows(AccessAction.manualDiscount)
+                      ? _editOrderDiscount
+                      : null,
+                  onRemoveManualDiscounts:
+                      !ref
+                              .read(commercialAccessProvider)
+                              .allows(AccessAction.manualDiscount) &&
+                          _activeDraft?.checkoutLocked != true
+                      ? () => _updateDraft(
+                          (cart) => cart.withoutManualDiscounts(),
+                        )
+                      : null,
                   onClear: _confirmClearCart,
                   showClose: true,
                   onSave: _openSaveCart,
@@ -1117,7 +1166,14 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                                                   ? l10n.catalogEmptyTitle
                                                   : l10n.noSearchResults),
                                         caption: l10n.catalogEmptySubtitle,
-                                        onAction: widget.onManageProducts,
+                                        onAction:
+                                            ref
+                                                .read(commercialAccessProvider)
+                                                .allows(
+                                                  AccessAction.manageCatalog,
+                                                )
+                                            ? widget.onManageProducts
+                                            : null,
                                         actionLabel: l10n.manageProducts,
                                       );
                                     }
@@ -1198,7 +1254,21 @@ final class PosWorkspaceScreenState extends ConsumerState<PosWorkspaceScreen> {
                             cart: _cart,
                             onQuantityChanged: _changeQuantity,
                             onLineEdit: _editCartLine,
-                            onOrderDiscountEdit: _editOrderDiscount,
+                            onOrderDiscountEdit:
+                                ref
+                                    .read(commercialAccessProvider)
+                                    .allows(AccessAction.manualDiscount)
+                                ? _editOrderDiscount
+                                : null,
+                            onRemoveManualDiscounts:
+                                !ref
+                                        .read(commercialAccessProvider)
+                                        .allows(AccessAction.manualDiscount) &&
+                                    _activeDraft?.checkoutLocked != true
+                                ? () => _updateDraft(
+                                    (cart) => cart.withoutManualDiscounts(),
+                                  )
+                                : null,
                             onClear: _confirmClearCart,
                             showClose: false,
                             onSave: _openSaveCart,

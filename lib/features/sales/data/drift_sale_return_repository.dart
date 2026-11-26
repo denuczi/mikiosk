@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
+import 'package:crypto/crypto.dart';
 
 import '../../../core/data/app_database.dart';
 import '../../../core/data/currency_epoch.dart';
@@ -20,8 +23,10 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
     this._sales,
     this._store,
     this._clock,
-    this._ids,
-  );
+    this._ids, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final SalesRepository _sales;
   final StoreConfiguration _store;
@@ -32,8 +37,10 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
   String newId() => _ids.next();
 
   @override
-  Future<SaleReturnState> load(String saleId) =>
-      _db.transaction(() => _load(saleId));
+  Future<SaleReturnState> load(String saleId) async {
+    _access.require(AccessAction.readOperationalSales);
+    return _db.transaction(() => _load(saleId));
+  }
 
   Future<SaleReturnState> _load(String saleId) async {
     final sale = await _sales.find(_store.id, saleId);
@@ -88,7 +95,12 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
     String saleId,
     SaleReturnKind kind,
     List<ReturnSelection> selections,
-  ) => _db.transaction(() => _plan(saleId, kind, selections));
+  ) async {
+    _access.require(AccessAction.refundOrVoid);
+    return _db.transaction(
+      () async => _visiblePlan(await _plan(saleId, kind, selections)),
+    );
+  }
 
   Future<SaleReturnPlan> _plan(
     String saleId,
@@ -154,6 +166,24 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
         products[row.id] = row;
       }
     }
+    // Costs are not returned by the cashier-facing sales repository. Fetch
+    // the original immutable snapshot inside the return transaction, never
+    // the current catalog cost. This also works when resuming old attempts.
+    final originalCosts = <int, int?>{};
+    final showCosts = _access.allows(AccessAction.readProfitability);
+    if (restockIds.isNotEmpty && !showCosts) {
+      final rows = await _db
+          .customSelect(
+            'SELECT position, unit_cost_minor FROM sale_line_records WHERE sale_id=?',
+            variables: [Variable.withString(saleId)],
+          )
+          .get();
+      for (final row in rows) {
+        originalCosts[row.read<int>('position')] = row.readNullable<int>(
+          'unit_cost_minor',
+        );
+      }
+    }
     final lines = <ReturnedLine>[];
     var total = Money(0, currency);
     for (final selection in sorted) {
@@ -179,7 +209,13 @@ final class DriftSaleReturnRepository implements SaleReturnRepository {
                 99999 * original.unit.scale - selection.quantity) {
           throw const SaleReturnException(SaleReturnFailure.stockUnavailable);
         }
-        final cost = original.unitCost;
+        if (!showCosts && !originalCosts.containsKey(position)) {
+          throw const SaleReturnException(SaleReturnFailure.stale);
+        }
+        final minor = originalCosts[position];
+        final cost = showCosts
+            ? original.unitCost
+            : (minor == null ? null : Money(minor, currency));
         if (cost == null) {
           recoveredCost = null;
         } else {
@@ -274,6 +310,47 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     );
   }
 
+  // Exclude costs from the public token too: a hash of low-entropy costs
+  // would otherwise permit guessing the missing value. Full historical
+  // signatures remain in SQLite and are validated during recovery.
+  String _signatureToken(String signature) {
+    final values = jsonDecode(signature) as List<Object?>;
+    // The stored signature has five header fields, one entry per line,
+    // and a final list of tenders. Preserve this historical layout.
+    final lines = values.sublist(5, values.length - 1);
+    final publicSignature = jsonEncode([
+      ...values.take(5),
+      for (final line in lines) (line as List<Object?>).take(5).toList(),
+      values.last,
+    ]);
+    return sha256.convert(utf8.encode(publicSignature)).toString();
+  }
+
+  SaleReturnPlan _visiblePlan(SaleReturnPlan plan) => SaleReturnPlan(
+    saleId: plan.saleId,
+    kind: plan.kind,
+    currency: plan.currency,
+    selections: plan.selections,
+    lines: _access.allows(AccessAction.readProfitability)
+        ? plan.lines
+        : List.unmodifiable([
+            for (final line in plan.lines)
+              (
+                position: line.position,
+                quantity: line.quantity,
+                restocked: line.restocked,
+                netMinor: line.netMinor,
+                taxMinor: line.taxMinor,
+                recoveredCostMinor: null,
+              ),
+          ]),
+    tenders: plan.tenders,
+    total: plan.total,
+    previousCount: plan.previousCount,
+    cashSessionId: plan.cashSessionId,
+    signature: _signatureToken(plan.signature),
+  );
+
   Future<QueryRow?> _pendingRow() => _db
       .customSelect(
         "SELECT * FROM sale_return_attempts WHERE store_id=? AND state='open'",
@@ -282,8 +359,10 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       .getSingleOrNull();
 
   @override
-  Future<String?> pendingSaleId() async =>
-      (await _pendingRow())?.read<String>('sale_id');
+  Future<String?> pendingSaleId() async {
+    _access.require(AccessAction.readOperationalSales);
+    return (await _pendingRow())?.read<String>('sale_id');
+  }
 
   Future<PendingSaleReturn> _decode(QueryRow row) async {
     final id = row.read<String>('id');
@@ -308,7 +387,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     }
     return PendingSaleReturn(
       id,
-      plan,
+      _visiblePlan(plan),
       row.read<String>('reason'),
       row.read<int>('confirmed') == 1,
     );
@@ -317,6 +396,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
   @override
   Future<PendingSaleReturn?> pending(String saleId) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readOperationalSales);
         final row = await _pendingRow();
         if (row == null || row.read<String>('sale_id') != saleId) return null;
         return _decode(row);
@@ -339,11 +419,13 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     String id,
     String reason,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.refundOrVoid);
     final note = _note(id, reason);
     final open = await _pendingRow();
     if (open != null) {
       if (open.read<String>('id') == id &&
-          open.read<String>('signature') == expected.signature &&
+          _signatureToken(open.read<String>('signature')) ==
+              expected.signature &&
           open.read<String>('reason') == note) {
         return _decode(open);
       }
@@ -354,7 +436,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       expected.kind,
       expected.selections,
     );
-    if (current.signature != expected.signature) {
+    if (_signatureToken(current.signature) != expected.signature) {
       throw const SaleReturnException(SaleReturnFailure.stale);
     }
     final source = await _db
@@ -392,12 +474,13 @@ WHERE s.store_id=? AND s.closed_at IS NULL
         preparedAt,
       ],
     );
-    return PendingSaleReturn(id, current, note, false);
+    return PendingSaleReturn(id, _visiblePlan(current), note, false);
   });
 
   @override
   Future<void> abandon(String id, {required bool noRefundMade}) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readOperationalSales);
         if (!noRefundMade) {
           throw const SaleReturnException(SaleReturnFailure.notConfirmed);
         }
@@ -417,6 +500,7 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     String reason, {
     required bool confirmed,
   }) async {
+    _access.require(AccessAction.readOperationalSales);
     if (!confirmed) {
       throw const SaleReturnException(SaleReturnFailure.notConfirmed);
     }
@@ -436,7 +520,8 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       if (existing != null) {
         if (existing.read<String>('sale_id') == expected.saleId &&
             existing.read<String>('reason') == note &&
-            existing.read<String>('request_signature') == expected.signature) {
+            _signatureToken(existing.read<String>('request_signature')) ==
+                expected.signature) {
           return true;
         }
         throw const SaleReturnException(SaleReturnFailure.stale);
@@ -444,7 +529,8 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       final open = await _pendingRow();
       if (open == null ||
           open.read<String>('id') != id ||
-          open.read<String>('signature') != expected.signature ||
+          _signatureToken(open.read<String>('signature')) !=
+              expected.signature ||
           open.read<String>('reason') != note) {
         throw const SaleReturnException(SaleReturnFailure.stale);
       }
@@ -474,7 +560,8 @@ WHERE s.store_id=? AND s.closed_at IS NULL
     if (existing != null) {
       if (existing.read<String>('sale_id') == expected.saleId &&
           existing.read<String>('reason') == note &&
-          existing.read<String>('request_signature') == expected.signature) {
+          _signatureToken(existing.read<String>('request_signature')) ==
+              expected.signature) {
         return;
       }
       throw const SaleReturnException(SaleReturnFailure.stale);
@@ -485,12 +572,13 @@ WHERE s.store_id=? AND s.closed_at IS NULL
       expected.selections,
       attemptId: id,
     );
-    if (current.signature != expected.signature) {
+    if (_signatureToken(current.signature) != expected.signature) {
       throw const SaleReturnException(SaleReturnFailure.stale);
     }
     final attempt = await _pendingRow();
     if (attempt == null ||
         attempt.read<String>('id') != id ||
+        attempt.read<String>('signature') != current.signature ||
         attempt.read<int>('confirmed') != 1) {
       throw const SaleReturnException(SaleReturnFailure.stale);
     }

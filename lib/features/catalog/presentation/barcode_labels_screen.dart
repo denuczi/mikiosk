@@ -189,6 +189,7 @@ final class _BarcodeLabelsScreenState
     try {
       final entries = await loadBarcodeLabelEntries(
         database: database,
+        access: ref.read(commercialAccessProvider),
         repository: repository,
         profiles: profiles,
         selection: selection,

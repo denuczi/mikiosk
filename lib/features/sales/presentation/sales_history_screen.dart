@@ -1,3 +1,4 @@
+import '../../access/domain/access_policy.dart';
 import '../../../app/documents/pdf_export_button.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +94,9 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         storeId: widget.storeId,
         saleId: saleId,
         returns: returns,
+        showProfitability: ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.readProfitability),
         onOpenCash: widget.onOpenCash == null
             ? null
             : () => Navigator.of(context).pop(_ReturnDestination.cash),
@@ -127,6 +131,7 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final access = ref.watch(commercialAccessProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
       child: Column(
@@ -157,23 +162,24 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                   ],
                 ),
               ),
-              PdfExportButton(
-                compact: true,
-                allLabel: l10n.pdfAllHistory,
-                beforeLoad: () =>
-                    _historyToolbar.currentState?.applyPendingFilter(),
-                load: (sources, all, _) {
-                  return sources.sales(
-                    ref.read(salesRepositoryProvider),
-                    ref.read(businessReportRepositoryProvider),
-                    widget.storeId,
-                    _filter,
-                    all,
-                    customerId: widget.customerId,
-                    customerName: widget.customerName,
-                  );
-                },
-              ),
+              if (access.allows(AccessAction.exportBulkData))
+                PdfExportButton(
+                  compact: true,
+                  allLabel: l10n.pdfAllHistory,
+                  beforeLoad: () =>
+                      _historyToolbar.currentState?.applyPendingFilter(),
+                  load: (sources, all, _) {
+                    return sources.sales(
+                      ref.read(salesRepositoryProvider),
+                      ref.read(businessReportRepositoryProvider),
+                      widget.storeId,
+                      _filter,
+                      all,
+                      customerId: widget.customerId,
+                      customerName: widget.customerName,
+                    );
+                  },
+                ),
               IconButton(
                 tooltip: l10n.salesRefresh,
                 onPressed: _refresh,
@@ -201,7 +207,8 @@ final class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
             onChanged: _applyFilter,
             toolbarKey: _historyToolbar,
           ),
-          if (widget.onOpenTotals != null)
+          if (widget.onOpenTotals != null &&
+              access.allows(AccessAction.readProfitability))
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(

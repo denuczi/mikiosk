@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -53,8 +54,14 @@ void main() {
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('mikiosk_drafts_');
     db = AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
-    repository = DriftDraftRepository(db);
-    await DriftStoreConfigurationRepository(db).create(
+    repository = DriftDraftRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
+    await DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       StoreConfiguration(
         id: storeId,
         businessName: 'Corner shop',
@@ -79,7 +86,10 @@ void main() {
     expect(first.rowVersion, 1);
     await db.close();
     db = AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
-    repository = DriftDraftRepository(db);
+    repository = DriftDraftRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     final saved = (await repository.loadActive(storeId, currency))!;
     expect(saved.cart.lines['product-1']!.quantity, 375);
     expect(saved.cart.lines['product-1']!.unit, QuantityUnit.kilogram);

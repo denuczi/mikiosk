@@ -18,6 +18,9 @@ enum AccessAction {
   manualCustomerDebt,
   manageCatalog,
   managePurchases,
+  manageExpenses,
+  exportBulkData,
+  archiveCustomers,
   readProfitability,
   managePromotionsAndTaxes,
   manageStoreSettings,
@@ -44,6 +47,9 @@ AccessDecision accessDecision(OperatorRole? role, AccessAction action) {
     AccessAction.manualCustomerDebt => AccessDecision.ownerApproval,
     AccessAction.manageCatalog ||
     AccessAction.managePurchases ||
+    AccessAction.manageExpenses ||
+    AccessAction.exportBulkData ||
+    AccessAction.archiveCustomers ||
     AccessAction.readProfitability ||
     AccessAction.managePromotionsAndTaxes ||
     AccessAction.manageStoreSettings ||

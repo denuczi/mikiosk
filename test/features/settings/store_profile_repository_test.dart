@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,8 +92,15 @@ void main() {
   test('profile updates preserve store identity and support clearing optional fields', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final configs = DriftStoreConfigurationRepository(db);
-    final repository = DriftStoreProfileRepository(db, const _Clock());
+    final configs = DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
+    final repository = DriftStoreProfileRepository(
+      db,
+      const _Clock(),
+      access: const CommercialAccess.unprotected(),
+    );
     await configs.create(_store());
     final original = await repository.load();
     expect(original.details[StoreProfileField.businessName], 'Original shop');
@@ -126,8 +134,15 @@ void main() {
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      await DriftStoreConfigurationRepository(db).create(_store());
-      final repository = DriftStoreProfileRepository(db, const _Clock());
+      await DriftStoreConfigurationRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).create(_store());
+      final repository = DriftStoreProfileRepository(
+        db,
+        const _Clock(),
+        access: const CommercialAccess.unprotected(),
+      );
       final original = await repository.load();
       final saved = await repository.save(original, _input());
       await expectLater(
@@ -159,7 +174,10 @@ BEGIN SELECT RAISE(ABORT, 'test failure'); END
       final file = File('${directory.path}/store.sqlite');
       final initial = AppDatabase(NativeDatabase(file));
       try {
-        await DriftStoreConfigurationRepository(initial).create(_store());
+        await DriftStoreConfigurationRepository(
+          initial,
+          access: const CommercialAccess.unprotected(),
+        ).create(_store());
         await initial
             .into(initial.catalogProducts)
             .insert(
@@ -196,7 +214,11 @@ SELECT id, 'receipt', 'Delivery' FROM inventory_movements WHERE kind = 'adjustme
       }
       final db = AppDatabase(NativeDatabase(file));
       try {
-        final repository = DriftStoreProfileRepository(db, const _Clock());
+        final repository = DriftStoreProfileRepository(
+          db,
+          const _Clock(),
+          access: const CommercialAccess.unprotected(),
+        );
         final profile = await repository.load();
         expect(profile.storeId, _store().id);
         expect(
@@ -228,6 +250,7 @@ SELECT id, 'receipt', 'Delivery' FROM inventory_movements WHERE kind = 'adjustme
         final restored = await DriftStoreProfileRepository(
           reopened,
           const _Clock(),
+          access: const CommercialAccess.unprotected(),
         ).load();
         expect(restored.details.values, _input().values);
         expect(restored.details.logo, orderedEquals(_png));

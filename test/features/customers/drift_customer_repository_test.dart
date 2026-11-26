@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -32,6 +33,7 @@ void main() {
       currency,
       const SystemClock(),
       const UuidV7Generator(),
+      access: const CommercialAccess.unprotected(),
     );
   }
 
@@ -39,7 +41,10 @@ void main() {
     directory = await Directory.systemTemp.createTemp('mikiosk_customers_');
     file = File('${directory.path}/store.sqlite');
     open();
-    await DriftStoreConfigurationRepository(db).create(
+    await DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       StoreConfiguration(
         id: storeId,
         businessName: 'Shop',
@@ -285,7 +290,13 @@ void main() {
         legacy.close();
       }
       open();
-      expect((await DriftStoreConfigurationRepository(db).load())?.id, storeId);
+      expect(
+        (await DriftStoreConfigurationRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).load())?.id,
+        storeId,
+      );
       expect((await repository.page('', 0)).total, 0);
       final columns = await db
           .customSelect('PRAGMA table_info(catalog_products)')

@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -6,7 +8,11 @@ import '../domain/inventory_history.dart';
 
 final class DriftInventoryHistoryRepository
     implements InventoryHistoryRepository {
-  const DriftInventoryHistoryRepository(this._database);
+  const DriftInventoryHistoryRepository(
+    this._database, {
+    required this._access,
+  });
+  final CommercialAccess _access;
 
   final AppDatabase _database;
 
@@ -20,6 +26,7 @@ final class DriftInventoryHistoryRepository
     int? beforeId,
     int limit = 50,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
       throw RangeError('Invalid inventory history page');
     }

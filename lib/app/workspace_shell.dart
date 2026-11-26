@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/access/domain/access_policy.dart';
 import '../features/sales/presentation/pos_workspace_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/purchases/presentation/purchases_screen.dart';
@@ -54,13 +55,32 @@ enum _WorkspaceSection {
   appSettings,
 }
 
+AccessAction _sectionAction(_WorkspaceSection section) => switch (section) {
+  _WorkspaceSection.sale => AccessAction.sell,
+  _WorkspaceSection.products ||
+  _WorkspaceSection.labels ||
+  _WorkspaceSection.inventory => AccessAction.manageCatalog,
+  _WorkspaceSection.purchases => AccessAction.managePurchases,
+  _WorkspaceSection.customers => AccessAction.manageCustomers,
+  _WorkspaceSection.history => AccessAction.readOperationalSales,
+  _WorkspaceSection.cash => AccessAction.openCloseCash,
+  _WorkspaceSection.expenses => AccessAction.manageExpenses,
+  _WorkspaceSection.reports => AccessAction.readProfitability,
+  _WorkspaceSection.promotions ||
+  _WorkspaceSection.taxes => AccessAction.managePromotionsAndTaxes,
+  _WorkspaceSection.appSettings => AccessAction.manageStoreSettings,
+};
+
 final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   _WorkspaceSection _selected = _WorkspaceSection.sale;
   final _posKey = GlobalKey<PosWorkspaceScreenState>();
   bool _currencyDialogOpen = false;
 
   void _select(_WorkspaceSection section) {
-    if (_selected == section) return;
+    if (_selected == section ||
+        !ref.read(commercialAccessProvider).allows(_sectionAction(section))) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (section == _WorkspaceSection.sale ||
         section == _WorkspaceSection.history) {
@@ -70,6 +90,11 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   }
 
   void _openStoreProfile() {
+    if (!ref
+        .read(commercialAccessProvider)
+        .allows(AccessAction.manageStoreSettings)) {
+      return;
+    }
     final repository = ref.read(storeProfileRepositoryProvider);
     final pickLogo = ref.read(storeLogoPickerProvider);
     Navigator.of(context).push<void>(
@@ -88,11 +113,21 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
   }
 
   Future<void> _openCurrencyChange() async {
-    if (_currencyDialogOpen) return;
+    if (_currencyDialogOpen ||
+        !ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.manageStoreSettings)) {
+      return;
+    }
     _currencyDialogOpen = true;
     try {
       final ready = await _posKey.currentState?.readyForCurrencyChange();
-      if (!mounted) return;
+      if (!mounted ||
+          !ref
+              .read(commercialAccessProvider)
+              .allows(AccessAction.manageStoreSettings)) {
+        return;
+      }
       if (ready != true || _selected != _WorkspaceSection.appSettings) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -126,11 +161,19 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
         repository: repository,
         storeId: widget.store.id,
         saleId: saleId,
+        showProfitability: ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.readProfitability),
       ),
     );
   }
 
   void _openHistoryTotals(SaleHistoryFilter filter, String? customerId) {
+    if (!ref
+        .read(commercialAccessProvider)
+        .allows(AccessAction.readProfitability)) {
+      return;
+    }
     final repository = ref.read(businessReportRepositoryProvider);
     showDialog<void>(
       context: context,
@@ -168,7 +211,12 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                   storeId: widget.store.id,
                   customerId: customer.id,
                   customerName: customer.details.name,
-                  onOpenTotals: _openHistoryTotals,
+                  onOpenTotals:
+                      ref
+                          .read(commercialAccessProvider)
+                          .allows(AccessAction.readProfitability)
+                      ? _openHistoryTotals
+                      : null,
                   onOpenCash: () {
                     Navigator.of(dialogContext).pop();
                     _select(_WorkspaceSection.cash);
@@ -177,10 +225,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                     Navigator.of(dialogContext).pop();
                     _select(_WorkspaceSection.sale);
                   },
-                  onOpenSettings: () {
-                    Navigator.of(dialogContext).pop();
-                    _select(_WorkspaceSection.appSettings);
-                  },
+                  onOpenSettings:
+                      ref
+                          .read(commercialAccessProvider)
+                          .allows(AccessAction.manageStoreSettings)
+                      ? () {
+                          Navigator.of(dialogContext).pop();
+                          _select(_WorkspaceSection.appSettings);
+                        }
+                      : null,
                 ),
               ),
             ],
@@ -192,6 +245,20 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
 
   @override
   Widget build(BuildContext context) {
+    final access = ref.watch(commercialAccessProvider);
+    final allowed = _WorkspaceSection.values
+        .where((section) => access.allows(_sectionAction(section)))
+        .toSet();
+    if (!allowed.contains(_WorkspaceSection.sale)) {
+      return Scaffold(
+        body: Center(
+          child: Text(AppLocalizations.of(context)!.accessOperationDenied),
+        ),
+      );
+    }
+    final selected = allowed.contains(_selected)
+        ? _selected
+        : _WorkspaceSection.sale;
     return WorkspaceBackground(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -204,27 +271,29 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                   if (showRail)
                     _WorkspaceRail(
                       expanded: expandedRail,
-                      selected: _selected,
+                      selected: selected,
                       onSelect: _select,
+                      allowed: allowed,
                     ),
                   Expanded(
                     child: Column(
                       children: [
                         if (!showRail)
                           _CompactNavigation(
-                            selected: _selected,
+                            selected: selected,
                             onSelect: _select,
+                            allowed: allowed,
                           ),
                         Expanded(
                           child: IndexedStack(
-                            index: _selected.index,
+                            index: selected.index,
                             children: [
                               ExcludeFocus(
-                                excluding: _selected != _WorkspaceSection.sale,
+                                excluding: selected != _WorkspaceSection.sale,
                                 child: PosWorkspaceScreen(
                                   key: _posKey,
                                   store: widget.store,
-                                  active: _selected == _WorkspaceSection.sale,
+                                  active: selected == _WorkspaceSection.sale,
                                   onOpenCash: () =>
                                       _select(_WorkspaceSection.cash),
                                   onOpenHistory: () =>
@@ -233,7 +302,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                       _select(_WorkspaceSection.products),
                                 ),
                               ),
-                              if (_selected == _WorkspaceSection.products)
+                              if (selected == _WorkspaceSection.products)
                                 ProductManagementScreen(
                                   active: true,
                                   onOpenLabels: () =>
@@ -241,15 +310,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.labels)
+                              if (selected == _WorkspaceSection.labels)
                                 BarcodeLabelsScreen(store: widget.store)
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.inventory)
+                              if (selected == _WorkspaceSection.inventory)
                                 InventoryScreen(deviceId: widget.store.deviceId)
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.purchases)
+                              if (selected == _WorkspaceSection.purchases)
                                 PurchasesScreen(
                                   repository: ref.watch(
                                     purchaseRepositoryProvider,
@@ -260,28 +329,45 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.customers)
+                              if (selected == _WorkspaceSection.customers)
                                 CustomersScreen(
                                   onOpenSale: _openCustomerSale,
                                   onOpenPurchases: _openCustomerPurchases,
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.history)
+                              if (selected == _WorkspaceSection.history)
                                 SalesHistoryScreen(
                                   storeId: widget.store.id,
-                                  onOpenTotals: _openHistoryTotals,
+                                  onOpenTotals:
+                                      access.allows(
+                                        AccessAction.readProfitability,
+                                      )
+                                      ? _openHistoryTotals
+                                      : null,
                                   onOpenCash: () =>
                                       _select(_WorkspaceSection.cash),
-                                  onOpenSettings: () =>
-                                      _select(_WorkspaceSection.appSettings),
+                                  onOpenSettings:
+                                      access.allows(
+                                        AccessAction.manageStoreSettings,
+                                      )
+                                      ? () => _select(
+                                          _WorkspaceSection.appSettings,
+                                        )
+                                      : null,
                                   onOpenPos: () =>
                                       _select(_WorkspaceSection.sale),
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.cash)
+                              if (selected == _WorkspaceSection.cash)
                                 CashScreen(
+                                  allowManualMovements: access.allows(
+                                    AccessAction.manualCashMovement,
+                                  ),
+                                  allowExport: access.allows(
+                                    AccessAction.exportBulkData,
+                                  ),
                                   repository: ref.watch(cashRepositoryProvider),
                                   currency: ref
                                       .watch(countryPackProvider)
@@ -294,7 +380,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.expenses)
+                              if (selected == _WorkspaceSection.expenses)
                                 ExpensesScreen(
                                   repository: ref.watch(
                                     expenseRepositoryProvider,
@@ -305,7 +391,7 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 )
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.reports)
+                              if (selected == _WorkspaceSection.reports)
                                 BusinessReportsScreen(
                                   repository: ref.watch(
                                     businessReportRepositoryProvider,
@@ -324,15 +410,15 @@ final class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
                                 const SizedBox.shrink(),
                               // Delay promotion-provider subscription until this section is opened.
                               // Existing cart widget tests must not open SQLite unexpectedly.
-                              if (_selected == _WorkspaceSection.promotions)
+                              if (selected == _WorkspaceSection.promotions)
                                 const PromotionManagementScreen()
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.taxes)
+                              if (selected == _WorkspaceSection.taxes)
                                 const TaxManagementScreen()
                               else
                                 const SizedBox.shrink(),
-                              if (_selected == _WorkspaceSection.appSettings)
+                              if (selected == _WorkspaceSection.appSettings)
                                 AppSettingsScreen(
                                   onOpenStoreProfile: _openStoreProfile,
                                   onOpenCurrencyChange: _openCurrencyChange,
@@ -360,8 +446,10 @@ final class _WorkspaceRail extends StatefulWidget {
     required this.expanded,
     required this.selected,
     required this.onSelect,
+    required this.allowed,
   });
 
+  final Set<_WorkspaceSection> allowed;
   final bool expanded;
   final _WorkspaceSection selected;
   final ValueChanged<_WorkspaceSection> onSelect;
@@ -438,133 +526,171 @@ final class _WorkspaceRailState extends State<_WorkspaceRail> {
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   children: [
-                    _RailDestination(
-                      label: l10n.pointOfSale,
-                      icon: Icons.point_of_sale_rounded,
-                      selected: selected == _WorkspaceSection.sale,
-                      expanded: expanded,
-                      key: const Key('nav-pos'),
-                      onTap: () => onSelect(_WorkspaceSection.sale),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.productsSection,
-                      icon: Icons.inventory_2_outlined,
-                      selected: selected == _WorkspaceSection.products,
-                      expanded: expanded,
-                      key: const Key('nav-products'),
-                      onTap: () => onSelect(_WorkspaceSection.products),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.labelsTitle,
-                      icon: Icons.barcode_reader,
-                      selected: selected == _WorkspaceSection.labels,
-                      expanded: expanded,
-                      key: const Key('nav-barcode-labels'),
-                      onTap: () => onSelect(_WorkspaceSection.labels),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.inventoryTitle,
-                      icon: Icons.swap_vert,
-                      selected: selected == _WorkspaceSection.inventory,
-                      expanded: expanded,
-                      key: const Key('nav-inventory'),
-                      onTap: () => onSelect(_WorkspaceSection.inventory),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.purchaseTitle,
-                      icon: Icons.local_shipping_outlined,
-                      selected: selected == _WorkspaceSection.purchases,
-                      expanded: expanded,
-                      key: const Key('nav-purchases'),
-                      onTap: () => onSelect(_WorkspaceSection.purchases),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.customersTitle,
-                      icon: Icons.people_outline,
-                      selected: selected == _WorkspaceSection.customers,
-                      expanded: expanded,
-                      key: const Key('nav-customers'),
-                      onTap: () => onSelect(_WorkspaceSection.customers),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.salesHistoryTitle,
-                      icon: Icons.history,
-                      selected: selected == _WorkspaceSection.history,
-                      expanded: expanded,
-                      key: const Key('nav-sales-history'),
-                      onTap: () => onSelect(_WorkspaceSection.history),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.cashTitle,
-                      icon: Icons.account_balance_wallet_outlined,
-                      selected: selected == _WorkspaceSection.cash,
-                      expanded: expanded,
-                      key: const Key('nav-cash'),
-                      onTap: () => onSelect(_WorkspaceSection.cash),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.expenseTitle,
-                      icon: Icons.receipt_outlined,
-                      selected: selected == _WorkspaceSection.expenses,
-                      expanded: expanded,
-                      key: const Key('nav-expenses'),
-                      onTap: () => onSelect(_WorkspaceSection.expenses),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.reportTitle,
-                      icon: Icons.bar_chart,
-                      selected: selected == _WorkspaceSection.reports,
-                      expanded: expanded,
-                      key: const Key('nav-reports'),
-                      onTap: () => onSelect(_WorkspaceSection.reports),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.promotionsTitle,
-                      icon: Icons.local_offer_outlined,
-                      selected: selected == _WorkspaceSection.promotions,
-                      expanded: expanded,
-                      key: const Key('nav-promotions'),
-                      onTap: () => onSelect(_WorkspaceSection.promotions),
-                    ),
-                    const SizedBox(height: 8),
-                    _RailDestination(
-                      label: l10n.taxesTitle,
-                      icon: Icons.receipt_long_outlined,
-                      selected: selected == _WorkspaceSection.taxes,
-                      expanded: expanded,
-                      key: const Key('nav-taxes'),
-                      onTap: () => onSelect(_WorkspaceSection.taxes),
-                    ),
+                    if (widget.allowed.contains(_WorkspaceSection.sale)) ...[
+                      _RailDestination(
+                        label: l10n.pointOfSale,
+                        icon: Icons.point_of_sale_rounded,
+                        selected: selected == _WorkspaceSection.sale,
+                        expanded: expanded,
+                        key: const Key('nav-pos'),
+                        onTap: () => onSelect(_WorkspaceSection.sale),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.products,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.productsSection,
+                        icon: Icons.inventory_2_outlined,
+                        selected: selected == _WorkspaceSection.products,
+                        expanded: expanded,
+                        key: const Key('nav-products'),
+                        onTap: () => onSelect(_WorkspaceSection.products),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(_WorkspaceSection.labels)) ...[
+                      _RailDestination(
+                        label: l10n.labelsTitle,
+                        icon: Icons.barcode_reader,
+                        selected: selected == _WorkspaceSection.labels,
+                        expanded: expanded,
+                        key: const Key('nav-barcode-labels'),
+                        onTap: () => onSelect(_WorkspaceSection.labels),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.inventory,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.inventoryTitle,
+                        icon: Icons.swap_vert,
+                        selected: selected == _WorkspaceSection.inventory,
+                        expanded: expanded,
+                        key: const Key('nav-inventory'),
+                        onTap: () => onSelect(_WorkspaceSection.inventory),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.purchases,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.purchaseTitle,
+                        icon: Icons.local_shipping_outlined,
+                        selected: selected == _WorkspaceSection.purchases,
+                        expanded: expanded,
+                        key: const Key('nav-purchases'),
+                        onTap: () => onSelect(_WorkspaceSection.purchases),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.customers,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.customersTitle,
+                        icon: Icons.people_outline,
+                        selected: selected == _WorkspaceSection.customers,
+                        expanded: expanded,
+                        key: const Key('nav-customers'),
+                        onTap: () => onSelect(_WorkspaceSection.customers),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(_WorkspaceSection.history)) ...[
+                      _RailDestination(
+                        label: l10n.salesHistoryTitle,
+                        icon: Icons.history,
+                        selected: selected == _WorkspaceSection.history,
+                        expanded: expanded,
+                        key: const Key('nav-sales-history'),
+                        onTap: () => onSelect(_WorkspaceSection.history),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(_WorkspaceSection.cash)) ...[
+                      _RailDestination(
+                        label: l10n.cashTitle,
+                        icon: Icons.account_balance_wallet_outlined,
+                        selected: selected == _WorkspaceSection.cash,
+                        expanded: expanded,
+                        key: const Key('nav-cash'),
+                        onTap: () => onSelect(_WorkspaceSection.cash),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.expenses,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.expenseTitle,
+                        icon: Icons.receipt_outlined,
+                        selected: selected == _WorkspaceSection.expenses,
+                        expanded: expanded,
+                        key: const Key('nav-expenses'),
+                        onTap: () => onSelect(_WorkspaceSection.expenses),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(_WorkspaceSection.reports)) ...[
+                      _RailDestination(
+                        label: l10n.reportTitle,
+                        icon: Icons.bar_chart,
+                        selected: selected == _WorkspaceSection.reports,
+                        expanded: expanded,
+                        key: const Key('nav-reports'),
+                        onTap: () => onSelect(_WorkspaceSection.reports),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(
+                      _WorkspaceSection.promotions,
+                    )) ...[
+                      _RailDestination(
+                        label: l10n.promotionsTitle,
+                        icon: Icons.local_offer_outlined,
+                        selected: selected == _WorkspaceSection.promotions,
+                        expanded: expanded,
+                        key: const Key('nav-promotions'),
+                        onTap: () => onSelect(_WorkspaceSection.promotions),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.allowed.contains(_WorkspaceSection.taxes)) ...[
+                      _RailDestination(
+                        label: l10n.taxesTitle,
+                        icon: Icons.receipt_long_outlined,
+                        selected: selected == _WorkspaceSection.taxes,
+                        expanded: expanded,
+                        key: const Key('nav-taxes'),
+                        onTap: () => onSelect(_WorkspaceSection.taxes),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: SizedBox(
-              width: double.infinity,
-              child: _RailDestination(
-                label: l10n.appSettingsTitle,
-                icon: Icons.settings_outlined,
-                selected: selected == _WorkspaceSection.appSettings,
-                expanded: expanded,
-                key: const Key('nav-app-settings'),
-                onTap: () => onSelect(_WorkspaceSection.appSettings),
+          if (widget.allowed.contains(_WorkspaceSection.appSettings)) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: _RailDestination(
+                  label: l10n.appSettingsTitle,
+                  icon: Icons.settings_outlined,
+                  selected: selected == _WorkspaceSection.appSettings,
+                  expanded: expanded,
+                  key: const Key('nav-app-settings'),
+                  onTap: () => onSelect(_WorkspaceSection.appSettings),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -640,7 +766,13 @@ final class _RailDestination extends StatelessWidget {
 }
 
 final class _CompactNavigation extends StatelessWidget {
-  const _CompactNavigation({required this.selected, required this.onSelect});
+  const _CompactNavigation({
+    required this.selected,
+    required this.onSelect,
+    required this.allowed,
+  });
+
+  final Set<_WorkspaceSection> allowed;
 
   final _WorkspaceSection selected;
   final ValueChanged<_WorkspaceSection> onSelect;
@@ -660,95 +792,108 @@ final class _CompactNavigation extends StatelessWidget {
           onTap: () => onSelect(_WorkspaceSection.sale),
         ),
       ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: _CompactDestination(
-          key: const Key('nav-products'),
-          label: l10n.productsSection,
-          icon: Icons.inventory_2_outlined,
-          selected: selected == _WorkspaceSection.products,
-          onTap: () => onSelect(_WorkspaceSection.products),
+      if (allowed.contains(_WorkspaceSection.products)) ...[
+        const SizedBox(width: 8),
+        Expanded(
+          child: _CompactDestination(
+            key: const Key('nav-products'),
+            label: l10n.productsSection,
+            icon: Icons.inventory_2_outlined,
+            selected: selected == _WorkspaceSection.products,
+            onTap: () => onSelect(_WorkspaceSection.products),
+          ),
         ),
-      ),
+      ],
     ];
     final destinations = <Widget>[
-      IconButton(
-        key: const Key('nav-barcode-labels'),
-        tooltip: l10n.labelsTitle,
-        isSelected: selected == _WorkspaceSection.labels,
-        onPressed: () => onSelect(_WorkspaceSection.labels),
-        icon: const Icon(Icons.barcode_reader),
-      ),
-      IconButton(
-        key: const Key('nav-inventory'),
-        tooltip: l10n.inventoryTitle,
-        isSelected: selected == _WorkspaceSection.inventory,
-        onPressed: () => onSelect(_WorkspaceSection.inventory),
-        icon: const Icon(Icons.swap_vert),
-      ),
-      IconButton(
-        key: const Key('nav-purchases'),
-        tooltip: l10n.purchaseTitle,
-        isSelected: selected == _WorkspaceSection.purchases,
-        onPressed: () => onSelect(_WorkspaceSection.purchases),
-        icon: const Icon(Icons.local_shipping_outlined),
-      ),
-      IconButton(
-        key: const Key('nav-customers'),
-        tooltip: l10n.customersTitle,
-        isSelected: selected == _WorkspaceSection.customers,
-        onPressed: () => onSelect(_WorkspaceSection.customers),
-        icon: const Icon(Icons.people_outline),
-      ),
-      IconButton(
-        key: const Key('nav-sales-history'),
-        tooltip: l10n.salesHistoryTitle,
-        isSelected: selected == _WorkspaceSection.history,
-        onPressed: () => onSelect(_WorkspaceSection.history),
-        icon: const Icon(Icons.history),
-      ),
-      IconButton(
-        key: const Key('nav-cash'),
-        tooltip: l10n.cashTitle,
-        isSelected: selected == _WorkspaceSection.cash,
-        onPressed: () => onSelect(_WorkspaceSection.cash),
-        icon: const Icon(Icons.account_balance_wallet_outlined),
-      ),
-      IconButton(
-        key: const Key('nav-expenses'),
-        tooltip: l10n.expenseTitle,
-        isSelected: selected == _WorkspaceSection.expenses,
-        onPressed: () => onSelect(_WorkspaceSection.expenses),
-        icon: const Icon(Icons.receipt_outlined),
-      ),
-      IconButton(
-        key: const Key('nav-reports'),
-        tooltip: l10n.reportTitle,
-        isSelected: selected == _WorkspaceSection.reports,
-        onPressed: () => onSelect(_WorkspaceSection.reports),
-        icon: const Icon(Icons.bar_chart),
-      ),
-      IconButton(
-        key: const Key('nav-promotions'),
-        tooltip: l10n.promotionsTitle,
-        icon: const Icon(Icons.local_offer_outlined),
-        isSelected: selected == _WorkspaceSection.promotions,
-        onPressed: () => onSelect(_WorkspaceSection.promotions),
-      ),
-      IconButton(
-        key: const Key('nav-taxes'),
-        tooltip: l10n.taxesTitle,
-        icon: const Icon(Icons.receipt_long_outlined),
-        isSelected: selected == _WorkspaceSection.taxes,
-        onPressed: () => onSelect(_WorkspaceSection.taxes),
-      ),
-      IconButton(
-        key: const Key('nav-app-settings'),
-        tooltip: l10n.appSettingsTitle,
-        isSelected: selected == _WorkspaceSection.appSettings,
-        onPressed: () => onSelect(_WorkspaceSection.appSettings),
-        icon: const Icon(Icons.settings_outlined),
-      ),
+      if (allowed.contains(_WorkspaceSection.labels))
+        IconButton(
+          key: const Key('nav-barcode-labels'),
+          tooltip: l10n.labelsTitle,
+          isSelected: selected == _WorkspaceSection.labels,
+          onPressed: () => onSelect(_WorkspaceSection.labels),
+          icon: const Icon(Icons.barcode_reader),
+        ),
+      if (allowed.contains(_WorkspaceSection.inventory))
+        IconButton(
+          key: const Key('nav-inventory'),
+          tooltip: l10n.inventoryTitle,
+          isSelected: selected == _WorkspaceSection.inventory,
+          onPressed: () => onSelect(_WorkspaceSection.inventory),
+          icon: const Icon(Icons.swap_vert),
+        ),
+      if (allowed.contains(_WorkspaceSection.purchases))
+        IconButton(
+          key: const Key('nav-purchases'),
+          tooltip: l10n.purchaseTitle,
+          isSelected: selected == _WorkspaceSection.purchases,
+          onPressed: () => onSelect(_WorkspaceSection.purchases),
+          icon: const Icon(Icons.local_shipping_outlined),
+        ),
+      if (allowed.contains(_WorkspaceSection.customers))
+        IconButton(
+          key: const Key('nav-customers'),
+          tooltip: l10n.customersTitle,
+          isSelected: selected == _WorkspaceSection.customers,
+          onPressed: () => onSelect(_WorkspaceSection.customers),
+          icon: const Icon(Icons.people_outline),
+        ),
+      if (allowed.contains(_WorkspaceSection.history))
+        IconButton(
+          key: const Key('nav-sales-history'),
+          tooltip: l10n.salesHistoryTitle,
+          isSelected: selected == _WorkspaceSection.history,
+          onPressed: () => onSelect(_WorkspaceSection.history),
+          icon: const Icon(Icons.history),
+        ),
+      if (allowed.contains(_WorkspaceSection.cash))
+        IconButton(
+          key: const Key('nav-cash'),
+          tooltip: l10n.cashTitle,
+          isSelected: selected == _WorkspaceSection.cash,
+          onPressed: () => onSelect(_WorkspaceSection.cash),
+          icon: const Icon(Icons.account_balance_wallet_outlined),
+        ),
+      if (allowed.contains(_WorkspaceSection.expenses))
+        IconButton(
+          key: const Key('nav-expenses'),
+          tooltip: l10n.expenseTitle,
+          isSelected: selected == _WorkspaceSection.expenses,
+          onPressed: () => onSelect(_WorkspaceSection.expenses),
+          icon: const Icon(Icons.receipt_outlined),
+        ),
+      if (allowed.contains(_WorkspaceSection.reports))
+        IconButton(
+          key: const Key('nav-reports'),
+          tooltip: l10n.reportTitle,
+          isSelected: selected == _WorkspaceSection.reports,
+          onPressed: () => onSelect(_WorkspaceSection.reports),
+          icon: const Icon(Icons.bar_chart),
+        ),
+      if (allowed.contains(_WorkspaceSection.promotions))
+        IconButton(
+          key: const Key('nav-promotions'),
+          tooltip: l10n.promotionsTitle,
+          icon: const Icon(Icons.local_offer_outlined),
+          isSelected: selected == _WorkspaceSection.promotions,
+          onPressed: () => onSelect(_WorkspaceSection.promotions),
+        ),
+      if (allowed.contains(_WorkspaceSection.taxes))
+        IconButton(
+          key: const Key('nav-taxes'),
+          tooltip: l10n.taxesTitle,
+          icon: const Icon(Icons.receipt_long_outlined),
+          isSelected: selected == _WorkspaceSection.taxes,
+          onPressed: () => onSelect(_WorkspaceSection.taxes),
+        ),
+      if (allowed.contains(_WorkspaceSection.appSettings))
+        IconButton(
+          key: const Key('nav-app-settings'),
+          tooltip: l10n.appSettingsTitle,
+          isSelected: selected == _WorkspaceSection.appSettings,
+          onPressed: () => onSelect(_WorkspaceSection.appSettings),
+          icon: const Icon(Icons.settings_outlined),
+        ),
     ];
     return Container(
       decoration: BoxDecoration(

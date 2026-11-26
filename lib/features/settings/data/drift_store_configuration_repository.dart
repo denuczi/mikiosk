@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -7,7 +9,11 @@ import '../domain/store_configuration_repository.dart';
 
 final class DriftStoreConfigurationRepository
     implements StoreConfigurationRepository {
-  const DriftStoreConfigurationRepository(this._database);
+  const DriftStoreConfigurationRepository(
+    this._database, {
+    required this._access,
+  });
+  final CommercialAccess _access;
 
   static const _primarySlot = 'primary';
   final AppDatabase _database;
@@ -38,6 +44,7 @@ final class DriftStoreConfigurationRepository
 
   @override
   Future<void> create(StoreConfiguration configuration) async {
+    _access.require(AccessAction.manageStoreSettings);
     await _database.transaction(() async {
       final existing = await (_database.select(
         _database.storeProfiles,

@@ -20,6 +20,22 @@ final class DraftCart {
 
   bool get isEmpty => lines.isEmpty;
 
+  bool get hasManualDiscounts =>
+      orderDiscount.basisPoints != 0 ||
+      lines.values.any((line) => line.discount.basisPoints != 0);
+
+  /// An inherited draft can be sold by a cashier after removing manual
+  /// discounts. Product prices, quantities and coupons are not changed.
+  DraftCart withoutManualDiscounts() => _checked({
+    for (final entry in lines.entries)
+      entry.key: entry.value.discount.basisPoints == 0
+          ? entry.value
+          : entry.value.copyWith(
+              quantity: entry.value.quantity,
+              discount: DiscountRate.zero,
+            ),
+  }, discount: DiscountRate.zero);
+
   /// Badge count: whole pieces plus one entry for each measured product.
   int get unitCount => lines.values.fold(
     0,

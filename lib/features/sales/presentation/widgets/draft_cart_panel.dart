@@ -19,6 +19,7 @@ final class DraftCartPanel extends StatelessWidget {
     required this.onQuantityChanged,
     required this.onLineEdit,
     required this.onOrderDiscountEdit,
+    this.onRemoveManualDiscounts,
     required this.onClear,
     required this.showClose,
     this.onSave,
@@ -37,7 +38,8 @@ final class DraftCartPanel extends StatelessWidget {
   final ValueNotifier<DraftCart> cart;
   final void Function(String productId, int quantity) onQuantityChanged;
   final ValueChanged<DraftCartLine> onLineEdit;
-  final VoidCallback onOrderDiscountEdit;
+  final VoidCallback? onOrderDiscountEdit;
+  final VoidCallback? onRemoveManualDiscounts;
   final VoidCallback onClear;
   final bool showClose;
 
@@ -192,6 +194,9 @@ final class DraftCartPanel extends StatelessWidget {
                               onCouponApply: onCouponApply,
                               onCouponClear: onCouponClear,
                               onOrderDiscountEdit: onOrderDiscountEdit,
+                              onRemoveManualDiscounts: busy
+                                  ? null
+                                  : onRemoveManualDiscounts,
                               onCheckout: busy ? null : onCheckout,
                             ),
                           ],
@@ -398,6 +403,7 @@ final class _DraftSummary extends StatelessWidget {
   const _DraftSummary({
     required this.draft,
     required this.onOrderDiscountEdit,
+    this.onRemoveManualDiscounts,
     required this.promotionRules,
     required this.taxRules,
     required this.taxRulesReady,
@@ -408,7 +414,8 @@ final class _DraftSummary extends StatelessWidget {
   });
 
   final DraftCart draft;
-  final VoidCallback onOrderDiscountEdit;
+  final VoidCallback? onOrderDiscountEdit;
+  final VoidCallback? onRemoveManualDiscounts;
   final List<PromotionRule> promotionRules;
   final List<TaxRule> taxRules;
   final bool taxRulesReady;
@@ -459,12 +466,25 @@ final class _DraftSummary extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                OutlinedButton.icon(
-                  key: const Key('order-discount-button'),
-                  onPressed: onOrderDiscountEdit,
-                  icon: const Icon(Icons.percent_rounded, size: 18),
-                  label: Text(l10n.orderDiscount, textAlign: TextAlign.center),
-                ),
+                if (onOrderDiscountEdit != null)
+                  OutlinedButton.icon(
+                    key: const Key('order-discount-button'),
+                    onPressed: onOrderDiscountEdit,
+                    icon: const Icon(Icons.percent_rounded, size: 18),
+                    label: Text(
+                      l10n.orderDiscount,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                if (onOrderDiscountEdit == null &&
+                    draft.hasManualDiscounts &&
+                    onRemoveManualDiscounts != null) ...[
+                  Text(l10n.accessDiscountBlocked),
+                  TextButton(
+                    onPressed: onRemoveManualDiscounts,
+                    child: Text(l10n.accessRemoveManualDiscounts),
+                  ),
+                ],
                 if (onCouponApply != null) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(

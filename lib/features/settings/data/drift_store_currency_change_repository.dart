@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -16,8 +18,10 @@ final class DriftStoreCurrencyChangeRepository
   const DriftStoreCurrencyChangeRepository(
     this._db,
     this._catalog,
-    this._clock,
-  );
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final CountryPackCatalog _catalog;
   final Clock _clock;
@@ -27,7 +31,10 @@ final class DriftStoreCurrencyChangeRepository
   Future<CurrencyChangePreview> preview(
     CountryPack target,
     CurrencyConversionRate rate,
-  ) => _db.transaction(() async => (await _plan(target, rate)).preview);
+  ) async {
+    _access.require(AccessAction.manageStoreSettings);
+    return _db.transaction(() async => (await _plan(target, rate)).preview);
+  }
 
   Future<_ChangePlan> _plan(
     CountryPack target,
@@ -381,6 +388,7 @@ final class DriftStoreCurrencyChangeRepository
   @override
   Future<void> apply(CurrencyChangePreview expected) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageStoreSettings);
         final plan = await _plan(expected.target, expected.rate);
         final preview = plan.preview;
         if (preview.revision != expected.revision) {

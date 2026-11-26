@@ -1456,5 +1456,9 @@
   "accessInactive": "Inactive",
   "accessChangesSaved": "Changes saved. Sign in to continue.",
   "accessRetryAfter": "Try again in {seconds} seconds. Check the system clock if the wait is unexpected.",
-  "@accessRetryAfter": {"placeholders": {"seconds": {"type": "int"}}}
+  "@accessRetryAfter": {"placeholders": {"seconds": {"type": "int"}}},
+  "accessOperationDenied": "You do not have permission to perform this operation.",
+  "accessOwnerRequired": "This operation requires owner approval.",
+  "accessDiscountBlocked": "This cart contains manual discounts. Remove them or ask the owner to complete the sale.",
+  "accessRemoveManualDiscounts": "Remove manual discounts"
 }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,8 +103,14 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       await seed(db);
-      final repo = DriftInventoryStockRepository(db);
-      final history = DriftInventoryHistoryRepository(db);
+      final repo = DriftInventoryStockRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      );
+      final history = DriftInventoryHistoryRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      );
       final receipt = change(InventoryStockOperation.receipt, '0.125');
       await repo.apply(receipt, deviceId: device, timestampUtcMs: 2000);
       await expectLater(
@@ -159,7 +166,10 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       await seed(db);
-      final repo = DriftInventoryStockRepository(db);
+      final repo = DriftInventoryStockRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      );
       await db.customStatement(
         'UPDATE catalog_products SET reserved_steps = 9000',
       );
@@ -186,7 +196,13 @@ void main() {
       expect(current.stockSteps, 10000);
       expect(current.reservedSteps, 9000);
       expect(current.rowVersion, 1);
-      expect(await DriftInventoryHistoryRepository(db).history(), hasLength(1));
+      expect(
+        await DriftInventoryHistoryRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).history(),
+        hasLength(1),
+      );
     },
   );
 
@@ -214,7 +230,10 @@ void main() {
     }
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    final history = DriftInventoryHistoryRepository(db);
+    final history = DriftInventoryHistoryRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     final rows = await history.history();
     expect(rows.map((e) => e.deltaSteps), [1000, 10000]);
     expect(rows.every((e) => e.reason == null), isTrue);
@@ -224,7 +243,10 @@ void main() {
       ),
       db.schemaVersion,
     );
-    await DriftInventoryStockRepository(db).apply(
+    await DriftInventoryStockRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).apply(
       change(
         InventoryStockOperation.receipt,
         '1',

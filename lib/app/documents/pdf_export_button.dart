@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../features/access/domain/access_policy.dart';
+import '../../features/access/domain/commercial_access.dart';
 import '../../core/domain/quantity.dart';
 import '../../core/presentation/money_display.dart';
 import '../../core/presentation/quantity_unit_label.dart';
@@ -32,6 +34,7 @@ final class PdfExportButton extends StatefulWidget {
     this.compact = false,
     this.customerContacts = false,
     this.beforeLoad,
+    this.action = AccessAction.exportBulkData,
     super.key,
   });
   final Future<PdfContent> Function(
@@ -42,6 +45,7 @@ final class PdfExportButton extends StatefulWidget {
   load;
   final String? allLabel;
   final VoidCallback? beforeLoad;
+  final AccessAction action;
   final bool enabled, compact, customerContacts;
   @override
   State<PdfExportButton> createState() => _PdfExportButtonState();
@@ -59,6 +63,9 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
     final load = widget.load;
     setState(() => _busy = true);
     try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final access = container.read(commercialAccessProvider);
+      access.require(widget.action);
       await initializeDateFormatting(locale);
       if (!mounted) {
         return;
@@ -75,7 +82,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         return;
       }
       final (all, contacts, xlsx) = selection;
-      final container = ProviderScope.containerOf(context, listen: false);
+      access.require(widget.action);
       final db = container.read(appDatabaseProvider);
       final profiles = container.read(storeProfileRepositoryProvider);
       widget.beforeLoad?.call();
@@ -83,7 +90,8 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         if (!mounted) {
           throw StateError('Export screen closed');
         }
-        final sources = DocumentSources(db, l, display, locale);
+        access.require(widget.action);
+        final sources = DocumentSources(db, l, display, locale, access: access);
         final content = await load(sources, all, contacts);
         final profile = (await profiles.load()).details;
         String value(StoreProfileField field) => profile[field];
@@ -145,6 +153,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
         if (!mounted) {
           return;
         }
+        access.require(widget.action);
         final path = await savePdfDocument(context, bytes, xlsx: true);
         if (mounted && path != null) {
           await showPdfSavedConfirmation(context, path, title: l.xlsxSaved);
@@ -159,6 +168,7 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       if (!mounted) {
         return;
       }
+      access.require(widget.action);
       final savedPath = await showDialog<String>(
         context: context,
         barrierDismissible: false,
@@ -169,13 +179,22 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
             pages: [0],
             dpi: 120,
           ).first).toPng(),
-          save: (context) => savePdfDocument(context, bytes),
-          printDocument: () => Printing.layoutPdf(
-            name: 'Mikiosk.pdf',
-            format: documentFormat(snapshot.content),
-            dynamicLayout: false,
-            onLayout: (_) async => bytes,
-          ),
+          save: (context) {
+            access.require(widget.action);
+            return savePdfDocument(context, bytes);
+          },
+          printDocument: () {
+            access.require(widget.action);
+            return Printing.layoutPdf(
+              name: 'Mikiosk.pdf',
+              format: documentFormat(snapshot.content),
+              dynamicLayout: false,
+              onLayout: (_) async {
+                access.require(widget.action);
+                return bytes;
+              },
+            );
+          },
         ),
       );
       if (!mounted || savedPath == null) {
@@ -184,7 +203,9 @@ final class _PdfExportButtonState extends State<PdfExportButton> {
       await showPdfSavedConfirmation(context, savedPath);
     } catch (error) {
       if (mounted) {
-        final message = error is XlsxPrecisionException
+        final message = error is CommercialAccessDenied
+            ? l.accessOperationDenied
+            : error is XlsxPrecisionException
             ? l.xlsxPrecision
             : error is PdfLimitException
             ? l.pdfTooMany

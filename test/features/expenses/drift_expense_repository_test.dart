@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -55,9 +56,25 @@ void main() {
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
       final store = configuration();
-      await DriftStoreConfigurationRepository(db).create(store);
-      repository = DriftExpenseRepository(db, store, usd, clock, ids);
-      drawer = DriftCashRepository(db, store, usd, clock);
+      await DriftStoreConfigurationRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).create(store);
+      repository = DriftExpenseRepository(
+        db,
+        store,
+        usd,
+        clock,
+        ids,
+        access: const CommercialAccess.unprotected(),
+      );
+      drawer = DriftCashRepository(
+        db,
+        store,
+        usd,
+        clock,
+        access: const CommercialAccess.unprotected(),
+      );
       await repository.createCategory('Rent');
       category = (await repository.categories()).single;
     });
@@ -290,6 +307,7 @@ void main() {
           db,
           catalog,
           clock,
+          access: const CommercialAccess.unprotected(),
         );
         await converter.apply(
           await converter.preview(target, CurrencyConversionRate('2')),
@@ -298,13 +316,17 @@ void main() {
           repository.record(input()),
           fails(ExpenseFailure.stale),
         );
-        final store = (await DriftStoreConfigurationRepository(db).load())!;
+        final store = (await DriftStoreConfigurationRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).load())!;
         final fresh = DriftExpenseRepository(
           db,
           store,
           target.currency,
           clock,
           ids,
+          access: const CommercialAccess.unprotected(),
         );
         await fresh.reverse(original, fresh.newId(), 'Refund in USD', null);
         await fresh.record(
@@ -398,6 +420,7 @@ void main() {
           usd,
           time,
           ids,
+          access: const CommercialAccess.unprotected(),
         );
         await dated.record(
           ExpenseInput(
@@ -544,12 +567,16 @@ void main() {
       final initial = AppDatabase(NativeDatabase(file));
       final store = configuration();
       try {
-        await DriftStoreConfigurationRepository(initial).create(store);
+        await DriftStoreConfigurationRepository(
+          initial,
+          access: const CommercialAccess.unprotected(),
+        ).create(store);
         await DriftCashRepository(
           initial,
           store,
           usd,
           clock,
+          access: const CommercialAccess.unprotected(),
         ).open(Money(1000, usd));
       } finally {
         await initial.close();
@@ -569,6 +596,7 @@ void main() {
         usd,
         clock,
         ids,
+        access: const CommercialAccess.unprotected(),
       );
       expect(await repository.history(), isEmpty);
       expect((await repository.cashContext()).available, Money(1000, usd));
@@ -593,13 +621,17 @@ void main() {
     final initial = AppDatabase(NativeDatabase(file));
     final store = configuration();
     try {
-      await DriftStoreConfigurationRepository(initial).create(store);
+      await DriftStoreConfigurationRepository(
+        initial,
+        access: const CommercialAccess.unprotected(),
+      ).create(store);
       final repository = DriftExpenseRepository(
         initial,
         store,
         usd,
         clock,
         ids,
+        access: const CommercialAccess.unprotected(),
       );
       await repository.createCategory('Rent');
       final category = (await repository.categories()).single;
@@ -636,7 +668,14 @@ void main() {
     }
     final reopened = AppDatabase(NativeDatabase(file));
     addTearDown(reopened.close);
-    final repository = DriftExpenseRepository(reopened, store, usd, clock, ids);
+    final repository = DriftExpenseRepository(
+      reopened,
+      store,
+      usd,
+      clock,
+      ids,
+      access: const CommercialAccess.unprotected(),
+    );
     final row = (await repository.history()).single;
     expect(row.description, 'Legacy rent');
     expect(row.amount, Money(400, usd));

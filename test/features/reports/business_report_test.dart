@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,10 +72,22 @@ void main() {
       updatedAtUtcMs: 1000,
       rowVersion: 1,
     );
-    final stores = DriftStoreConfigurationRepository(db);
+    final stores = DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     await stores.create(store);
-    reports = DriftBusinessReportRepository(db, id, currency, clock);
-    drafts = DriftDraftRepository(db);
+    reports = DriftBusinessReportRepository(
+      db,
+      id,
+      currency,
+      clock,
+      access: const CommercialAccess.unprotected(),
+    );
+    drafts = DriftDraftRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     sales = DriftSalesRepository(
       database: db,
       pack: CountryPack(
@@ -86,12 +99,25 @@ void main() {
         fiscalMode: 'non_fiscal',
       ),
       stores: stores,
-      readPromotions: DriftPromotionRepository(db).readRules,
-      readTaxes: DriftTaxRepository(db).readRules,
+      readPromotions: DriftPromotionRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).readRules,
+      readTaxes: DriftTaxRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).readRules,
       clock: clock,
       ids: ids,
+      access: const CommercialAccess.unprotected(),
     );
-    drawer = DriftCashRepository(db, store, currency, clock);
+    drawer = DriftCashRepository(
+      db,
+      store,
+      currency,
+      clock,
+      access: const CommercialAccess.unprotected(),
+    );
     product = CatalogItem(
       id: productId,
       name: 'Coffee',
@@ -157,6 +183,7 @@ void main() {
         AppLocalizationsEn(),
         MoneyDisplay.forLocale('en'),
         'en',
+        access: const CommercialAccess.unprotected(),
       );
       final filtered = await db.transaction(
         () => sources.products(
@@ -226,6 +253,7 @@ void main() {
         currency,
         clock,
         ids,
+        access: const CommercialAccess.unprotected(),
       );
       final customer = await customers.save(
         CustomerInput(
@@ -245,6 +273,7 @@ void main() {
         AppLocalizationsEn(),
         MoneyDisplay.forLocale('en'),
         'en',
+        access: const CommercialAccess.unprotected(),
       );
       final plain = await db.transaction(
         () => sources.customers(customers, '', false, false),
@@ -269,7 +298,14 @@ void main() {
     () async {
       final saleId = await sell();
       clock.ms = 3000;
-      final returns = DriftSaleReturnRepository(db, sales, store, clock, ids);
+      final returns = DriftSaleReturnRepository(
+        db,
+        sales,
+        store,
+        clock,
+        ids,
+        access: const CommercialAccess.unprotected(),
+      );
       final plan = await returns.preview(saleId, SaleReturnKind.refund, [
         (position: 0, quantity: 125, restock: true),
       ]);
@@ -281,6 +317,7 @@ void main() {
         AppLocalizationsEn(),
         MoneyDisplay.forLocale('en'),
         'en',
+        access: const CommercialAccess.unprotected(),
       );
       final none = await db.transaction(
         () => sources.sales(
@@ -320,6 +357,7 @@ void main() {
       currency,
       clock,
       ids,
+      access: const CommercialAccess.unprotected(),
     );
     final a = await customers.save(CustomerInput(name: 'A'));
     final b = await customers.save(CustomerInput(name: 'B'));
@@ -358,14 +396,28 @@ void main() {
         .update(db.catalogProducts)
         .write(const CatalogProductsCompanion(costMinor: Value(800)));
     clock.ms = 3000;
-    final returns = DriftSaleReturnRepository(db, sales, store, clock, ids);
+    final returns = DriftSaleReturnRepository(
+      db,
+      sales,
+      store,
+      clock,
+      ids,
+      access: const CommercialAccess.unprotected(),
+    );
     final plan = await returns.preview(saleId, SaleReturnKind.refund, [
       (position: 0, quantity: 125, restock: true),
     ]);
     final returnId = returns.newId();
     await returns.prepare(plan, returnId, 'Refund');
     await returns.commit(plan, returnId, 'Refund', confirmed: true);
-    final expenses = DriftExpenseRepository(db, store, currency, clock, ids);
+    final expenses = DriftExpenseRepository(
+      db,
+      store,
+      currency,
+      clock,
+      ids,
+      access: const CommercialAccess.unprotected(),
+    );
     await expenses.createCategory(
       'Electricity',
       nature: ExpenseNature.operating,
@@ -432,7 +484,14 @@ void main() {
     'expense-only years and later reversals are represented in the trend',
     () async {
       clock.ms = DateTime(2025, 12, 15, 12).millisecondsSinceEpoch;
-      final expenses = DriftExpenseRepository(db, store, currency, clock, ids);
+      final expenses = DriftExpenseRepository(
+        db,
+        store,
+        currency,
+        clock,
+        ids,
+        access: const CommercialAccess.unprotected(),
+      );
       await expenses.createCategory(
         'Services',
         nature: ExpenseNature.operating,

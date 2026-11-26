@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../access/domain/access_policy.dart';
 import '../../../app/providers.dart';
 import '../../../app/documents/receipt_settings_dialog.dart';
 import '../../../app/widgets/mikiosk_brand.dart';
@@ -34,7 +35,12 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
   bool _saving = false;
 
   Future<void> _change(AppPreferences Function(AppPreferences) change) async {
-    if (_saving) return;
+    if (_saving ||
+        !ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.manageStoreSettings)) {
+      return;
+    }
     final message = AppLocalizations.of(context)!.appSettingsSaveFailure;
     setState(() => _saving = true);
     try {
@@ -50,7 +56,12 @@ final class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
   }
 
   Future<void> _reset() async {
-    if (_saving) return;
+    if (_saving ||
+        !ref
+            .read(commercialAccessProvider)
+            .allows(AccessAction.manageStoreSettings)) {
+      return;
+    }
     final message = AppLocalizations.of(context)!.appSettingsSaveFailure;
     setState(() => _saving = true);
     try {

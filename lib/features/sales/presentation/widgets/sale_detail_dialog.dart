@@ -1,3 +1,4 @@
+import '../../../access/domain/access_policy.dart';
 import '../../../../app/documents/pdf_export_button.dart';
 import '../../../../app/documents/receipt_actions.dart';
 
@@ -25,6 +26,7 @@ final class SaleDetailDialog extends StatefulWidget {
     required this.storeId,
     required this.saleId,
     this.returns,
+    this.showProfitability = true,
     this.onOpenCash,
     this.onOpenSettings,
     this.onOpenPos,
@@ -34,6 +36,7 @@ final class SaleDetailDialog extends StatefulWidget {
   final String storeId;
   final String saleId;
   final SaleReturnRepository? returns;
+  final bool showProfitability;
   final VoidCallback? onOpenCash, onOpenSettings, onOpenPos;
 
   @override
@@ -98,9 +101,15 @@ final class _SaleDetailDialogState extends State<SaleDetailDialog> {
                 }
                 final offset = widget.returns == null ? 1 : 2;
                 if (index == sale.quote.lines.length + offset) {
-                  return _Settlement(sale: sale);
+                  return _Settlement(
+                    sale: sale,
+                    showProfitability: widget.showProfitability,
+                  );
                 }
-                final line = _Line(line: sale.quote.lines[index - offset]);
+                final line = _Line(
+                  line: sale.quote.lines[index - offset],
+                  showCost: widget.showProfitability,
+                );
                 if (index == offset) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,6 +133,7 @@ final class _SaleDetailDialogState extends State<SaleDetailDialog> {
       actions: [
         SaleReceiptButton(load: () => _sale),
         PdfExportButton(
+          action: AccessAction.printReceipt,
           load: (sources, _, _) => sources.sale(
             widget.repository,
             widget.returns,
@@ -185,7 +195,8 @@ final class _SaleHeader extends StatelessWidget {
 }
 
 final class _Line extends StatelessWidget {
-  const _Line({required this.line});
+  const _Line({required this.line, required this.showCost});
+  final bool showCost;
   final SaleLineSnapshot line;
   @override
   Widget build(BuildContext context) {
@@ -225,8 +236,9 @@ final class _Line extends StatelessWidget {
             ],
           ),
           Text('$quantity $unit × ${money.formatWithCode(line.unitPrice)}'),
-          if (line.unitCost case final cost?)
-            _Amount(label: l10n.productCost, value: cost),
+          if (showCost)
+            if (line.unitCost case final cost?)
+              _Amount(label: l10n.productCost, value: cost),
           if (discount.minorUnits > 0)
             _Amount(label: l10n.totalDiscount, value: discount.times(-1)),
           if (line.taxMode != null && line.tax.minorUnits != 0)
@@ -243,7 +255,8 @@ final class _Line extends StatelessWidget {
 }
 
 final class _Settlement extends StatelessWidget {
-  const _Settlement({required this.sale});
+  const _Settlement({required this.sale, required this.showProfitability});
+  final bool showProfitability;
   final RecordedSale sale;
   @override
   Widget build(BuildContext context) {
@@ -317,8 +330,10 @@ final class _Settlement extends StatelessWidget {
             value: sale.customer!.credit,
             emphasis: true,
           ),
-        const SizedBox(height: 24),
-        _Profitability(sale: sale),
+        if (showProfitability) ...[
+          const SizedBox(height: 24),
+          _Profitability(sale: sale),
+        ],
       ],
     );
   }

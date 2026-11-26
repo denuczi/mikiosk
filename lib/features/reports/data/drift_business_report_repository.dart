@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -18,8 +20,10 @@ final class DriftBusinessReportRepository implements BusinessReportRepository {
     this._db,
     this._storeId,
     this._current,
-    this._clock,
-  );
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final String _storeId;
   final Currency _current;
@@ -99,6 +103,7 @@ final class DriftBusinessReportRepository implements BusinessReportRepository {
 
   @override
   Future<List<Currency>> currencies() async {
+    _access.require(AccessAction.readProfitability);
     final result = await _rows(
       '''
 SELECT currency_code AS code,currency_fraction_digits AS digits FROM sale_records WHERE store_id=?
@@ -429,6 +434,7 @@ SELECT kind,SUM(amount) AS net FROM tenders GROUP BY kind
   @override
   Future<BusinessReport> load(Currency currency, HistoryDateBounds bounds) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readProfitability);
         final sold = _scope(currency, bounds);
         final returned = _scope(currency, bounds, date: 'r.recorded_at');
         return BusinessReport(
@@ -448,6 +454,7 @@ SELECT kind,SUM(amount) AS net FROM tenders GROUP BY kind
     SaleHistoryFilter filter, {
     String? customerId,
   }) => _db.transaction(() async {
+    _access.require(AccessAction.readProfitability);
     if (!filter.hasValidPrefix) {
       return <SalesReport>[];
     }
@@ -471,6 +478,7 @@ SELECT kind,SUM(amount) AS net FROM tenders GROUP BY kind
   @override
   Future<List<ReportBucket>> trend(Currency currency, ReportTrend period) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readProfitability);
         final now = _clock.nowUtc().toLocal();
         final annual = period == ReportTrend.allYears;
         final count = switch (period) {

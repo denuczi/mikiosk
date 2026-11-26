@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,10 @@ void main() {
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    repository = DriftInventoryHistoryRepository(db);
+    repository = DriftInventoryHistoryRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     await db
         .into(db.catalogProducts)
         .insert(

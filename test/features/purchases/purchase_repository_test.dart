@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,10 @@ void main() {
       updatedAtUtcMs: 1000,
       rowVersion: 1,
     );
-    await DriftStoreConfigurationRepository(database).create(store);
+    await DriftStoreConfigurationRepository(
+      database,
+      access: const CommercialAccess.unprotected(),
+    ).create(store);
   }
 
   Future<CatalogItem> product({
@@ -100,7 +104,12 @@ void main() {
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
       await setup(db);
-      repository = DriftPurchaseRepository(db, store, const SystemClock());
+      repository = DriftPurchaseRepository(
+        db,
+        store,
+        const SystemClock(),
+        access: const CommercialAccess.unprotected(),
+      );
       await repository.saveSupplier(
         Supplier(
           id: ids.next(),

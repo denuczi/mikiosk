@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,15 +115,20 @@ void main() {
     const SystemClock(),
     const UuidV7Generator(),
     currencyEpoch: currencyEpoch,
+    access: const CommercialAccess.unprotected(),
   );
   group('currency conversion', () {
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
-      stores = DriftStoreConfigurationRepository(db);
+      stores = DriftStoreConfigurationRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      );
       repository = DriftStoreCurrencyChangeRepository(
         db,
         catalog,
         const SystemClock(),
+        access: const CommercialAccess.unprotected(),
       );
       await seed();
     });
@@ -532,6 +538,7 @@ void main() {
             db,
             const UuidV7Generator(),
             currencyEpoch: oldEpoch,
+            access: const CommercialAccess.unprotected(),
           ),
           clock: const SystemClock(),
           ids: const UuidV7Generator(),
@@ -546,11 +553,17 @@ void main() {
           const SystemClock(),
           const UuidV7Generator(),
           currencyEpoch: oldEpoch,
+          access: const CommercialAccess.unprotected(),
         );
-        final oldDrafts = DriftDraftRepository(db, currencyEpoch: oldEpoch);
+        final oldDrafts = DriftDraftRepository(
+          db,
+          currencyEpoch: oldEpoch,
+          access: const CommercialAccess.unprotected(),
+        );
         final oldPromotions = DriftPromotionRepository(
           db,
           currencyEpoch: oldEpoch,
+          access: const CommercialAccess.unprotected(),
         );
         await repository.apply(await repository.preview(jpy, rate));
         await repository.apply(
@@ -690,7 +703,10 @@ void main() {
     final file = File('${directory.path}/store.sqlite');
     final initial = AppDatabase(NativeDatabase(file));
     try {
-      await DriftStoreConfigurationRepository(initial).create(configuration());
+      await DriftStoreConfigurationRepository(
+        initial,
+        access: const CommercialAccess.unprotected(),
+      ).create(configuration());
       final account = DriftCustomerRepository(
         initial,
         storeId,
@@ -698,6 +714,7 @@ void main() {
         usd,
         const SystemClock(),
         const UuidV7Generator(),
+        access: const CommercialAccess.unprotected(),
       );
       final customer = await account.save(CustomerInput(name: 'Ana'));
       await account.postEntry(customer, AccountEntryKind.debt, Money(100, usd));
@@ -740,12 +757,15 @@ void main() {
       final file = File('${directory.path}/store.sqlite');
       final initial = AppDatabase(NativeDatabase(file));
       try {
-        await DriftStoreConfigurationRepository(initial)
-            .create(configuration());
+        await DriftStoreConfigurationRepository(
+          initial,
+          access: const CommercialAccess.unprotected(),
+        ).create(configuration());
         final changes = DriftStoreCurrencyChangeRepository(
           initial,
           catalog,
           const SystemClock(),
+          access: const CommercialAccess.unprotected(),
         );
         await changes.apply(await changes.preview(jpy, rate));
       } finally {
@@ -760,8 +780,10 @@ void main() {
       }
       final reopened = AppDatabase(NativeDatabase(file));
       addTearDown(reopened.close);
-      final persisted = (await DriftStoreConfigurationRepository(reopened)
-          .load())!;
+      final persisted = (await DriftStoreConfigurationRepository(
+        reopened,
+        access: const CommercialAccess.unprotected(),
+      ).load())!;
       expect(persisted.currencyCode, 'JPY');
       expect(persisted.currencyEpoch, 1);
       expect(
@@ -780,6 +802,7 @@ void main() {
         reopened,
         catalog,
         const SystemClock(),
+        access: const CommercialAccess.unprotected(),
       );
       await changes.apply(
         await changes.preview(kwd, CurrencyConversionRate('1', nominal: true)),

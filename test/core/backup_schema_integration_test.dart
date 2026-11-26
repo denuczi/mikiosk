@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -42,7 +43,10 @@ void main() {
       );
       final file = File('${sandbox.path}/store.mikiosk-backup');
       try {
-        await DriftStoreConfigurationRepository(db).create(profile);
+        await DriftStoreConfigurationRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).create(profile);
         await service.create(file);
         await service.restore(file);
       } finally {
@@ -52,8 +56,10 @@ void main() {
       final selected = storage.prepareStartup()!;
       final restored = open(selected);
       try {
-        final loaded = (await DriftStoreConfigurationRepository(restored)
-            .load())!;
+        final loaded = (await DriftStoreConfigurationRepository(
+          restored,
+          access: const CommercialAccess.unprotected(),
+        ).load())!;
         expect(loaded.businessName, profile.businessName);
         expect(loaded.deviceId, profile.deviceId);
         expect(loaded.createdAtUtcMs, profile.createdAtUtcMs);
@@ -67,7 +73,13 @@ void main() {
       }
       final fresh = open(storage.prepareStartup()!);
       try {
-        expect(await DriftStoreConfigurationRepository(fresh).load(), isNull);
+        expect(
+          await DriftStoreConfigurationRepository(
+            fresh,
+            access: const CommercialAccess.unprotected(),
+          ).load(),
+          isNull,
+        );
       } finally {
         await fresh.close();
       }
@@ -85,7 +97,10 @@ void main() {
       AppDatabase open(Directory directory) =>
           AppDatabase(NativeDatabase(File('${directory.path}/mikiosk.sqlite')));
       final legacy = open(source);
-      await DriftStoreConfigurationRepository(legacy).create(
+      await DriftStoreConfigurationRepository(
+        legacy,
+        access: const CommercialAccess.unprotected(),
+      ).create(
         StoreConfiguration(
           id: '59f819be-b15b-4717-b4b3-a09af110feba',
           businessName: 'Legacy shop',
@@ -127,7 +142,10 @@ void main() {
       final selected = StorageGenerations(target).prepareStartup()!;
       final restored = open(selected);
       try {
-        final store = await DriftStoreConfigurationRepository(restored).load();
+        final store = await DriftStoreConfigurationRepository(
+          restored,
+          access: const CommercialAccess.unprotected(),
+        ).load();
         expect(store?.businessName, 'Legacy shop');
         expect(
           await restored

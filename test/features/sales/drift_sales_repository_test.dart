@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
+import 'package:mikiosk/features/catalog/data/drift_catalog_repository.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,15 +85,28 @@ void main() {
 
   void open() {
     db = AppDatabase(NativeDatabase(file));
-    drafts = DriftDraftRepository(db);
+    drafts = DriftDraftRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     sales = DriftSalesRepository(
       database: db,
       pack: pack,
-      stores: DriftStoreConfigurationRepository(db),
-      readPromotions: DriftPromotionRepository(db).readRules,
-      readTaxes: DriftTaxRepository(db).readRules,
+      stores: DriftStoreConfigurationRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ),
+      readPromotions: DriftPromotionRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).readRules,
+      readTaxes: DriftTaxRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).readRules,
       clock: const _FixedClock(),
       ids: const UuidV7Generator(),
+      access: const CommercialAccess.unprotected(),
     );
   }
 
@@ -121,7 +137,10 @@ void main() {
     directory = await Directory.systemTemp.createTemp('mikiosk_sales_');
     file = File('${directory.path}/store.sqlite');
     open();
-    await DriftStoreConfigurationRepository(db).create(
+    await DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       StoreConfiguration(
         id: storeId,
         businessName: 'Shop',
@@ -165,19 +184,293 @@ void main() {
 
   Future<DriftCashRepository> register() async => DriftCashRepository(
     db,
-    (await DriftStoreConfigurationRepository(db).load())!,
+    (await DriftStoreConfigurationRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).load())!,
     currency,
     const _FixedClock(),
+    access: const CommercialAccess.unprotected(),
   );
 
   Future<DriftSaleReturnRepository> returns() async =>
       DriftSaleReturnRepository(
         db,
         sales,
-        (await DriftStoreConfigurationRepository(db).load())!,
+        (await DriftStoreConfigurationRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).load())!,
         const _FixedClock(),
         const UuidV7Generator(),
+        access: const CommercialAccess.unprotected(),
       );
+
+  final cashierAccess = CommercialAccess.session(
+    const OperatorProfile(
+      id: 'cashier',
+      name: 'Cashier',
+      role: OperatorRole.cashier,
+      active: true,
+    ),
+    () => true,
+  );
+
+  DriftSalesRepository cashierSales() => DriftSalesRepository(
+    database: db,
+    pack: pack,
+    stores: DriftStoreConfigurationRepository(db, access: cashierAccess),
+    readPromotions: DriftPromotionRepository(
+      db,
+      access: cashierAccess,
+    ).readRules,
+    readTaxes: DriftTaxRepository(db, access: cashierAccess).readRules,
+    clock: const _FixedClock(),
+    ids: const UuidV7Generator(),
+    access: cashierAccess,
+  );
+
+  test(
+    'cashier sells and recovers checkout without seeing historical cost',
+    () async {
+      await makeDraft();
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(601)));
+      final catalog = DriftCatalogRepository(
+        db,
+        const UuidV7Generator(),
+        access: cashierAccess,
+      );
+      expect((await catalog.findSellableById(productId))!.cost, isNull);
+      await expectLater(
+        catalog.costHistory(productId),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final restricted = cashierSales();
+      final quote = await restricted.prepare(storeId);
+      expect(quote.lines.single.unitCost, isNull);
+      final attempt = await restricted.begin(quote, cash(quote));
+      expect(
+        (await restricted.pending(storeId))!.quote.lines.single.unitCost,
+        isNull,
+      );
+      await restricted.confirmPayment(storeId, attempt.id, 0);
+      final sale = await restricted.complete(storeId, attempt.id);
+      expect(sale.quote.lines.single.unitCost, isNull);
+      expect(
+        (await sales.find(
+          storeId,
+          sale.id,
+        ))!.quote.lines.single.unitCost?.minorUnits,
+        601,
+      );
+      expect((await restricted.complete(storeId, attempt.id)).id, sale.id);
+      expect(await balance(), (stock: 9625, reserved: 0));
+    },
+  );
+
+  test(
+    'multi-line refund tokens preserve historical costs and all selections',
+    () async {
+      const secondId = '79f819be-b15b-4717-b4b3-a09af110feba';
+      final second = CatalogItem(
+        id: secondId,
+        name: 'Tea',
+        price: product.price,
+        categoryId: null,
+        barcode: null,
+        isActive: true,
+        rowVersion: 1,
+        unit: product.unit,
+      );
+      await db
+          .into(db.catalogProducts)
+          .insert(
+            CatalogProductsCompanion.insert(
+              id: secondId,
+              name: second.name,
+              priceMinor: second.price.minorUnits,
+              costMinor: const Value(800),
+              currencyCode: currency.code,
+              currencyFractionDigits: currency.fractionDigits,
+              unitCode: Value(second.unit.code),
+              stockSteps: const Value(10000),
+              deviceId: deviceId,
+              createdAt: 1000,
+              updatedAt: 1000,
+              rowVersion: 1,
+            ),
+          );
+      await (db.update(db.catalogProducts)
+            ..where((p) => p.id.equals(productId)))
+          .write(const CatalogProductsCompanion(costMinor: Value(601)));
+      final drawer = await register();
+      await drawer.open(Money(1000, currency));
+      await drafts.saveActive(
+        SavedDraft(
+          id: const UuidV7Generator().next(),
+          storeId: storeId,
+          title: 'Draft',
+          status: DraftStatus.active,
+          cart: DraftCart(currency: currency)
+              .add(product)
+              .add(second)
+              .withQuantity(productId, 375)
+              .withQuantity(secondId, 375),
+          createdAtUtcMs: 1000,
+          updatedAtUtcMs: 1000,
+          rowVersion: 0,
+        ),
+      );
+      final quote = await sales.prepare(storeId);
+      final sale = await sales.finalize(quote, cash(quote));
+      final owner = await returns();
+      const selections = [
+        (position: 0, quantity: 125, restock: true),
+        (position: 1, quantity: 125, restock: true),
+      ];
+      final plan = await owner.preview(
+        sale.id,
+        SaleReturnKind.refund,
+        selections,
+      );
+      expect(
+        plan.lines.map((l) => l.recoveredCostMinor),
+        unorderedEquals([75, 100]),
+      );
+      final different = await owner.preview(sale.id, SaleReturnKind.refund, [
+        selections.first,
+        (position: 1, quantity: 125, restock: false),
+      ]);
+      expect(different.total, plan.total);
+      expect(different.signature, isNot(plan.signature));
+      final id = owner.newId();
+      await owner.prepare(plan, id, 'Multi-line refund');
+      final restricted = DriftSaleReturnRepository(
+        db,
+        cashierSales(),
+        (await DriftStoreConfigurationRepository(
+          db,
+          access: cashierAccess,
+        ).load())!,
+        const _FixedClock(),
+        const UuidV7Generator(),
+        access: cashierAccess,
+      );
+      final pending = (await restricted.pending(sale.id))!;
+      expect(pending.plan.signature, plan.signature);
+      expect(pending.plan.lines.map((l) => l.recoveredCostMinor), [null, null]);
+      await restricted.commit(
+        pending.plan,
+        id,
+        pending.reason,
+        confirmed: true,
+      );
+      await restricted.commit(
+        pending.plan,
+        id,
+        pending.reason,
+        confirmed: true,
+      );
+      final stored = await db
+          .customSelect(
+            'SELECT recovered_cost_minor FROM sale_return_lines WHERE return_id=?',
+            variables: [Variable.withString(id)],
+          )
+          .get();
+      expect(
+        stored.map((r) => r.read<int>('recovered_cost_minor')),
+        unorderedEquals([75, 100]),
+      );
+      expect((await owner.load(sale.id)).refundedMinor, 250);
+    },
+  );
+
+  test(
+    'cashier cannot introduce discounts or forge a captured selling price',
+    () async {
+      final draft = await makeDraft();
+      final restricted = DriftDraftRepository(db, access: cashierAccess);
+      SavedDraft edit(DraftCart cart) => SavedDraft(
+        id: draft.id,
+        storeId: storeId,
+        title: draft.title,
+        status: DraftStatus.active,
+        cart: cart,
+        createdAtUtcMs: draft.createdAtUtcMs,
+        updatedAtUtcMs: 2000,
+        rowVersion: draft.rowVersion,
+      );
+      await expectLater(
+        restricted.saveActive(
+          edit(draft.cart.withOrderDiscount(DiscountRate(1000))),
+        ),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final line = draft.cart.lines[productId]!;
+      final forged = DraftCart(
+        currency: currency,
+        lines: {
+          productId: line.copyWith(
+            quantity: line.quantity,
+            unitPrice: Money(1, currency),
+          ),
+        },
+      );
+      await expectLater(
+        restricted.saveActive(edit(forged)),
+        throwsA(isA<DraftStorageException>()),
+      );
+      final saved = await restricted.saveActive(
+        edit(draft.cart.withQuantity(productId, 500)),
+      );
+      expect(saved.cart.lines[productId]!.quantity, 500);
+      expect(saved.cart.lines[productId]!.unitPrice, product.price);
+    },
+  );
+
+  test(
+    'cashier can resume a previously prepared refund but cannot start one',
+    () async {
+      final drawer = await register();
+      await drawer.open(Money(1000, currency));
+      await makeDraft();
+      await db
+          .update(db.catalogProducts)
+          .write(const CatalogProductsCompanion(costMinor: Value(601)));
+      final quote = await sales.prepare(storeId);
+      final sale = await sales.finalize(quote, cash(quote));
+      final owner = await returns();
+      const selections = [(position: 0, quantity: 125, restock: true)];
+      final restricted = DriftSaleReturnRepository(
+        db,
+        cashierSales(),
+        (await DriftStoreConfigurationRepository(
+          db,
+          access: cashierAccess,
+        ).load())!,
+        const _FixedClock(),
+        const UuidV7Generator(),
+        access: cashierAccess,
+      );
+      await expectLater(
+        restricted.preview(sale.id, SaleReturnKind.refund, selections),
+        throwsA(isA<CommercialAccessDenied>()),
+      );
+      final plan = await owner.preview(
+        sale.id,
+        SaleReturnKind.refund,
+        selections,
+      );
+      final id = owner.newId();
+      await owner.prepare(plan, id, 'Test');
+      final pending = (await restricted.pending(sale.id))!;
+      expect(pending.plan.lines.single.recoveredCostMinor, isNull);
+      await restricted.commit(pending.plan, id, 'Test', confirmed: true);
+      expect(await balance(), (stock: 9750, reserved: 0));
+    },
+  );
 
   test(
     'partial returns preserve original sale and split tender, stock and cash',
@@ -222,6 +515,7 @@ void main() {
       final profile = await DriftStoreProfileRepository(
         db,
         const _FixedClock(),
+        access: const CommercialAccess.unprotected(),
       ).load();
       final receipt = await returnReceipt(
         db: db,
@@ -261,10 +555,10 @@ void main() {
       expect(row.fullyReturned, isTrue);
       expect(row.refunded, Money(375, currency));
       expect(
-        (await DriftInventoryHistoryRepository(db)
-                .history(kind: InventoryMovementKind.saleReturn))
-            .single
-            .saleId,
+        (await DriftInventoryHistoryRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).history(kind: InventoryMovementKind.saleReturn)).single.saleId,
         sale.id,
       );
       expect(
@@ -559,6 +853,7 @@ void main() {
         db,
         packs,
         const _FixedClock(),
+        access: const CommercialAccess.unprotected(),
       );
       await expectLater(
         change.preview(target, CurrencyConversionRate('2')),
@@ -590,6 +885,7 @@ void main() {
         db,
         packs,
         const _FixedClock(),
+        access: const CommercialAccess.unprotected(),
       );
       final preview = await change.preview(target, CurrencyConversionRate('2'));
       await drawer.open(Money(0, currency));
@@ -636,6 +932,7 @@ void main() {
       currency,
       const _FixedClock(),
       const UuidV7Generator(),
+      access: const CommercialAccess.unprotected(),
     ).save(CustomerInput(name: 'Credit customer'));
     final attempt = await sales.begin(
       quote,
@@ -713,6 +1010,7 @@ void main() {
         db,
         packs,
         const _FixedClock(),
+        access: const CommercialAccess.unprotected(),
       );
       await change.apply(
         await change.preview(target, CurrencyConversionRate('2')),
@@ -720,16 +1018,27 @@ void main() {
       await expectLater(sales.prepare(storeId), throwsA(isA<StateError>()));
       final currencyEpoch = (await DriftStoreConfigurationRepository(
         db,
+        access: const CommercialAccess.unprotected(),
       ).load())!.currencyEpoch;
       final updatedSales = DriftSalesRepository(
         database: db,
         currencyEpoch: currencyEpoch,
         pack: target,
-        stores: DriftStoreConfigurationRepository(db),
-        readPromotions: DriftPromotionRepository(db).readRules,
-        readTaxes: DriftTaxRepository(db).readRules,
+        stores: DriftStoreConfigurationRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ),
+        readPromotions: DriftPromotionRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).readRules,
+        readTaxes: DriftTaxRepository(
+          db,
+          access: const CommercialAccess.unprotected(),
+        ).readRules,
         clock: const _FixedClock(),
         ids: const UuidV7Generator(),
+        access: const CommercialAccess.unprotected(),
       );
       expect(
         (await updatedSales.find(storeId, oldSale.id))!.quote.matches(quote),
@@ -751,7 +1060,11 @@ void main() {
         unit: product.unit,
         stockSteps: converted.stockSteps,
       );
-      await DriftDraftRepository(db, currencyEpoch: currencyEpoch).saveActive(
+      await DriftDraftRepository(
+        db,
+        currencyEpoch: currencyEpoch,
+        access: const CommercialAccess.unprotected(),
+      ).saveActive(
         SavedDraft(
           id: const UuidV7Generator().next(),
           storeId: storeId,
@@ -791,6 +1104,7 @@ void main() {
         db,
         packs,
         const _FixedClock(),
+        access: const CommercialAccess.unprotected(),
       );
       await expectLater(
         change.preview(target, CurrencyConversionRate('2')),
@@ -1002,7 +1316,10 @@ void main() {
   });
 
   test('inventory records one deduction for a recovered checkout', () async {
-    final history = DriftInventoryHistoryRepository(db);
+    final history = DriftInventoryHistoryRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    );
     await makeDraft();
     final quote = await sales.prepare(storeId);
     final attempt = await sales.begin(quote, cash(quote));
@@ -1016,7 +1333,10 @@ void main() {
     open();
     final sale = await sales.complete(storeId, attempt.id);
     expect((await sales.complete(storeId, attempt.id)).id, sale.id);
-    final entries = await DriftInventoryHistoryRepository(db).history();
+    final entries = await DriftInventoryHistoryRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).history();
     expect(entries, hasLength(2));
     expect(entries.first.kind, InventoryMovementKind.sale);
     expect(entries.first.saleId, sale.id);
@@ -1032,7 +1352,13 @@ void main() {
     final attempt = await sales.begin(quote, cash(quote));
     await sales.abandonUnpaid(storeId, attempt.id);
     expect(await balance(), (stock: 10000, reserved: 0));
-    expect(await DriftInventoryHistoryRepository(db).history(), hasLength(1));
+    expect(
+      await DriftInventoryHistoryRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).history(),
+      hasLength(1),
+    );
   });
 
   test(
@@ -1051,7 +1377,10 @@ void main() {
         legacy.close();
         open();
       }
-      final history = DriftInventoryHistoryRepository(db);
+      final history = DriftInventoryHistoryRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      );
       final baseline = (await history.history()).single;
       expect(baseline.kind, InventoryMovementKind.baseline);
       expect(baseline.resultingSteps, 10000);
@@ -1067,7 +1396,10 @@ void main() {
 
   test('sale snapshots and change survive restart and replay', () async {
     await makeDraft();
-    await DriftTaxRepository(db).create(
+    await DriftTaxRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       TaxRule(
         id: const UuidV7Generator().next(),
         name: 'Tax',
@@ -1114,7 +1446,10 @@ void main() {
       throwsA(isA<CheckoutException>()),
     );
     expect(await sales.history(storeId), hasLength(1));
-    final movements = await DriftInventoryHistoryRepository(db).history();
+    final movements = await DriftInventoryHistoryRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).history();
     expect(movements, hasLength(2));
     expect(movements.first.kind, InventoryMovementKind.sale);
     expect(movements.first.saleId, first.id);
@@ -1143,7 +1478,10 @@ void main() {
       throwsA(isA<CheckoutException>()),
     );
     final updated = await sales.prepare(storeId);
-    await DriftTaxRepository(db).create(
+    await DriftTaxRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       TaxRule(
         id: const UuidV7Generator().next(),
         name: 'Tax',
@@ -1187,7 +1525,10 @@ void main() {
         rowVersion: draft.rowVersion,
       ),
     );
-    await DriftTaxRepository(db).create(
+    await DriftTaxRepository(
+      db,
+      access: const CommercialAccess.unprotected(),
+    ).create(
       TaxRule(
         id: const UuidV7Generator().next(),
         name: 'Included tax',
@@ -1252,7 +1593,13 @@ void main() {
     expect(await sales.history(storeId), isEmpty);
     expect(await db.select(db.saleLineRecords).get(), isEmpty);
     expect(await balance(), (stock: 10000, reserved: 0));
-    expect(await DriftInventoryHistoryRepository(db).history(), hasLength(1));
+    expect(
+      await DriftInventoryHistoryRepository(
+        db,
+        access: const CommercialAccess.unprotected(),
+      ).history(),
+      hasLength(1),
+    );
     expect((await drafts.loadActive(storeId, currency))!.id, draft.id);
     await db.customStatement('DROP TRIGGER reject_payment');
     expect(
@@ -1517,6 +1864,7 @@ void main() {
     currency,
     const _FixedClock(),
     const UuidV7Generator(),
+    access: const CommercialAccess.unprotected(),
   );
 
   test(

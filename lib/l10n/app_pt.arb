@@ -1372,5 +1372,9 @@
   "accessActive": "Ativo",
   "accessInactive": "Inativo",
   "accessChangesSaved": "Alterações salvas. Entre para continuar.",
-  "accessRetryAfter": "Tente novamente em {seconds} segundos. Verifique o relógio do sistema se a espera for inesperada."
+  "accessRetryAfter": "Tente novamente em {seconds} segundos. Verifique o relógio do sistema se a espera for inesperada.",
+  "accessOperationDenied": "Você não tem permissão para realizar esta operação.",
+  "accessOwnerRequired": "Esta operação exige autorização do proprietário.",
+  "accessDiscountBlocked": "Este carrinho contém descontos manuais. Remova-os ou peça ao proprietário que conclua a venda.",
+  "accessRemoveManualDiscounts": "Remover descontos manuais"
 }

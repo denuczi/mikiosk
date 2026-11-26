@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../features/access/domain/access_policy.dart';
 import '../../core/domain/receipt_preferences.dart';
 import '../../core/presentation/money_display.dart';
 import '../../features/sales/domain/sales_repository.dart';
@@ -84,6 +85,7 @@ Future<ReceiptDocument> loadSaleReceipt(
   required bool copy,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  container.read(commercialAccessProvider).require(AccessAction.printReceipt);
   final repository = container.read(storeProfileRepositoryProvider);
   final l10n = AppLocalizations.of(context)!;
   final money = MoneyDisplay.of(context);
@@ -110,6 +112,7 @@ Future<ReceiptDocument> loadReturnReceipt(
   String returnId,
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  container.read(commercialAccessProvider).require(AccessAction.printReceipt);
   final profiles = container.read(storeProfileRepositoryProvider);
   final db = container.read(appDatabaseProvider);
   final l10n = AppLocalizations.of(context)!;
@@ -134,6 +137,7 @@ Future<ReceiptDocument> loadRepaymentReceipt(
   String customerName,
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
+  container.read(commercialAccessProvider).require(AccessAction.printReceipt);
   final profiles = container.read(storeProfileRepositoryProvider);
   final l10n = AppLocalizations.of(context)!;
   final money = MoneyDisplay.of(context);

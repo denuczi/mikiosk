@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access/domain/access_policy.dart';
 import '../../../app/providers.dart';
 import '../../../app/documents/pdf_export_button.dart';
 import '../../../app/documents/receipt_actions.dart';
@@ -34,7 +35,14 @@ final class _CustomerDetailDialogState
   bool _busy = false;
 
   Future<void> _open(AccountEntryKind? kind) async {
-    if (_busy || _customer.archived) return;
+    if (_busy ||
+        _customer.archived ||
+        (kind == AccountEntryKind.debt &&
+            !ref
+                .read(commercialAccessProvider)
+                .allows(AccessAction.manualCustomerDebt))) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       final saved = await showDialog<Customer>(
@@ -76,6 +84,9 @@ final class _CustomerDetailDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final canAddDebt = ref
+        .watch(commercialAccessProvider)
+        .allows(AccessAction.manualCustomerDebt);
     final money = MoneyDisplay.of(context);
     final details = _customer.details;
     final query = (id: _customer.id, offset: _offset);
@@ -131,13 +142,14 @@ final class _CustomerDetailDialogState
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              OutlinedButton.icon(
-                                onPressed: _busy || _customer.archived
-                                    ? null
-                                    : () => _open(AccountEntryKind.debt),
-                                icon: const Icon(Icons.add),
-                                label: Text(l10n.customerAddDebt),
-                              ),
+                              if (canAddDebt)
+                                OutlinedButton.icon(
+                                  onPressed: _busy || _customer.archived
+                                      ? null
+                                      : () => _open(AccountEntryKind.debt),
+                                  icon: const Icon(Icons.add),
+                                  label: Text(l10n.customerAddDebt),
+                                ),
                               FilledButton(
                                 onPressed:
                                     _busy ||
@@ -175,6 +187,7 @@ final class _CustomerDetailDialogState
                         ),
                       ),
                       PdfExportButton(
+                        action: AccessAction.manageCustomers,
                         compact: true,
                         enabled: !_busy,
                         load: (sources, _, _) => sources.customerAccount(

@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -9,7 +11,13 @@ import '../../settings/domain/store_configuration.dart';
 import '../domain/purchase.dart';
 
 final class DriftPurchaseRepository implements PurchaseRepository {
-  const DriftPurchaseRepository(this._db, this._store, this._clock);
+  const DriftPurchaseRepository(
+    this._db,
+    this._store,
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final StoreConfiguration _store;
   final Clock _clock;
@@ -22,6 +30,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
     required int offset,
     required bool archived,
   }) async {
+    _access.require(AccessAction.managePurchases);
     if (offset < 0 || search.length > 120) {
       throw RangeError('Invalid supplier page');
     }
@@ -55,6 +64,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
 
   @override
   Future<void> saveSupplier(Supplier supplier) async {
+    _access.require(AccessAction.managePurchases);
     final name = supplier.name.trim();
     if (name.isEmpty ||
         name.length > 120 ||
@@ -94,6 +104,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
 
   @override
   Future<void> setArchived(Supplier supplier, bool archived) async {
+    _access.require(AccessAction.managePurchases);
     final count = await _db.customUpdate(
       'UPDATE procurement_suppliers SET archived_at=?,revision=revision+1 WHERE id=? AND store_id=? AND revision=? AND archived_at IS ${archived ? '' : 'NOT '}NULL',
       variables: [
@@ -110,6 +121,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
 
   @override
   Future<List<PurchaseRecord>> history({required int offset}) async {
+    _access.require(AccessAction.managePurchases);
     if (offset < 0) {
       throw RangeError('Invalid receipt page');
     }
@@ -144,6 +156,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
 
   @override
   Future<List<ReceivedLine>> details(String id) async {
+    _access.require(AccessAction.managePurchases);
     final rows = await _db
         .customSelect(
           'SELECT l.*,r.currency_code,r.fraction_digits FROM procurement_lines l JOIN procurement_receipts r ON r.id=l.receipt_id WHERE r.store_id=? AND r.id=? ORDER BY l.product_name,l.product_id LIMIT 100',
@@ -171,6 +184,7 @@ final class DriftPurchaseRepository implements PurchaseRepository {
 
   @override
   Future<void> receive(PurchaseDraft draft) => _db.transaction(() async {
+    _access.require(AccessAction.managePurchases);
     await requireCurrencyEpoch(_db, _store.currencyEpoch);
     final pending = await _db
         .customSelect(

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../access/domain/access_policy.dart';
 import '../../../../app/providers.dart';
 import '../../../../app/documents/receipt_actions.dart';
 import '../../../../app/widgets/cash_access_notice.dart';
@@ -71,6 +72,9 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
     final theme = Theme.of(context);
     final money = MoneyDisplay.of(context);
     final accessState = ref.watch(cashAccessProvider);
+    final canReturn = ref
+        .watch(commercialAccessProvider)
+        .allows(AccessAction.refundOrVoid);
     return FutureBuilder<(SaleReturnState, PendingSaleReturn?)>(
       future: _state,
       builder: (context, snapshot) {
@@ -180,7 +184,10 @@ final class _SaleReturnSectionState extends ConsumerState<SaleReturnSection> {
                     Text(l10n.returnCreditBlocked)
                   else if (!state.complete) ...[
                     const SizedBox(height: 12),
-                    _returnActions(context, state, accessState),
+                    if (canReturn)
+                      _returnActions(context, state, accessState)
+                    else
+                      Text(l10n.accessOwnerRequired),
                   ],
                 ],
               ),

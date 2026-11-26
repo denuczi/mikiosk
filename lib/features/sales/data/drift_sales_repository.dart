@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -20,6 +22,7 @@ import '../domain/sale_history_filter.dart';
 import 'checkout_attempt_codec.dart';
 import 'drift_draft_repository.dart';
 import 'sale_record_mapper.dart';
+import 'sale_access_projection.dart';
 
 /// All readers injected here must use the same AppDatabase instance, so the
 /// quote is rebuilt inside the transaction against the authoritative records.
@@ -34,7 +37,9 @@ final class DriftSalesRepository
     required this._clock,
     required this._ids,
     this._currencyEpoch = 0,
+    required this._access,
   }) : _db = database;
+  final CommercialAccess _access;
 
   final int _currencyEpoch;
 
@@ -46,10 +51,21 @@ final class DriftSalesRepository
   final Clock _clock;
   final IdGenerator _ids;
 
+  bool get _showCosts => _access.allows(AccessAction.readProfitability);
+  SaleQuote _visibleQuote(SaleQuote quote) =>
+      _showCosts ? quote : operationalQuote(quote);
+  RecordedSale _visibleSale(RecordedSale sale) =>
+      _showCosts ? sale : operationalSale(sale);
+  CheckoutAttempt _visibleAttempt(CheckoutAttempt attempt) =>
+      _showCosts ? attempt : operationalAttempt(attempt);
+
   @override
-  Future<SaleQuote> prepare(String storeId) => _db.transaction(
-    () => _quote(storeId, _clock.nowUtc().millisecondsSinceEpoch),
-  );
+  Future<SaleQuote> prepare(String storeId) => _db.transaction(() async {
+    _access.require(AccessAction.sell);
+    return _visibleQuote(
+      await _quote(storeId, _clock.nowUtc().millisecondsSinceEpoch),
+    );
+  });
 
   Future<SaleQuote> _quote(String storeId, int now) async {
     await requireCurrencyEpoch(_db, _currencyEpoch);
@@ -73,10 +89,15 @@ final class DriftSalesRepository
     if (await cashSessionRequired(_db, storeId)) {
       throw const CheckoutException(CheckoutFailure.cashSessionRequired);
     }
-    final draft = await DriftDraftRepository(_db)
-        .loadActive(storeId, _pack.currency);
+    final draft = await DriftDraftRepository(
+      _db,
+      access: _access,
+    ).loadActive(storeId, _pack.currency);
     if (draft == null || draft.cart.isEmpty) {
       throw const CheckoutException(CheckoutFailure.noActiveDraft);
+    }
+    if (draft.cart.hasManualDiscounts) {
+      _access.require(AccessAction.manualDiscount);
     }
     // Archived/disabled products cannot be sold. A price change does not
     // invalidate the draft's captured price, but a selling-unit change does.
@@ -130,8 +151,10 @@ final class DriftSalesRepository
     SaleQuote expected,
     List<PaymentInput> inputs,
   ) async {
+    _access.require(AccessAction.sell);
     final payments = PaymentEngine.settle(expected.header.total, inputs);
     return _db.transaction(() async {
+      _access.require(AccessAction.sell);
       await requireCurrencyEpoch(_db, _currencyEpoch);
       final header = expected.header;
       // The draft ID is a durable idempotency key, even after restart.
@@ -141,18 +164,18 @@ final class DriftSalesRepository
       if (existing != null) {
         final recorded = await _details(existing);
         if (recorded.customer != null ||
-            !recorded.quote.matches(expected) ||
+            !_visibleQuote(recorded.quote).matches(expected) ||
             !sameSnapshots(recorded.payments, payments)) {
           throw const CheckoutException(CheckoutFailure.alreadyFinalized);
         }
-        return recorded;
+        return _visibleSale(recorded);
       }
       if (await _pendingRow(header.storeId) != null) {
         throw const CheckoutException(CheckoutFailure.pendingCheckout);
       }
       final now = _clock.nowUtc().millisecondsSinceEpoch;
       final current = await _quote(header.storeId, now);
-      if (!current.matches(expected)) {
+      if (!_visibleQuote(current).matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
       if (!await cashSessionHasCapacity(
@@ -162,7 +185,9 @@ final class DriftSalesRepository
       )) {
         throw const CheckoutException(CheckoutFailure.cashSessionCapacity);
       }
-      return _writeSale(_ids.next(), now, current, payments);
+      return _visibleSale(
+        await _writeSale(_ids.next(), now, current, payments),
+      );
     });
   }
 
@@ -185,6 +210,12 @@ final class DriftSalesRepository
 
   @override
   Future<CheckoutAttempt?> pending(String storeId) async {
+    _access.require(AccessAction.sell);
+    final attempt = await _pendingAttempt(storeId);
+    return attempt == null ? null : _visibleAttempt(attempt);
+  }
+
+  Future<CheckoutAttempt?> _pendingAttempt(String storeId) async {
     final row = await _pendingRow(storeId);
     return row == null ? null : CheckoutAttemptCodec(_db).decode(row);
   }
@@ -196,6 +227,7 @@ final class DriftSalesRepository
     String? customerId,
     Money? credit,
   }) async {
+    _access.require(AccessAction.sell);
     if (customerId == null && credit != null) {
       throw const FormatException('Credit requires a customer');
     }
@@ -205,22 +237,23 @@ final class DriftSalesRepository
       inputs,
     );
     return _db.transaction(() async {
+      _access.require(AccessAction.sell);
       await requireCurrencyEpoch(_db, _currencyEpoch);
       final storeId = expected.header.storeId;
-      final existing = await pending(storeId);
+      final existing = await _pendingAttempt(storeId);
       if (existing != null) {
-        if (existing.quote.matches(expected) &&
+        if (_visibleQuote(existing.quote).matches(expected) &&
             existing.customer?.id == customerId &&
             (existing.customer?.credit ?? Money(0, expected.header.currency)) ==
                 debt &&
             sameSnapshots(existing.payments, payments)) {
-          return existing;
+          return _visibleAttempt(existing);
         }
         throw const CheckoutException(CheckoutFailure.pendingCheckout);
       }
       final now = _clock.nowUtc().millisecondsSinceEpoch;
       final current = await _quote(storeId, now);
-      if (!current.matches(expected)) {
+      if (!_visibleQuote(current).matches(expected)) {
         throw const CheckoutException(CheckoutFailure.staleQuote);
       }
       if (!await cashSessionHasCapacity(
@@ -243,7 +276,7 @@ final class DriftSalesRepository
       );
       await _changeStock(current, now, _StockOperation.reserve);
       await _insertAttempt(attempt);
-      return attempt;
+      return _visibleAttempt(attempt);
     });
   }
 
@@ -357,6 +390,7 @@ final class DriftSalesRepository
     int expectedConfirmedCount,
     List<PaymentInput> remaining,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.sell);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final previous = CheckoutAttemptCodec(_db).decode(row);
@@ -376,11 +410,11 @@ final class DriftSalesRepository
       ...remaining,
     ]);
     if (row.state == 'superseded') {
-      final replacement = await pending(storeId);
+      final replacement = await _pendingAttempt(storeId);
       if (replacement != null &&
           replacement.replacesId == row.id &&
           sameSnapshots(replacement.payments, combined)) {
-        return replacement;
+        return _visibleAttempt(replacement);
       }
     }
     if (row.state != 'open') {
@@ -403,7 +437,7 @@ final class DriftSalesRepository
       state: 'superseded',
     );
     await _insertAttempt(replacement);
-    return replacement;
+    return _visibleAttempt(replacement);
   });
 
   @override
@@ -412,6 +446,7 @@ final class DriftSalesRepository
     String attemptId,
     int position,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.sell);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final attempt = CheckoutAttemptCodec(_db).decode(row);
@@ -421,15 +456,17 @@ final class DriftSalesRepository
         position > row.confirmedCount) {
       throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
     }
-    if (position < row.confirmedCount) return attempt;
+    if (position < row.confirmedCount) return _visibleAttempt(attempt);
     await _updateAttempt(row, confirmedCount: position + 1, state: 'open');
-    return CheckoutAttemptCodec(_db)
-        .decode(await _attemptRow(storeId, attemptId));
+    return _visibleAttempt(
+      CheckoutAttemptCodec(_db).decode(await _attemptRow(storeId, attemptId)),
+    );
   });
 
   @override
   Future<void> abandonUnpaid(String storeId, String attemptId) =>
       _db.transaction(() async {
+        _access.require(AccessAction.sell);
         await requireCurrencyEpoch(_db, _currencyEpoch);
         final row = await _attemptRow(storeId, attemptId);
         if (row.state == 'abandoned') return;
@@ -452,18 +489,24 @@ final class DriftSalesRepository
     String storeId,
     String attemptId,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.sell);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final row = await _attemptRow(storeId, attemptId);
     final attempt = CheckoutAttemptCodec(_db).decode(row);
     if (row.state == 'completed') {
-      final sale = await find(storeId, attemptId);
+      final existing =
+          await (_db.select(_db.saleRecords)..where(
+                (row) => row.storeId.equals(storeId) & row.id.equals(attemptId),
+              ))
+              .getSingleOrNull();
+      final sale = existing == null ? null : await _details(existing);
       if (sale == null ||
           !sale.quote.matches(attempt.quote) ||
           sale.customer != attempt.customer ||
           !sameSnapshots(sale.payments, attempt.payments)) {
         throw const FormatException('Completed checkout does not reconcile');
       }
-      return sale;
+      return _visibleSale(sale);
     }
     if (row.state != 'open' || !attempt.isFullyConfirmed) {
       throw const CheckoutException(CheckoutFailure.invalidCheckoutProgress);
@@ -475,13 +518,15 @@ final class DriftSalesRepository
       confirmedCount: row.confirmedCount,
       state: 'completed',
     );
-    return _writeSale(
-      attempt.id,
-      _clock.nowUtc().millisecondsSinceEpoch,
-      attempt.quote,
-      attempt.payments,
-      reserved: true,
-      customer: attempt.customer,
+    return _visibleSale(
+      await _writeSale(
+        attempt.id,
+        _clock.nowUtc().millisecondsSinceEpoch,
+        attempt.quote,
+        attempt.payments,
+        reserved: true,
+        customer: attempt.customer,
+      ),
     );
   });
 
@@ -646,18 +691,20 @@ final class DriftSalesRepository
   @override
   Future<RecordedSale?> find(String storeId, String saleId) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readOperationalSales);
         final row =
             await (_db.select(_db.saleRecords)..where(
                   (row) => row.storeId.equals(storeId) & row.id.equals(saleId),
                 ))
                 .getSingleOrNull();
         if (row == null) return null;
-        return _details(row);
+        return _visibleSale(await _details(row));
       });
 
   @override
   Future<RecordedSale?> findByDraft(String storeId, String draftId) =>
       _db.transaction(() async {
+        _access.require(AccessAction.readOperationalSales);
         final row =
             await (_db.select(_db.saleRecords)..where(
                   (row) =>
@@ -665,7 +712,7 @@ final class DriftSalesRepository
                 ))
                 .getSingleOrNull();
         if (row == null) return null;
-        return _details(row);
+        return _visibleSale(await _details(row));
       });
 
   Future<RecordedSale> _details(SaleRecord row) async {
@@ -710,6 +757,7 @@ final class DriftSalesRepository
     SaleHistoryCursor? before,
     int limit = 50,
   }) => _db.transaction(() async {
+    _access.require(AccessAction.readOperationalSales);
     if (limit < 1 || limit > 100) {
       throw const CheckoutException(CheckoutFailure.invalidPage);
     }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/data/app_database.dart';
+import '../features/access/domain/commercial_access.dart';
 import '../core/data/app_storage.dart';
 import '../core/data/system_clock.dart';
 import '../core/data/uuid_v7_generator.dart';
@@ -57,6 +58,13 @@ import '../features/reports/data/drift_business_report_repository.dart';
 import '../features/reports/domain/business_report.dart';
 import '../features/purchases/domain/purchase.dart';
 import '../features/purchases/data/drift_purchase_repository.dart';
+
+/// Until the full access gate is integrated, the normal installation uses the
+/// explicit legacy mode. Protected workspaces will override this provider with
+/// a revocable, identity-bound session scope (never a mutable owner flag).
+final commercialAccessProvider = Provider<CommercialAccess>(
+  (ref) => const CommercialAccess.unprotected(),
+);
 
 /// Widgets/tests without a real bootstrap use an in-memory preference store.
 /// main.dart overrides this provider with a disk-backed controller.
@@ -133,14 +141,17 @@ final productImagePickerProvider = Provider<ProductImagePicker>(
 
 final storeConfigurationRepositoryProvider =
     Provider<StoreConfigurationRepository>(
-      (ref) =>
-          DriftStoreConfigurationRepository(ref.watch(appDatabaseProvider)),
+      (ref) => DriftStoreConfigurationRepository(
+        ref.watch(appDatabaseProvider),
+        access: ref.watch(commercialAccessProvider),
+      ),
     );
 
 final storeProfileRepositoryProvider = Provider<StoreProfileRepository>(
   (ref) => DriftStoreProfileRepository(
     ref.watch(appDatabaseProvider),
     const SystemClock(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -150,6 +161,7 @@ final storeCurrencyChangeRepositoryProvider =
         ref.watch(appDatabaseProvider),
         ref.watch(countryPackCatalogProvider),
         const SystemClock(),
+        access: ref.watch(commercialAccessProvider),
       ),
     );
 
@@ -180,6 +192,7 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => DriftCatalogRepository(
     ref.watch(appDatabaseProvider),
     const UuidV7Generator(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -189,15 +202,22 @@ final barcodeLabelRepositoryProvider =
         ref.watch(appDatabaseProvider),
         const UuidV7Generator(),
         currencyEpoch: epoch,
+        access: ref.watch(commercialAccessProvider),
       ),
     );
 
 final inventoryHistoryRepositoryProvider = Provider<InventoryHistoryRepository>(
-  (ref) => DriftInventoryHistoryRepository(ref.watch(appDatabaseProvider)),
+  (ref) => DriftInventoryHistoryRepository(
+    ref.watch(appDatabaseProvider),
+    access: ref.watch(commercialAccessProvider),
+  ),
 );
 
 final inventoryStockRepositoryProvider = Provider<InventoryStockRepository>(
-  (ref) => DriftInventoryStockRepository(ref.watch(appDatabaseProvider)),
+  (ref) => DriftInventoryStockRepository(
+    ref.watch(appDatabaseProvider),
+    access: ref.watch(commercialAccessProvider),
+  ),
 );
 
 /// One indexed lookup for validating cart quantity increases. No subscription
@@ -279,6 +299,7 @@ final bulkCatalogRepositoryProvider =
         database,
         ids,
         currencyEpoch: store.currencyEpoch,
+        access: ref.watch(commercialAccessProvider),
       );
       final commands = CatalogCommands(
         repository: catalog,
@@ -295,6 +316,7 @@ final bulkCatalogRepositoryProvider =
         store.currencyEpoch,
         store.deviceId,
         clock,
+        access: ref.watch(commercialAccessProvider),
       );
     });
 
@@ -306,6 +328,7 @@ final draftRepositoryProvider = Provider<DraftRepository>(
         .watch(storeConfigurationProvider)
         .requireValue!
         .currencyEpoch,
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -318,11 +341,21 @@ final _driftSalesRepositoryProvider = Provider<DriftSalesRepository>((ref) {
         .watch(storeConfigurationProvider)
         .requireValue!
         .currencyEpoch,
-    stores: DriftStoreConfigurationRepository(database),
-    readPromotions: DriftPromotionRepository(database).readRules,
-    readTaxes: DriftTaxRepository(database).readRules,
+    stores: DriftStoreConfigurationRepository(
+      database,
+      access: ref.watch(commercialAccessProvider),
+    ),
+    readPromotions: DriftPromotionRepository(
+      database,
+      access: ref.watch(commercialAccessProvider),
+    ).readRules,
+    readTaxes: DriftTaxRepository(
+      database,
+      access: ref.watch(commercialAccessProvider),
+    ).readRules,
     clock: const SystemClock(),
     ids: const UuidV7Generator(),
+    access: ref.watch(commercialAccessProvider),
   );
 });
 
@@ -336,7 +369,10 @@ final checkoutRepositoryProvider = Provider<CheckoutRepository>(
 
 /// Local promotional rules are not fetched by loading the product catalog.
 final promotionRepositoryProvider = Provider<PromotionRepository>(
-  (ref) => DriftPromotionRepository(ref.watch(appDatabaseProvider)),
+  (ref) => DriftPromotionRepository(
+    ref.watch(appDatabaseProvider),
+    access: ref.watch(commercialAccessProvider),
+  ),
 );
 
 final promotionRulesProvider = StreamProvider<List<PromotionRule>>(
@@ -369,7 +405,10 @@ final promotionCommandsProvider = FutureProvider<PromotionCommands>((
 /// Tax rules are configuration-only. Neither this provider nor the POS
 /// provides an automatic tax-calculation path in this milestone.
 final taxRepositoryProvider = Provider<TaxRepository>(
-  (ref) => DriftTaxRepository(ref.watch(appDatabaseProvider)),
+  (ref) => DriftTaxRepository(
+    ref.watch(appDatabaseProvider),
+    access: ref.watch(commercialAccessProvider),
+  ),
 );
 
 final taxRulesProvider = StreamProvider.autoDispose<List<TaxRule>>(
@@ -399,6 +438,7 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
     const SystemClock(),
     const UuidV7Generator(),
     currencyEpoch: store.currencyEpoch,
+    access: ref.watch(commercialAccessProvider),
   );
 });
 
@@ -421,6 +461,7 @@ final cashRepositoryProvider = Provider<CashRepository>(
     ref.watch(storeConfigurationProvider).requireValue!,
     ref.watch(countryPackProvider).currency,
     const SystemClock(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -431,6 +472,7 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>(
     ref.watch(countryPackProvider).currency,
     const SystemClock(),
     const UuidV7Generator(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -441,6 +483,7 @@ final saleReturnRepositoryProvider = Provider<SaleReturnRepository>(
     ref.watch(storeConfigurationProvider).requireValue!,
     const SystemClock(),
     const UuidV7Generator(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );
 
@@ -489,6 +532,7 @@ final businessReportRepositoryProvider = Provider<BusinessReportRepository>((
     store.id,
     ref.watch(countryPackProvider).currency,
     const SystemClock(),
+    access: ref.watch(commercialAccessProvider),
   );
 });
 
@@ -497,5 +541,6 @@ final purchaseRepositoryProvider = Provider<PurchaseRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(storeConfigurationProvider).requireValue!,
     const SystemClock(),
+    access: ref.watch(commercialAccessProvider),
   ),
 );

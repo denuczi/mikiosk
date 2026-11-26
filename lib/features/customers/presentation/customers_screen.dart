@@ -1,3 +1,4 @@
+import '../../access/domain/access_policy.dart';
 import '../../../app/documents/pdf_export_button.dart';
 
 import 'dart:async';
@@ -86,6 +87,11 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   }
 
   Future<void> _archive(CustomerPage page, {Customer? customer}) async {
+    if (!ref
+        .read(commercialAccessProvider)
+        .allows(AccessAction.archiveCustomers)) {
+      return;
+    }
     if (_dialogOpen || _search.text.trim() != _query) return;
     final l10n = AppLocalizations.of(context)!;
     final search = _query;
@@ -167,6 +173,8 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final access = ref.watch(commercialAccessProvider);
+    final canArchive = access.allows(AccessAction.archiveCustomers);
     final query = (search: _query, offset: _offset, archived: _archived);
     final state = ref.watch(customerPageProvider(query));
     return Padding(
@@ -205,19 +213,20 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  PdfExportButton(
-                    compact: true,
-                    enabled: !_dialogOpen,
-                    allLabel: l10n.pdfAllDirectory,
-                    customerContacts: true,
-                    load: (sources, all, contacts) => sources.customers(
-                      ref.read(customerRepositoryProvider),
-                      _search.text.trim(),
-                      _archived,
-                      all,
-                      contacts: contacts,
+                  if (access.allows(AccessAction.exportBulkData))
+                    PdfExportButton(
+                      compact: true,
+                      enabled: !_dialogOpen,
+                      allLabel: l10n.pdfAllDirectory,
+                      customerContacts: true,
+                      load: (sources, all, contacts) => sources.customers(
+                        ref.read(customerRepositoryProvider),
+                        _search.text.trim(),
+                        _archived,
+                        all,
+                        contacts: contacts,
+                      ),
                     ),
-                  ),
                   add,
                 ],
               );
@@ -320,7 +329,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                                 style: theme.textTheme.bodySmall,
                               ),
                             ),
-                            if (!_archived)
+                            if (!_archived && canArchive)
                               TextButton.icon(
                                 key: const Key('archive-all-customers'),
                                 onPressed: _dialogOpen
@@ -347,7 +356,7 @@ final class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                               onTap: _dialogOpen
                                   ? null
                                   : () => _open(page.items[index]),
-                              onArchive: _dialogOpen
+                              onArchive: _dialogOpen || !canArchive
                                   ? null
                                   : () => _archive(
                                       page,

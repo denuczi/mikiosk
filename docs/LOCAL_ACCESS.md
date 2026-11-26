@@ -131,3 +131,44 @@ Run `flutter gen-l10n`, `dart format lib/features/access test/features/access
 switching, failed credentials, PIN reset, deactivation, both themes, three
 locales, window resizing, and keyboard/touch interaction. The tests exercise
 real temporary access databases; they never open the commercial store.
+
+## Stage 20C — Commercial enforcement (not enabled in production)
+
+Commercial repositories require an explicit `CommercialAccess` scope. The
+composition root still selects `unprotected()` for existing installations until
+20D/20E. A session scope captures one identity and generation; it must never be
+reused for another operator. The final access gate must discard the workspace,
+its dialogs, providers and caches when changing identity, and coordinate locking
+with in-flight commercial operations. A locked scope denies all commercial
+operations. Bootstrap store configuration reads remain intentionally available.
+
+Cashiers retain selling, product lookup, saved carts, configured promotions and
+taxes, customer registration and payment, operational history, receipts, drawer
+opening/closing, and reconciliation of previously persisted checkouts/returns.
+They cannot initiate manual discounts, refunds/voids, manual drawer movements
+or manual customer debts until scoped owner approval is introduced in 20D.
+Existing discounted drafts can be edited or have their manual discounts removed;
+starting a new discounted checkout is denied. A cashier draft save validates
+new/changed prices against the catalog and existing captured prices against the
+previous persisted draft; it does not reprice unchanged lines on every scan.
+This adds one indexed draft read and batched reads only for new/repriced lines.
+
+Cashier catalog and sales projections omit acquisition costs. Original costs
+remain in authoritative SQLite snapshots and are used by checkout and restocking.
+The return plan's public comparison token omits costs; persisted return signatures
+retain their existing format and continue to be checked during recovery. Reporting,
+bulk exports, catalog administration, supplier purchases, expenses, backup and
+reset controls are reserved for the owner. Single receipts and individual customer
+account documents remain available for operational use. Customer archiving is
+owner-only. Navigation and UI restrictions complement repository guards; they
+are not the authorization boundary.
+
+This is in-process authorization, not protection against arbitrary Dart execution,
+OS administrators, direct SQL or copies of unencrypted commercial data. The
+final integration must guard bootstrap/storage maintenance entry points, dispose
+old session providers, drain or safely reconcile pending writes, and bind
+approvals and audit attribution to immutable commercial requests. Operations
+already admitted before a lock can finish; 20E must serialize session transitions
+with commercial transactions. No security state or commercial schema migration
+is introduced in 20C. No production activation until all of these conditions
+and the regression suite pass on supported platforms.

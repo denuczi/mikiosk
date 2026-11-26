@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -19,8 +21,10 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
     this.currency,
     this._epoch,
     this._deviceId,
-    this._clock,
-  );
+    this._clock, {
+    required this._access,
+  });
+  final CommercialAccess _access;
 
   final AppDatabase _db;
   final DriftCatalogRepository _catalog;
@@ -54,6 +58,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
   @override
   Future<BulkPricePlan> previewPrices(String? categoryId, BulkPriceRule rule) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageCatalog);
         final revision = await _revision();
         final lines = <BulkPriceLine>[];
         var offset = 0;
@@ -86,6 +91,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
 
   @override
   Future<int> applyPrices(BulkPricePlan plan) => _db.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     _requireCount(plan.lines.length);
     await _requireRevision(plan.revision);
     final ids = <String>{};
@@ -173,6 +179,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
   @override
   Future<BulkImportPlan> previewImport(List<ImportProductRow> rows) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageCatalog);
         _requireCount(rows.length);
         final revision = await _revision();
         final names = <String, int>{};
@@ -218,6 +225,7 @@ final class DriftBulkCatalogRepository implements BulkCatalogRepository {
 
   @override
   Future<int> applyImport(BulkImportPlan plan) => _db.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     _requireCount(plan.lines.length);
     if (!plan.canApply) {
       throw const FormatException('Invalid import plan');

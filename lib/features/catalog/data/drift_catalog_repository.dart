@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -21,11 +23,17 @@ final class DriftCatalogRepository
     this._database,
     this._ids, {
     this._currencyEpoch = 0,
+    required this._access,
   });
+  final CommercialAccess _access;
   final int _currencyEpoch;
 
-  DriftCatalogRepository forCurrencyEpoch(int epoch) =>
-      DriftCatalogRepository(_database, _ids, currencyEpoch: epoch);
+  DriftCatalogRepository forCurrencyEpoch(int epoch) => DriftCatalogRepository(
+    _database,
+    _ids,
+    currencyEpoch: epoch,
+    access: _access,
+  );
 
   final AppDatabase _database;
   final IdGenerator _ids;
@@ -33,11 +41,26 @@ final class DriftCatalogRepository
   /// SQLite owns search, category filters and pagination, keeping UI memory
   /// bounded independently of the total number of stored products.
   @override
-  Stream<CatalogPage> watchPage(CatalogPageQuery query) =>
-      _pageSelection(query).watch().map(_mapPage);
+  Stream<CatalogPage> watchPage(CatalogPageQuery query) {
+    final action = query.scope == CatalogPageScope.archived
+        ? AccessAction.manageCatalog
+        : AccessAction.readCatalog;
+    _access.require(action);
+    return _pageSelection(query).watch().map((rows) {
+      _access.require(action);
+      return _mapPage(rows);
+    });
+  }
 
-  Future<CatalogPage> readPage(CatalogPageQuery query) async =>
-      _mapPage(await _pageSelection(query).get());
+  Future<CatalogPage> readPage(CatalogPageQuery query) async {
+    final action = query.scope == CatalogPageScope.archived
+        ? AccessAction.manageCatalog
+        : AccessAction.readCatalog;
+    _access.require(action);
+    final rows = await _pageSelection(query).get();
+    _access.require(action);
+    return _mapPage(rows);
+  }
 
   Selectable<QueryRow> _pageSelection(CatalogPageQuery query) {
     if (query.offset < 0 || query.limit < 1 || query.limit > 100) {
@@ -74,18 +97,22 @@ final class DriftCatalogRepository
     );
   }
 
-  CatalogPage _mapPage(List<QueryRow> rows) => CatalogPage(
-    items: List<CatalogItem>.unmodifiable(
-      rows
-          .where((row) => row.readNullable<String>('id') != null)
-          .map(_pageItem),
-    ),
-    total: rows.first.read<int>('total'),
-    revision: rows.first.read<int>('revision'),
-  );
+  CatalogPage _mapPage(List<QueryRow> rows) {
+    _access.require(AccessAction.readCatalog);
+    return CatalogPage(
+      items: List<CatalogItem>.unmodifiable(
+        rows
+            .where((row) => row.readNullable<String>('id') != null)
+            .map(_pageItem),
+      ),
+      total: rows.first.read<int>('total'),
+      revision: rows.first.read<int>('revision'),
+    );
+  }
 
   @override
   Future<CatalogItem?> findSellableByBarcode(String barcode) async {
+    _access.require(AccessAction.readCatalog);
     if (barcode.isEmpty) return null;
     final rows = await _database
         .customSelect(
@@ -105,6 +132,7 @@ final class DriftCatalogRepository
 
   @override
   Future<CatalogItem?> findSellableById(String productId) async {
+    _access.require(AccessAction.readCatalog);
     final row = await _database
         .customSelect(
           'SELECT p.id, p.name, p.category_id, p.price_minor, p.cost_minor, '
@@ -124,6 +152,7 @@ final class DriftCatalogRepository
   @override
   Future<List<CatalogItem>> loadLabelProducts(List<String> ids) =>
       _database.transaction(() async {
+        _access.require(AccessAction.manageCatalog);
         _validateLabelIds(ids);
         await requireCurrencyEpoch(_database, _currencyEpoch);
         final items = <CatalogItem>[];
@@ -186,6 +215,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     final items = await loadLabelProducts(ids);
     final missing = items.where((item) => item.barcode == null).toList();
     final codes = await _unusedInternalBarcodes(missing.length);
@@ -282,11 +312,13 @@ final class DriftCatalogRepository
         row.read<int>('currency_fraction_digits'),
       ),
     ),
-    cost: _cost(
-      row.readNullable<int>('cost_minor'),
-      row.read<String>('currency_code'),
-      row.read<int>('currency_fraction_digits'),
-    ),
+    cost: !_access.allows(AccessAction.readProfitability)
+        ? null
+        : _cost(
+            row.readNullable<int>('cost_minor'),
+            row.read<String>('currency_code'),
+            row.read<int>('currency_fraction_digits'),
+          ),
     barcode: row.readNullable<String>('barcode'),
     isActive: row.read<bool>('is_active'),
     rowVersion: row.read<int>('row_version'),
@@ -305,6 +337,7 @@ final class DriftCatalogRepository
     int? beforeId,
     int limit = 30,
   }) async {
+    _access.require(AccessAction.readProfitability);
     if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
       throw RangeError('Invalid cost history page');
     }
@@ -323,11 +356,13 @@ final class DriftCatalogRepository
       for (final row in rows)
         (
           id: row.id,
-          cost: _cost(
-            row.costMinor,
-            row.currencyCode,
-            row.currencyFractionDigits,
-          ),
+          cost: !_access.allows(AccessAction.readProfitability)
+              ? null
+              : _cost(
+                  row.costMinor,
+                  row.currencyCode,
+                  row.currencyFractionDigits,
+                ),
           unit: QuantityUnit.fromCode(row.unitCode),
           recordedAtUtcMs: row.recordedAt,
         ),
@@ -340,6 +375,7 @@ final class DriftCatalogRepository
     int? beforeId,
     int limit = 30,
   }) async {
+    _access.require(AccessAction.readProfitability);
     if (limit < 1 || limit > 100 || (beforeId != null && beforeId < 1)) {
       throw RangeError('Invalid price history page');
     }
@@ -378,11 +414,16 @@ final class DriftCatalogRepository
   }
 
   @override
-  Stream<List<CatalogItem>> watchItems() => _watchProducts(archived: false);
+  Stream<List<CatalogItem>> watchItems() {
+    _access.require(AccessAction.readCatalog);
+    return _watchProducts(archived: false);
+  }
 
   @override
-  Stream<List<CatalogItem>> watchArchivedItems() =>
-      _watchProducts(archived: true);
+  Stream<List<CatalogItem>> watchArchivedItems() {
+    _access.require(AccessAction.manageCatalog);
+    return _watchProducts(archived: true);
+  }
 
   Stream<List<CatalogItem>> _watchProducts({required bool archived}) {
     final query = _database.select(_database.catalogProducts).join([
@@ -405,6 +446,9 @@ final class DriftCatalogRepository
     );
     query.orderBy([OrderingTerm.asc(_database.catalogProducts.name)]);
     return query.watch().map((rows) {
+      _access.require(
+        archived ? AccessAction.manageCatalog : AccessAction.readCatalog,
+      );
       final items = <String, CatalogItem>{};
       for (final row in rows) {
         final product = row.readTable(_database.catalogProducts);
@@ -418,11 +462,13 @@ final class DriftCatalogRepository
               product.priceMinor,
               Currency(product.currencyCode, product.currencyFractionDigits),
             ),
-            cost: _cost(
-              product.costMinor,
-              product.currencyCode,
-              product.currencyFractionDigits,
-            ),
+            cost: !_access.allows(AccessAction.readProfitability)
+                ? null
+                : _cost(
+                    product.costMinor,
+                    product.currencyCode,
+                    product.currencyFractionDigits,
+                  ),
             categoryId: product.categoryId,
             barcode: barcode?.value,
             isActive: product.isActive,
@@ -440,6 +486,7 @@ final class DriftCatalogRepository
 
   @override
   Stream<List<ProductCategory>> watchCategories() {
+    _access.require(AccessAction.readCatalog);
     final query = _database.select(_database.catalogCategories)
       ..where((category) => category.deletedAt.isNull())
       ..orderBy([(category) => OrderingTerm.asc(category.name)]);
@@ -458,6 +505,7 @@ final class DriftCatalogRepository
 
   @override
   Stream<List<ProductCategory>> watchArchivedCategories() {
+    _access.require(AccessAction.manageCatalog);
     final query = _database.select(_database.catalogCategories)
       ..where((category) => category.deletedAt.isNotNull())
       ..orderBy([(category) => OrderingTerm.asc(category.name)]);
@@ -476,6 +524,7 @@ final class DriftCatalogRepository
 
   @override
   Stream<Map<String, int>> watchCategoryProductCounts() {
+    _access.require(AccessAction.readCatalog);
     return _database
         .customSelect(
           'SELECT category_id, COUNT(*) AS total FROM catalog_products '
@@ -494,6 +543,7 @@ final class DriftCatalogRepository
 
   @override
   Future<int> countProductsInCategory(String categoryId) async {
+    _access.require(AccessAction.readCatalog);
     final row = await _database
         .customSelect(
           'SELECT COUNT(*) AS total FROM catalog_products '
@@ -511,6 +561,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await (_database.select(
@@ -574,6 +625,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     await requireCurrencyEpoch(_database, _currencyEpoch);
     if (items.isEmpty ||
         items.length > 100 ||
@@ -597,6 +649,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) => _database.transaction(() async {
+    _access.require(AccessAction.manageCatalog);
     await requireCurrencyEpoch(_database, _currencyEpoch);
     if (query.scope == CatalogPageScope.archived || expectedCount < 1) {
       throw ArgumentError('Invalid catalog selection');
@@ -663,6 +716,7 @@ final class DriftCatalogRepository
     required int timestampUtcMs,
     bool withoutBarcode = false,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final stored =
@@ -750,6 +804,7 @@ final class DriftCatalogRepository
     bool unassignProducts = false,
     int? expectedLinkedProducts,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final linkedProducts = await countProductsInCategory(category.id);
@@ -805,6 +860,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final duplicate = await _database
@@ -847,6 +903,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
@@ -891,6 +948,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       _validateCost(item);
@@ -978,6 +1036,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       final existing = await _database
@@ -1011,6 +1070,7 @@ final class DriftCatalogRepository
     required String deviceId,
     required int timestampUtcMs,
   }) async {
+    _access.require(AccessAction.manageCatalog);
     await _database.transaction(() async {
       await requireCurrencyEpoch(_database, _currencyEpoch);
       // Enforce uniqueness even if two editors attempt the same name.

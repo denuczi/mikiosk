@@ -1,3 +1,4 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mikiosk/core/data/app_database.dart';
@@ -138,7 +139,11 @@ void main() {
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      repo = DriftCatalogRepository(db, const UuidV7Generator());
+      repo = DriftCatalogRepository(
+        db,
+        const UuidV7Generator(),
+        access: const CommercialAccess.unprotected(),
+      );
     });
     tearDown(() => db.close());
 

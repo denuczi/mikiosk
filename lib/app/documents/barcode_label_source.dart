@@ -1,3 +1,5 @@
+import '../../features/access/domain/access_policy.dart';
+import '../../features/access/domain/commercial_access.dart';
 import '../../core/data/app_database.dart';
 import '../../core/domain/money.dart';
 import '../../core/domain/quantity.dart';
@@ -37,6 +39,7 @@ Money regularLabelPrice(CatalogItem item, List<TaxRule> rules) {
 /// This never creates a draft, stock reservation or sale.
 Future<List<BarcodeLabelEntry>> loadBarcodeLabelEntries({
   required AppDatabase database,
+  required CommercialAccess access,
   required BarcodeLabelRepository repository,
   required StoreProfileRepository profiles,
   required Map<String, int> selection,
@@ -47,9 +50,10 @@ Future<List<BarcodeLabelEntry>> loadBarcodeLabelEntries({
   required bool showPrice,
   required bool showUnit,
 }) => database.transaction(() async {
+  access.require(AccessAction.manageCatalog);
   final items = await repository.loadLabelProducts(selection.keys.toList());
   final rules = showPrice
-      ? await DriftTaxRepository(database).readRules()
+      ? await DriftTaxRepository(database, access: access).readRules()
       : const <TaxRule>[];
   final store = showStore
       ? (await profiles.load()).details[StoreProfileField.businessName]

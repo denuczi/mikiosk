@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -18,7 +20,9 @@ final class DriftCustomerRepository implements CustomerRepository {
     this._clock,
     this._ids, {
     this._currencyEpoch = 0,
+    required this._access,
   });
+  final CommercialAccess _access;
 
   final int _currencyEpoch;
 
@@ -82,6 +86,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     int offset, {
     bool archived = false,
   }) {
+    _access.require(AccessAction.manageCustomers);
     if (offset < 0) throw ArgumentError('Invalid page');
     return _db.transaction(() async {
       final where = _where(archived);
@@ -117,6 +122,7 @@ final class DriftCustomerRepository implements CustomerRepository {
   @override
   Future<Customer> save(CustomerInput details, {Customer? existing}) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageCustomers);
         await requireCurrencyEpoch(_db, _currencyEpoch);
         final now = _clock.nowUtc().millisecondsSinceEpoch;
         if (existing == null) {
@@ -171,6 +177,11 @@ final class DriftCustomerRepository implements CustomerRepository {
     Money amount, {
     String? note,
   }) => _db.transaction(() async {
+    _access.require(
+      kind == AccountEntryKind.debt
+          ? AccessAction.manualCustomerDebt
+          : AccessAction.receiveCustomerPayment,
+    );
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final current = _map(await _get(expected.id));
     if (current.archived || current.rowVersion != expected.rowVersion) {
@@ -254,6 +265,7 @@ final class DriftCustomerRepository implements CustomerRepository {
   @override
   Future<void> setArchived(Customer expected, {required bool archived}) =>
       _db.transaction(() async {
+        _access.require(AccessAction.archiveCustomers);
         await requireCurrencyEpoch(_db, _currencyEpoch);
         final current = _map(await _get(expected.id));
         if (current.rowVersion != expected.rowVersion ||
@@ -300,6 +312,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     int expectedCount,
     int expectedRevision,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.archiveCustomers);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     if (expectedCount <= 0 || await _revision() != expectedRevision) {
       throw const CustomerArchiveException(
@@ -339,6 +352,7 @@ final class DriftCustomerRepository implements CustomerRepository {
     String customerId,
     int offset,
   ) async {
+    _access.require(AccessAction.manageCustomers);
     if (offset < 0) throw ArgumentError('Invalid page');
     _map(await _get(customerId)); // Verify scope and current account metadata.
     final rows = await _db

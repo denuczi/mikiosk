@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/data/app_database.dart';
@@ -13,7 +15,12 @@ import '../domain/saved_draft.dart';
 /// Serialized snapshots deliberately have no dependency on live product rows.
 /// Archiving or repricing the catalog never changes a saved draft.
 final class DriftDraftRepository implements DraftRepository {
-  const DriftDraftRepository(this._db, {this._currencyEpoch = 0});
+  const DriftDraftRepository(
+    this._db, {
+    this._currencyEpoch = 0,
+    required this._access,
+  });
+  final CommercialAccess _access;
   final int _currencyEpoch;
 
   final AppDatabase _db;
@@ -21,6 +28,7 @@ final class DriftDraftRepository implements DraftRepository {
   @override
   Future<SavedDraft?> loadActive(String storeId, Currency currency) =>
       _db.transaction(() async {
+        _access.require(AccessAction.useSavedCarts);
         final rows =
             await (_db.select(_db.savedDraftRecords)..where(
                   (row) =>
@@ -51,6 +59,7 @@ final class DriftDraftRepository implements DraftRepository {
 
   @override
   Future<List<SavedDraft>> listParked(String storeId, Currency currency) async {
+    _access.require(AccessAction.useSavedCarts);
     final rows =
         await (_db.select(_db.savedDraftRecords)
               ..where(
@@ -64,9 +73,13 @@ final class DriftDraftRepository implements DraftRepository {
 
   @override
   Future<SavedDraft> saveActive(SavedDraft draft) => _db.transaction(() async {
+    _access.require(AccessAction.useSavedCarts);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     if (draft.status != DraftStatus.active) {
       throw StateError('Only active drafts can be saved');
+    }
+    if (!_access.allows(AccessAction.manageCatalog)) {
+      await _validateOperationalDraft(draft);
     }
     final payload = _encode(draft.cart);
     final coupon = _validatedCoupon(draft.couponCode);
@@ -128,6 +141,7 @@ final class DriftDraftRepository implements DraftRepository {
     String title,
     int updatedAtUtcMs,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.useSavedCarts);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     final trimmed = title.trim();
     if (active.status != DraftStatus.active ||
@@ -173,6 +187,7 @@ final class DriftDraftRepository implements DraftRepository {
     required SavedDraft? emptyActive,
     required int updatedAtUtcMs,
   }) async {
+    _access.require(AccessAction.useSavedCarts);
     if (parked.status != DraftStatus.parked ||
         (emptyActive != null &&
             (emptyActive.storeId != parked.storeId ||
@@ -229,6 +244,7 @@ final class DriftDraftRepository implements DraftRepository {
 
   @override
   Future<void> discard(SavedDraft parked) => _db.transaction(() async {
+    _access.require(AccessAction.useSavedCarts);
     await requireCurrencyEpoch(_db, _currencyEpoch);
     if (parked.status != DraftStatus.parked) {
       throw StateError('Only parked drafts can be discarded');
@@ -244,6 +260,88 @@ final class DriftDraftRepository implements DraftRepository {
             .go();
     if (removed != 1) throw const DraftStorageException('Draft was changed');
   });
+
+  /// Cashiers can preserve an existing captured price or use the current
+  /// catalog price. They cannot forge a discount through the draft API.
+  /// Only new or repriced lines need catalog reads; ordinary quantity changes
+  /// use the single indexed active-draft read.
+  Future<void> _validateOperationalDraft(SavedDraft draft) async {
+    DraftCart? previous;
+    if (draft.rowVersion != 0) {
+      final row =
+          await (_db.select(_db.savedDraftRecords)..where(
+                (row) =>
+                    row.id.equals(draft.id) &
+                    row.storeId.equals(draft.storeId) &
+                    row.state.equals('active') &
+                    row.rowVersion.equals(draft.rowVersion),
+              ))
+              .getSingleOrNull();
+      if (row == null) {
+        throw const DraftStorageException(
+          'Draft was changed by another session',
+        );
+      }
+      previous = _decode(row, draft.cart.currency).cart;
+    }
+    if (draft.cart.orderDiscount.basisPoints != 0 &&
+        draft.cart.orderDiscount.basisPoints !=
+            previous?.orderDiscount.basisPoints) {
+      _access.require(AccessAction.manualDiscount);
+    }
+    final changed = <String, DraftCartLine>{};
+    for (final entry in draft.cart.lines.entries) {
+      final line = entry.value;
+      if (entry.key != line.productId ||
+          line.unitPrice.currency != draft.cart.currency) {
+        throw const DraftStorageException('Invalid draft line');
+      }
+      final old = previous?.lines[entry.key];
+      if (line.discount.basisPoints != 0 &&
+          line.discount.basisPoints != old?.discount.basisPoints) {
+        _access.require(AccessAction.manualDiscount);
+      }
+      if (old != null &&
+          (line.name != old.name ||
+              line.categoryId != old.categoryId ||
+              line.unit != old.unit)) {
+        throw const DraftStorageException('Invalid captured product');
+      }
+      if (old == null || line.unitPrice != old.unitPrice) {
+        changed[entry.key] = line;
+      }
+    }
+    final ids = changed.keys.toList(growable: false);
+    for (var offset = 0; offset < ids.length; offset += 128) {
+      final chunk = ids.skip(offset).take(128).toList(growable: false);
+      final products =
+          await (_db.select(_db.catalogProducts)..where(
+                (row) =>
+                    row.id.isIn(chunk) &
+                    row.deletedAt.isNull() &
+                    row.isActive.equals(true),
+              ))
+              .get();
+      if (products.length != chunk.length) {
+        throw const DraftStorageException('Product is no longer available');
+      }
+      for (final product in products) {
+        final line = changed[product.id]!;
+        if (product.priceMinor != line.unitPrice.minorUnits ||
+            product.currencyCode != draft.cart.currency.code ||
+            product.currencyFractionDigits !=
+                draft.cart.currency.fractionDigits ||
+            product.unitCode != line.unit.code ||
+            (previous?.lines[product.id] == null &&
+                (product.name != line.name ||
+                    product.categoryId != line.categoryId))) {
+          throw const DraftStorageException(
+            'Captured product price or details changed',
+          );
+        }
+      }
+    }
+  }
 
   String _encode(DraftCart cart) {
     cart.priceBreakdown; // Reject arithmetic overflow before writing anything.

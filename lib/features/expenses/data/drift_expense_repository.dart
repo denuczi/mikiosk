@@ -1,3 +1,5 @@
+import 'package:mikiosk/features/access/domain/commercial_access.dart';
+import 'package:mikiosk/features/access/domain/access_policy.dart';
 import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
@@ -17,8 +19,10 @@ final class DriftExpenseRepository implements ExpenseRepository {
     this._store,
     this._currency,
     this._clock,
-    this._ids,
-  );
+    this._ids, {
+    required this._access,
+  });
+  final CommercialAccess _access;
   final AppDatabase _db;
   final StoreConfiguration _store;
   final Currency _currency;
@@ -53,21 +57,24 @@ final class DriftExpenseRepository implements ExpenseRepository {
   );
 
   @override
-  Future<List<ExpenseCategory>> categories() async =>
-      (await _db
-              .customSelect(
-                'SELECT c.id AS category_id,c.name AS category_name,c.archived,c.nature AS category_nature,(SELECT COUNT(*) FROM expense_records e WHERE e.category_id=c.id) AS usage_count FROM expense_categories c WHERE c.store_id=? ORDER BY c.archived,c.name_key,c.id LIMIT ${ExpenseRepository.categoryLimit}',
-                variables: [Variable.withString(_store.id)],
-              )
-              .get())
-          .map(_category)
-          .toList(growable: false);
+  Future<List<ExpenseCategory>> categories() async {
+    _access.require(AccessAction.manageExpenses);
+    return (await _db
+            .customSelect(
+              'SELECT c.id AS category_id,c.name AS category_name,c.archived,c.nature AS category_nature,(SELECT COUNT(*) FROM expense_records e WHERE e.category_id=c.id) AS usage_count FROM expense_categories c WHERE c.store_id=? ORDER BY c.archived,c.name_key,c.id LIMIT ${ExpenseRepository.categoryLimit}',
+              variables: [Variable.withString(_store.id)],
+            )
+            .get())
+        .map(_category)
+        .toList(growable: false);
+  }
 
   @override
   Future<void> createCategory(
     String name, {
     ExpenseNature nature = ExpenseNature.unclassified,
   }) => _db.transaction(() async {
+    _access.require(AccessAction.manageExpenses);
     await _epoch();
     final label = _text(name, 80);
     final key = label.toLowerCase();
@@ -87,6 +94,7 @@ final class DriftExpenseRepository implements ExpenseRepository {
   @override
   Future<void> setCategoryArchived(ExpenseCategory category, bool archived) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageExpenses);
         await _epoch();
         final changed = await _db.customUpdate(
           'UPDATE expense_categories SET archived=? WHERE store_id=? AND id=? AND archived=?',
@@ -108,6 +116,7 @@ final class DriftExpenseRepository implements ExpenseRepository {
     String name,
     ExpenseNature nature,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.manageExpenses);
     await _epoch();
     final label = _text(name, 80);
     final all = await categories();
@@ -135,6 +144,7 @@ final class DriftExpenseRepository implements ExpenseRepository {
   @override
   Future<void> deleteCategory(ExpenseCategory category) =>
       _db.transaction(() async {
+        _access.require(AccessAction.manageExpenses);
         await _epoch();
         final matches = (await categories()).where((c) => c.id == category.id);
         if (matches.isEmpty ||
@@ -268,6 +278,7 @@ SELECT e.*,c.name AS category_name,c.archived,c.nature AS category_nature,0 AS u
 
   @override
   Future<List<Currency>> currencies() async {
+    _access.require(AccessAction.manageExpenses);
     final rows = await _db
         .customSelect(
           'SELECT DISTINCT currency_code,fraction_digits FROM expense_records WHERE store_id=? ORDER BY currency_code,fraction_digits',
@@ -289,6 +300,7 @@ SELECT e.*,c.name AS category_name,c.archived,c.nature AS category_nature,0 AS u
     int? before,
     ExpenseFilter filter = const ExpenseFilter(),
   }) async {
+    _access.require(AccessAction.manageExpenses);
     final predicate = _predicate(filter);
     final rows = await _db
         .customSelect(
@@ -319,133 +331,139 @@ SELECT e.*,c.name AS category_name,c.archived,c.nature AS category_nature,0 AS u
   }
 
   @override
-  Future<ExpenseSummary> summary(ExpenseFilter filter) => _report(() async {
-    final currency = filter.currency;
-    if (currency == null) {
-      throw const ExpenseException(ExpenseFailure.invalidInput);
-    }
-    final predicate = _predicate(filter);
-    final row = await _db.customSelect('''
+  Future<ExpenseSummary> summary(ExpenseFilter filter) async {
+    _access.require(AccessAction.manageExpenses);
+    return _report(() async {
+      final currency = filter.currency;
+      if (currency == null) {
+        throw const ExpenseException(ExpenseFailure.invalidInput);
+      }
+      final predicate = _predicate(filter);
+      final row = await _db.customSelect('''
 SELECT COUNT(*) AS total,
  COALESCE(SUM(CASE WHEN e.reversal_of IS NULL THEN e.amount_minor ELSE 0 END),0) AS gross,
  COALESCE(SUM(CASE WHEN e.reversal_of IS NOT NULL THEN e.amount_minor ELSE 0 END),0) AS refunds,
  COALESCE(SUM(CASE WHEN e.reversal_of IS NULL AND e.payment_kind='cash' THEN e.amount_minor ELSE 0 END),0) AS cash_gross
  FROM $_source WHERE ${predicate.sql}
 ''', variables: predicate.args).getSingle();
-    final categories = await _db
-        .customSelect(
-          'SELECT c.name,SUM($_signed) AS net FROM $_source WHERE ${predicate.sql} GROUP BY c.id,c.name ORDER BY ABS(net) DESC,c.id LIMIT 5',
-          variables: predicate.args,
-        )
-        .get();
-    return ExpenseSummary(
-      gross: Money(row.read<int>('gross'), currency),
-      refunds: Money(row.read<int>('refunds'), currency),
-      cashGross: Money(row.read<int>('cash_gross'), currency),
-      count: row.read<int>('total'),
-      categories: [
-        for (final c in categories)
-          ExpenseCategoryTotal(
-            c.read<String>('name'),
-            Money(c.read<int>('net'), currency),
-          ),
-      ],
-    );
-  });
+      final categories = await _db
+          .customSelect(
+            'SELECT c.name,SUM($_signed) AS net FROM $_source WHERE ${predicate.sql} GROUP BY c.id,c.name ORDER BY ABS(net) DESC,c.id LIMIT 5',
+            variables: predicate.args,
+          )
+          .get();
+      return ExpenseSummary(
+        gross: Money(row.read<int>('gross'), currency),
+        refunds: Money(row.read<int>('refunds'), currency),
+        cashGross: Money(row.read<int>('cash_gross'), currency),
+        count: row.read<int>('total'),
+        categories: [
+          for (final c in categories)
+            ExpenseCategoryTotal(
+              c.read<String>('name'),
+              Money(c.read<int>('net'), currency),
+            ),
+        ],
+      );
+    });
+  }
 
   @override
   Future<List<ExpenseBucket>> trend(
     Currency currency,
     ExpenseTrendPeriod period,
-  ) => _report(() async {
-    final now = _clock.nowUtc().toLocal();
-    final allYears = period == ExpenseTrendPeriod.allYears;
-    final count = switch (period) {
-      ExpenseTrendPeriod.threeMonths => 3,
-      ExpenseTrendPeriod.sixMonths => 6,
-      ExpenseTrendPeriod.year => 12,
-      ExpenseTrendPeriod.allYears => 1,
-    };
-    final bounds = <(DateTime, DateTime)>[];
-    if (allYears) {
-      final range = await _db
-          .customSelect(
-            'SELECT MIN(recorded_at) AS first,MAX(recorded_at) AS last FROM expense_records WHERE store_id=? AND currency_code=? AND fraction_digits=?',
-            variables: [
-              Variable.withString(_store.id),
-              Variable.withString(currency.code),
-              Variable.withInt(currency.fractionDigits),
-            ],
-          )
-          .getSingle();
-      final first = range.readNullable<int>('first');
-      final last = range.readNullable<int>('last');
-      if (first == null || last == null) {
-        return <ExpenseBucket>[];
+  ) async {
+    _access.require(AccessAction.manageExpenses);
+    return _report(() async {
+      final now = _clock.nowUtc().toLocal();
+      final allYears = period == ExpenseTrendPeriod.allYears;
+      final count = switch (period) {
+        ExpenseTrendPeriod.threeMonths => 3,
+        ExpenseTrendPeriod.sixMonths => 6,
+        ExpenseTrendPeriod.year => 12,
+        ExpenseTrendPeriod.allYears => 1,
+      };
+      final bounds = <(DateTime, DateTime)>[];
+      if (allYears) {
+        final range = await _db
+            .customSelect(
+              'SELECT MIN(recorded_at) AS first,MAX(recorded_at) AS last FROM expense_records WHERE store_id=? AND currency_code=? AND fraction_digits=?',
+              variables: [
+                Variable.withString(_store.id),
+                Variable.withString(currency.code),
+                Variable.withInt(currency.fractionDigits),
+              ],
+            )
+            .getSingle();
+        final first = range.readNullable<int>('first');
+        final last = range.readNullable<int>('last');
+        if (first == null || last == null) {
+          return <ExpenseBucket>[];
+        }
+        final firstYear = DateTime.fromMillisecondsSinceEpoch(
+          first,
+          isUtc: true,
+        ).toLocal().year;
+        final lastYear = DateTime.fromMillisecondsSinceEpoch(
+          last,
+          isUtc: true,
+        ).toLocal().year;
+        final endYear = lastYear > now.year ? lastYear : now.year;
+        // Invalid device dates must not allocate an unbounded chart.
+        if (endYear - firstYear > 200) {
+          throw const ExpenseException(ExpenseFailure.invalidInput);
+        }
+        for (var year = firstYear; year <= endYear; year++) {
+          bounds.add((DateTime(year), DateTime(year + 1)));
+        }
+      } else {
+        for (var offset = count - 1; offset >= 0; offset--) {
+          bounds.add((
+            DateTime(now.year, now.month - offset),
+            DateTime(now.year, now.month - offset + 1),
+          ));
+        }
       }
-      final firstYear = DateTime.fromMillisecondsSinceEpoch(
-        first,
-        isUtc: true,
-      ).toLocal().year;
-      final lastYear = DateTime.fromMillisecondsSinceEpoch(
-        last,
-        isUtc: true,
-      ).toLocal().year;
-      final endYear = lastYear > now.year ? lastYear : now.year;
-      // Invalid device dates must not allocate an unbounded chart.
-      if (endYear - firstYear > 200) {
-        throw const ExpenseException(ExpenseFailure.invalidInput);
-      }
-      for (var year = firstYear; year <= endYear; year++) {
-        bounds.add((DateTime(year), DateTime(year + 1)));
-      }
-    } else {
-      for (var offset = count - 1; offset >= 0; offset--) {
-        bounds.add((
-          DateTime(now.year, now.month - offset),
-          DateTime(now.year, now.month - offset + 1),
-        ));
-      }
-    }
-    final buckets = <ExpenseBucket>[];
-    // One indexed range aggregate per bucket, in bounded SQL batches. Using
-    // local calendar boundaries avoids SQLite's platform-specific localtime.
-    for (var i = 0; i < bounds.length; i += 64) {
-      final batch = bounds.skip(i).take(64).toList(growable: false);
-      final placeholders = List<String>.filled(
-        batch.length,
-        '(?,?,?)',
-      ).join(',');
-      final rows = await _db
-          .customSelect(
-            '''
+      final buckets = <ExpenseBucket>[];
+      // One indexed range aggregate per bucket, in bounded SQL batches. Using
+      // local calendar boundaries avoids SQLite's platform-specific localtime.
+      for (var i = 0; i < bounds.length; i += 64) {
+        final batch = bounds.skip(i).take(64).toList(growable: false);
+        final placeholders = List<String>.filled(
+          batch.length,
+          '(?,?,?)',
+        ).join(',');
+        final rows = await _db
+            .customSelect(
+              '''
 WITH periods(idx,start_ms,end_ms) AS (VALUES $placeholders)
 SELECT p.idx,COALESCE(SUM($_signed),0) AS net
  FROM periods p LEFT JOIN expense_records e ON e.store_id=? AND e.currency_code=? AND e.fraction_digits=?
  AND e.recorded_at>=p.start_ms AND e.recorded_at<p.end_ms
  GROUP BY p.idx ORDER BY p.idx
 ''',
-            variables: [
-              for (var j = 0; j < batch.length; j++) ...[
-                Variable.withInt(j),
-                Variable.withInt(batch[j].$1.millisecondsSinceEpoch),
-                Variable.withInt(batch[j].$2.millisecondsSinceEpoch),
+              variables: [
+                for (var j = 0; j < batch.length; j++) ...[
+                  Variable.withInt(j),
+                  Variable.withInt(batch[j].$1.millisecondsSinceEpoch),
+                  Variable.withInt(batch[j].$2.millisecondsSinceEpoch),
+                ],
+                Variable.withString(_store.id),
+                Variable.withString(currency.code),
+                Variable.withInt(currency.fractionDigits),
               ],
-              Variable.withString(_store.id),
-              Variable.withString(currency.code),
-              Variable.withInt(currency.fractionDigits),
-            ],
-          )
-          .get();
-      for (final row in rows) {
-        final (start, until) = batch[row.read<int>('idx')];
-        buckets.add(
-          ExpenseBucket(start, until, Money(row.read<int>('net'), currency)),
-        );
+            )
+            .get();
+        for (final row in rows) {
+          final (start, until) = batch[row.read<int>('idx')];
+          buckets.add(
+            ExpenseBucket(start, until, Money(row.read<int>('net'), currency)),
+          );
+        }
       }
-    }
-    return buckets;
-  });
+      return buckets;
+    });
+  }
 
   Future<Expense?> _find(String id) async {
     final row = await _db
@@ -458,7 +476,10 @@ SELECT p.idx,COALESCE(SUM($_signed),0) AS net
   }
 
   @override
-  Future<ExpenseCashContext> cashContext() => _db.transaction(_readCash);
+  Future<ExpenseCashContext> cashContext() async {
+    _access.require(AccessAction.manageExpenses);
+    return _db.transaction(_readCash);
+  }
 
   Future<ExpenseCashContext> _readCash() async {
     final row = await _db
@@ -602,6 +623,7 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 
   @override
   Future<void> record(ExpenseInput input) => _db.transaction(() async {
+    _access.require(AccessAction.manageExpenses);
     final description = _text(input.description, 240);
     final raw = input.reference?.trim();
     final reference = raw == null || raw.isEmpty ? null : _text(raw, 120);
@@ -615,6 +637,7 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     String reason,
     int? cashSessionId,
   ) => _db.transaction(() async {
+    _access.require(AccessAction.manageExpenses);
     final actual = await _find(original.id);
     if (actual == null || actual.isReversal) {
       throw const ExpenseException(ExpenseFailure.stale);

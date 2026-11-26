@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/access/domain/access_policy.dart';
 import '../../core/data/app_storage.dart';
 import '../../core/data/backup_service.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -43,6 +44,11 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
 
   Future<void> _run(StorageOperation operation) async {
     if (!_enabled || !storageMaintenanceAvailable) return;
+    final access = ref.read(commercialAccessProvider);
+    final permission = operation == StorageOperation.reset
+        ? AccessAction.resetStore
+        : AccessAction.manageBackups;
+    if (!access.allows(permission)) return;
     final l = AppLocalizations.of(context)!;
     setState(() => _busy = true);
     try {
@@ -77,13 +83,19 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
         schemaVersion: database.schemaVersion,
       );
       if (!mounted) return;
+      access.require(permission);
       final work = switch (operation) {
         StorageOperation.backup => () async {
+          access.require(permission);
           await createStorageBackup(service, path!);
           return path;
         },
-        StorageOperation.restore => () => restoreStorageBackup(service, path!),
+        StorageOperation.restore => () {
+          access.require(permission);
+          return restoreStorageBackup(service, path!);
+        },
         StorageOperation.reset => () async {
+          access.require(permission);
           await resetStorage(service);
           return null;
         },
@@ -111,7 +123,12 @@ final class _StorageMaintenanceState extends ConsumerState<StorageMaintenance> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    if (!storageMaintenanceAvailable) return const SizedBox.shrink();
+    if (!storageMaintenanceAvailable ||
+        !ref
+            .watch(commercialAccessProvider)
+            .allows(AccessAction.manageBackups)) {
+      return const SizedBox.shrink();
+    }
     if (widget.restoreOnly) {
       return Align(
         alignment: Alignment.centerRight,
