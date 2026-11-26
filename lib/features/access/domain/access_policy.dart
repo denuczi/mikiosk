@@ -94,7 +94,7 @@ void validateNewCredential(OperatorRole role, String value) {
   }
   if (role == OperatorRole.owner) {
     final length = value.runes.length;
-    if (length < 15 || length > 128 || value.trim().isEmpty) {
+    if (length < 8 || length > 128 || value.trim().isEmpty) {
       throw const AccessException(AccessIssue.invalidInput);
     }
     return;

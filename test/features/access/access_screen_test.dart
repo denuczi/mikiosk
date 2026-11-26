@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show PlatformException, SystemChannels;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mikiosk/app/design/pos_theme.dart';
@@ -43,6 +45,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Set up owner access'), findsOneWidget);
     final confirm = find.widgetWithText(FilledButton, 'Confirm');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    final copy = find.text('Copy recovery key');
+    final expectedKey = tester
+        .widget<SelectableText>(find.byType(SelectableText))
+        .data;
+    expect(expectedKey, isNotNull);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    Object? copiedText;
+    var failCopy = true;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        if (failCopy) {
+          throw PlatformException(code: 'clipboard-unavailable');
+        }
+        copiedText = (call.arguments as Map<Object?, Object?>)['text'];
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not copy the key. Select and copy it manually.'),
+      findsOneWidget,
+    );
+    expect(copiedText, isNull);
+    failCopy = false;
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(copiedText, expectedKey);
+    expect(
+      find.text(
+        'Key copied. Save it in a safe place and clear any clipboard history.',
+      ),
+      findsOneWidget,
+    );
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     final saved = find.byType(CheckboxListTile);
     await tester.ensureVisible(saved);

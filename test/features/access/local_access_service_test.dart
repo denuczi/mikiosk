@@ -19,8 +19,8 @@ Matcher _issue(AccessIssue issue) =>
     isA<AccessException>().having((error) => error.issue, 'issue', issue);
 
 void main() {
-  const password = 'a memorable owner passphrase';
-  const replacement = 'a different owner passphrase';
+  const password = 'Tienda42';
+  const replacement = 'Local84!';
 
   test('Argon2id matches independent reference vector', () async {
     expect(
@@ -38,7 +38,14 @@ void main() {
 
   test('credential validation and deny-by-default policy', () {
     expect(
-      () => validateNewCredential(OperatorRole.owner, '123456'),
+      () => validateNewCredential(OperatorRole.owner, '1234567'),
+      throwsA(_issue(AccessIssue.invalidInput)),
+    );
+    validateNewCredential(OperatorRole.owner, password);
+    validateNewCredential(OperatorRole.owner, 'é' * 8);
+    validateNewCredential(OperatorRole.owner, 'a' * 128);
+    expect(
+      () => validateNewCredential(OperatorRole.owner, 'a' * 129),
       throwsA(_issue(AccessIssue.invalidInput)),
     );
     expect(

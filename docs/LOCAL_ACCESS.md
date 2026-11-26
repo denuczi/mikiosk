@@ -6,9 +6,11 @@ unchanged. Do not expose enrollment before completing the release gates below.
 
 ## Security model and contracts
 
-- The owner uses a passphrase (15–128 Unicode code points, bounded to 256 UTF-16
+- The owner uses a password (8–128 Unicode code points, bounded to 256 UTF-16
   code units); cashiers use 6–8 ASCII digits. Common sequential or repeated
-  PINs are rejected. A broader common/compromised password blocklist is deferred.
+  PINs are rejected. The owner minimum of eight is a usability tradeoff for
+  local operational access, not NIST single-factor password compliance. Longer
+  unique passwords are recommended. A common/compromised password blocklist is deferred.
 - `cryptography: 2.9.0` provides Argon2id (19,456 KiB, 2 iterations, 1 lane,
   16-byte random salt, 32-byte verifier). Credential version 1 maps to these
   fixed parameters. Unknown versions and malformed verifiers are rejected.
@@ -17,6 +19,8 @@ unchanged. Do not expose enrollment before completing the release gates below.
   The database retains only a SHA-256 verifier. This is appropriate for a
   uniformly random 128-bit secret, not for passwords or PINs. The owner must
   store the key outside the device and confirm the replacement before rotating.
+  Explicit clipboard copying is supported; the OS clipboard/history may retain
+  the secret. Copying does not confirm that the owner stored the key safely.
 - Attempts are charged in SQLite before verification (including a crash during
   KDF). At 5/10/15/20 consecutive attempts, the delay is 30/120/300/900 seconds
   after each failure. Owner password and recovery key have independent scopes.

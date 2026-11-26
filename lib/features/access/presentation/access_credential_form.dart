@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
@@ -260,60 +261,119 @@ final class _AccessCredentialFormState extends State<AccessCredentialForm> {
   }
 }
 
-final class _RecoveryPanel extends StatelessWidget {
+final class _RecoveryPanel extends StatefulWidget {
   const _RecoveryPanel({
     required this.value,
     required this.saved,
     required this.onChanged,
   });
+
   final String value;
   final bool saved;
   final ValueChanged<bool?>? onChanged;
 
   @override
+  State<_RecoveryPanel> createState() => _RecoveryPanelState();
+}
+
+final class _RecoveryPanelState extends State<_RecoveryPanel> {
+  bool _copying = false;
+  bool? _copied;
+
+  @override
+  void didUpdateWidget(covariant _RecoveryPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _copied = null;
+    }
+  }
+
+  Future<void> _copy() async {
+    if (_copying || widget.onChanged == null) {
+      return;
+    }
+    final value = widget.value;
+    setState(() {
+      _copying = true;
+      _copied = null;
+    });
+    var copied = false;
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+      copied = true;
+    } catch (_) {
+      // Keep the key selectable when the OS clipboard is unavailable.
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copying = false;
+      _copied = widget.value == value ? copied : null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.key_outlined),
-              const SizedBox(width: 8),
-              Expanded(
+    return Material(
+      color: theme.colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.key_outlined),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.accessRecoveryKey,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(l10n.accessKeepKey),
+            const SizedBox(height: 12),
+            SelectableText(
+              widget.value,
+              style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 1.2),
+            ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: _copying || widget.onChanged == null ? null : _copy,
+              icon: const Icon(Icons.copy_outlined),
+              label: Text(l10n.accessCopyRecoveryKey),
+            ),
+            if (_copied != null)
+              Semantics(
+                liveRegion: true,
                 child: Text(
-                  l10n.accessRecoveryKey,
-                  style: theme.textTheme.titleMedium,
+                  _copied!
+                      ? l10n.accessRecoveryKeyCopied
+                      : l10n.accessRecoveryKeyCopyFailed,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _copied!
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theme.colorScheme.error,
+                  ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(l10n.accessKeepKey),
-          const SizedBox(height: 12),
-          SelectableText(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 1.2),
-          ),
-          const SizedBox(height: 8),
-          Material(
-            type: MaterialType.transparency,
-            child: CheckboxListTile(
-              value: saved,
-              onChanged: onChanged,
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              value: widget.saved,
+              onChanged: widget.onChanged,
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.accessKeySaved),
               controlAffinity: ListTileControlAffinity.leading,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
