@@ -1,56 +1,138 @@
+<div align="center">
+
+<img src="assets/branding/mikiosk-symbol.png" alt="Mikiosk logo" width="112" height="112">
+
 # Mikiosk
 
-A local-first desktop point of sale for kiosks and small retailers, built with
-Flutter and SQLite. Local operation is intended to remain free and independent
-of an account or internet connection. Windows is the intended distribution
-platform; Linux and a minimal Windows runner are available for development.
+**Point of sale and stock control that lives on your computer.**<br>
+Built for kiosks, corner shops, and small retailers. No account, no subscription, no internet required.
 
-The application supports store setup, catalog and category management, a draft
-cart with exact piece/weight/volume quantities, automatically saved and
-parked drafts, explicit line repricing, discounts, coupons, non-fiscal tax
-estimates, and application preferences.
-Local checkout records cash and externally received payments, with split
-settlement, exact change and recovery of interrupted checkout plans. Sales are
-persisted locally. The checkout increment requires SDK and manual acceptance;
-no external payment processing or fiscal receipts are implemented. Cash register
-sessions (schema v19) support opening cash, linked sales, manual cash movements,
-and immutable closing reconciliation. Existing stores activate the requirement
-for an open register by explicitly opening their first session.
-Paid business expenses (schema v21) have custom categories, payment methods,
-immutable currency snapshots and full compensating reversals. Cash expenses
-automatically create linked drawer withdrawals; returned cash creates a linked
-deposit. Other payment methods do not affect physical cash.
-The expense workspace has reusable local calendar filters, literal search,
-per-currency exact totals, category management and local FL Chart trends (3/6/12
-months or annual history). Classification is snapshotted per movement; older
-unclassified expenses are not retroactively assigned accounting meaning. No
-chart API, internet connection, account or remote data is used at runtime.
-Sale returns and cancellations (schema v22) preserve original paid sales and
-record compensating events, exact partial quantities, original tender refunds,
-and optional stock recovery. A durable preparation protects interrupted refund
-operations. Cash refunds require a compatible open drawer. Credit-funded sales
-remain ineligible until repayments can be attributed to individual debts.
-External refunds must be verified by the merchant; no fiscal document or
-payment-provider API is issued.
+<br>
 
-## Development setup
+<a href="https://apps.microsoft.com/detail/9NGXDFTDT61Z"><img src="https://img.shields.io/badge/Microsoft%20Store-Get%20it%20for%20Windows-0078D4?style=for-the-badge" alt="Get Mikiosk from the Microsoft Store"></a>
 
-Use **Flutter 3.50.0**, pinned in `.fvmrc` and CI, with **Dart 3.14.0 or later**
-within the constraints in `pubspec.yaml`. Run `flutter --version` and
-`dart --version` first: an older Flutter on `PATH` may use an incompatible Dart
-SDK. Select the pinned SDK rather than lowering the project's constraints.
+<br>
 
-Linux builds require Clang, CMake, Ninja, pkg-config, GTK 3 development headers,
-liblzma and libcanberra development headers. The exact Debian/Ubuntu package
-names are in [the CI workflow](.github/workflows/quality.yml).
+<img src="https://img.shields.io/github/v/tag/denuczi/mikiosk?label=version&style=flat-square" alt="Version">
+<img src="https://img.shields.io/github/license/denuczi/mikiosk?style=flat-square" alt="MIT license">
+<img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-444?style=flat-square" alt="Windows and Linux">
+<img src="https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter 3.50">
+<a href="https://github.com/denuczi/mikiosk/actions/workflows/quality.yml"><img src="https://github.com/denuczi/mikiosk/actions/workflows/quality.yml/badge.svg" alt="Quality workflow"></a>
 
-The POS plays an original bundled WAV after successful additions to the cart.
-It can be disabled in Settings → Point of sale. Linux uses libcanberra
-(with an appropriate audio backend, such as `libcanberra-pulse` on PulseAudio
-or PipeWire with PulseAudio compatibility); Windows uses WinMM. Audio is
-optional at runtime and never participates in sales or stock transactions.
+<br>
 
-From the repository root:
+[Install](#install) &nbsp;|&nbsp; [Features](#features) &nbsp;|&nbsp; [Privacy](#privacy) &nbsp;|&nbsp; [Build from source](#build-from-source) &nbsp;|&nbsp; [Documentation](#documentation)
+
+</div>
+
+<br>
+
+## What is Mikiosk
+
+Mikiosk is a desktop point of sale for the counter of a small shop. You sell, control stock, close the cash register, record expenses, and read your reports, all from one fast application that stores its data in a local SQLite database on your own machine.
+
+Local operation is meant to stay free and independent of any account or internet connection. Your shop keeps working when the connection drops, because it never depended on one.
+
+- **Local first.** Your sales, stock, customers, and cash records stay on your device. Nothing is uploaded.
+- **Exact money.** Amounts are handled as exact minor units with checked arithmetic, never as floating point numbers.
+- **Made for the counter.** Sell by piece, weight, or volume, park a cart while another customer is served, and recover an interrupted checkout after a power cut.
+- **Honest scope.** Receipts are non-fiscal and payments are recorded, not processed. Mikiosk does not claim features it does not have.
+
+## Install
+
+**Current version: 1.0.0**
+
+### Windows (Microsoft Store)
+
+Mikiosk is published on the Microsoft Store. Updates are delivered by the Store automatically.
+
+| | |
+|---|---|
+| **Store page** | [apps.microsoft.com/detail/9NGXDFTDT61Z](https://apps.microsoft.com/detail/9NGXDFTDT61Z) |
+| **Product ID** | `9NGXDFTDT61Z` |
+| **Requires** | Windows 10 version 2004 (build 19041) or newer, 64-bit (x64) |
+
+Prefer the command line? With Windows Package Manager:
+
+```powershell
+winget install --id 9NGXDFTDT61Z --source msstore
+```
+
+### Linux (.deb package)
+
+A Debian package for 64-bit (amd64) systems is attached to each [release](https://github.com/denuczi/mikiosk/releases). It works on Debian and Debian-based distributions such as Ubuntu.
+
+```bash
+# 1. Download the package and its checksum
+wget https://github.com/denuczi/mikiosk/releases/download/v1.0.0/mikiosk_1.0.0-1_amd64.deb
+wget https://github.com/denuczi/mikiosk/releases/download/v1.0.0/mikiosk_1.0.0-1_amd64.deb.sha256
+
+# 2. Verify the download
+sha256sum -c mikiosk_1.0.0-1_amd64.deb.sha256
+
+# 3. Install (apt resolves the dependencies for you)
+sudo apt install ./mikiosk_1.0.0-1_amd64.deb
+```
+
+Open **Mikiosk** from your application menu, or run `mikiosk` in a terminal as a regular user. For the cash register sound, `libcanberra-pulse` is recommended and is installed by default with recommended packages.
+
+To upgrade, install the newer `.deb` the same way. To remove the application:
+
+```bash
+sudo apt remove mikiosk
+```
+
+Removing the package does not delete your store data. Create a backup from inside the app before upgrading or uninstalling, and keep a copy outside the computer.
+
+> The package is built on a recent distribution, so very old releases may lack the required system libraries. You can build the package yourself on the oldest system you want to support, as described in [Linux Debian distribution](docs/LINUX_DEB.md).
+
+## Features
+
+**Selling**
+- Draft cart with exact piece, weight, and volume quantities
+- Parked drafts, automatically saved while you work
+- Line repricing, discounts, coupons, and non-fiscal tax estimates
+- Cash and externally received payments, split settlement, and exact change
+- Recovery of interrupted checkouts
+- Returns and cancellations with exact partial quantities, original tender refunds, and optional stock recovery
+
+**Catalog and stock**
+- Products and categories, with stock deducted atomically on every sale
+- Inventory ledger with opening balances, receipts, adjustments, and per-product history
+- Bulk price updates by percentage or amount, and product import
+- Barcode label printing for EAN-8, EAN-13, UPC-A, and Code 128, on sheets or label rolls
+- Suppliers and received purchases that update stock and acquisition cost
+
+**Cash, customers, and expenses**
+- Cash register sessions with opening cash, manual movements, and closing reconciliation
+- Customer records and account balances
+- Business expenses with custom categories and payment methods, linked to the cash drawer when paid in cash
+
+**Reports and documents**
+- Reports for net sales, revenue, gross profit, expenses, payment methods, cash reconciliation, inventory value, and receivables, with local charts
+- PDF export from products, customers, sales, expenses, cash sessions, and reports
+- XLSX export for spreadsheet work
+- Non-fiscal receipts for 58 mm and 80 mm thermal printers, custom rolls, A4, and Letter, with an optional sale QR code
+
+**Your shop, your way**
+- 51 selectable currencies, with an explicit and audited base-currency conversion
+- English, Spanish, and Portuguese interface
+- Light and dark themes
+- Local backup, restore, and factory reset
+
+### What Mikiosk does not do
+
+Mikiosk does not issue fiscal invoices, does not process card or online payments, and does not sync to the cloud. Any payment received outside the application is recorded by you as an entry in the sales history. Do not present its receipts as tax documents.
+
+## Privacy
+
+Mikiosk keeps its data on your device, requires no account, and does not send your information to the developer or to third parties. Read the full [Privacy Policy](https://denuczi.github.io/mikiosk/privacy.html).
+
+Backups and exported files are not encrypted by the application. Use a device password and disk encryption such as BitLocker on Windows to protect them.
+
+## Build from source
+
+You need the pinned Flutter SDK (**3.50.0**, set in `.fvmrc`) with **Dart 3.14.0 or later**.
 
 ```bash
 flutter pub get --enforce-lockfile
@@ -60,14 +142,9 @@ python3 tool/configure_analyzer.py
 flutter run -d linux
 ```
 
-The Linux/Windows runners and application lockfile are already tracked. Do not run
-`flutter create` as a setup step. Generated localizations are ignored; the Drift
-output `lib/core/data/app_database.g.dart` is tracked and must be regenerated
-when its inputs change (this milestone extends the Drift schema). Avoid dependency upgrades as part of ordinary setup.
+On Windows, use `flutter run -d windows` with Visual Studio's Desktop development with C++ workload. Linux builds also need Clang, CMake, Ninja, pkg-config, and the GTK 3 development headers. The exact package names are listed in the [quality workflow](.github/workflows/quality.yml).
 
-## Verification
-
-After setup and code generation:
+Run the checks before sending changes:
 
 ```bash
 dart format --output=none --set-exit-if-changed lib test
@@ -77,73 +154,28 @@ python3 tool/check_neutral_spanish.py
 python3 tool/check_sdk_compatibility.py
 flutter analyze --no-pub
 flutter test --no-pub
-flutter build linux --release --no-pub
 ```
 
-For Windows development, use the same pinned Flutter SDK on Windows with Visual
-Studio's Desktop development with C++ workload and a Windows SDK. After setup,
-use `flutter run -d windows` and `flutter build windows --release --no-pub`
-instead of the Linux commands. The x64 executable is
-`build/windows/x64/runner/Release/mikiosk.exe`; keep its DLLs and `data/` directory
-beside it. The manual `Windows Store MSIX` workflow builds an unsigned x64
-Store submission package in GitHub Actions. Configure the exact Partner Center
-identity and follow [Windows Store distribution](docs/WINDOWS_STORE.md). Store
-certification and native desktop QA remain required.
+Do not run `flutter create` as a setup step, because the platform runners are already tracked. The Drift output `lib/core/data/app_database.g.dart` is tracked and must be regenerated whenever its inputs change.
 
-For an installable Linux amd64 `.deb`, see [Linux Debian distribution](docs/LINUX_DEB.md).
+## Documentation
 
-CI runs analysis, tests, and native release builds on both Linux and Windows.
-A passing build does not establish startup, peripheral, or installation behavior;
-those need testing on Windows itself.
+| Topic | Guide |
+|---|---|
+| Architecture and implemented behavior | [AI_HANDOFF.md](docs/AI_HANDOFF.md) |
+| Release audit and gates | [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) |
+| Windows Store packaging | [WINDOWS_STORE.md](docs/WINDOWS_STORE.md) |
+| Linux Debian packaging | [LINUX_DEB.md](docs/LINUX_DEB.md) |
+| Backup, restore, and factory reset | [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
+| PDF and XLSX export | [PDF_EXPORT.md](docs/PDF_EXPORT.md), [XLSX_EXPORT.md](docs/XLSX_EXPORT.md) |
+| Receipts and barcode labels | [THERMAL_RECEIPTS.md](docs/THERMAL_RECEIPTS.md), [BARCODE_LABELS.md](docs/BARCODE_LABELS.md) |
+| Bulk catalog operations | [BULK_CATALOG.md](docs/BULK_CATALOG.md) |
+| Suppliers and purchases | [PURCHASES.md](docs/PURCHASES.md) |
 
-## Project context
+## Support
 
-[AI_HANDOFF.md](docs/AI_HANDOFF.md) contains the architecture, implemented
-behavior, storage migration, verification limits, and remaining work. It is the
-technical continuation reference; update it when behavior or constraints change.
+Found a bug or have an idea? [Open an issue](https://github.com/denuczi/mikiosk/issues). When reporting a problem, include your operating system, the Mikiosk version shown in About, and the steps to reproduce it. Please never attach real customer data or a real store backup.
 
-The focused stage 15 audit and release gates are in
-[RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
+## License
 
-The project is distributed under the [MIT license](LICENSE).
-
-Stock is counted per product and deducted atomically on sale completion. Existing products require an opening stock count after the schema v9 migration.
-
-The inventory ledger records observed opening balances, stock adjustments, receipts and sale-linked deductions. The Inventory workspace provides current stock, product-specific history, filters and explicit adjustments with reasons (schema v15). Validate migration and checkout regression tests before using merchant data.
-
-The commercial profile in Settings supports editable store identity, optional
-contact and address information, tax identification, a compact SQLite-stored
-logo and a receipt footer (schema v16). These fields prepare future non-fiscal
-receipts and reports; they do not enable fiscal invoicing.
-
-Settings also supports an explicit base-currency change (schema v18). Review a
-manual conversion rate or deliberately retain nominal amounts, preview sample
-prices and costs, then confirm the atomic conversion. Current products and
-non-deleted promotions are converted (archived products are included); deleted promotions retain their original currency. Positive selling prices, acquisition costs, fixed discounts and promotion minima must not round to zero; completed sales and
-account history retain their original currency. Resolve pending checkout,
-reserved stock, nonempty/parked carts and outstanding customer balances first.
-The operation does not fetch exchange rates or enable multi-currency settlement.
-Back up the local database before changing currency.
-
-Reports (stage 11, schema v22) provides a local overview of net billed sales,
-revenue excluding taxes, historical gross profit, estimated operating results,
-expense classifications, payment methods, cash reconciliation, inventory at
-current list prices and known acquisition costs, and outstanding customer
-balances. Use the period and currency filters for historical activity, and the
-separate current-position panels for stock and receivables. Sales history also
-offers totals across the full filtered set, including all finalized returns for
-those original sales. Missing historical costs or unclassified expenses are
-reported rather than treated as zero. Charts are rendered locally; reports do
-not contact APIs or change commercial records.
-
-PDF export (stage 12) is available from products, customers, sales history,
-sale details, expenses, cash session details and commercial reports. Choose
-filtered records or the available full-directory scope when offered. Documents
-include the current store identity, repeat table headings and preserve historical
-currencies. The local preview displays the first page; saving and printing use
-the complete PDF. See [PDF export](docs/PDF_EXPORT.md) for scope and limitations.
-
-PDF typography uses bundled Noto Sans Regular and Bold with the SIL OFL
-license notice and local glyph metrics. No runtime font downloads.
-
-- [Local backup, restore and factory reset](docs/BACKUP_RESTORE.md)
+Mikiosk is released under the [MIT License](LICENSE). The bundled Noto Sans fonts are distributed under the SIL Open Font License.
