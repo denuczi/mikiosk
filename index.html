@@ -16,13 +16,15 @@
 <meta property="og:url" content="https://denuczi.github.io/mikiosk/">
 <meta property="og:image" content="https://denuczi.github.io/mikiosk/preview/1-point-of-sale.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:image:width" content="1000">
-<meta property="og:image:height" content="500">
+<meta property="og:image:width" content="1360">
+<meta property="og:image:height" content="697">
 <meta property="og:image:alt" content="Mikiosk point of sale screen">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
 
 <script type="application/ld+json">
 {
@@ -184,7 +186,6 @@
   .tag.r { transform: translate(calc(-100% + 9px), -50%); flex-direction: row-reverse; padding: 6px 8px 6px 13px; }
 
   /* pillars */
-  .grid4 { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
   .pcard { background: var(--bone); border-radius: var(--r-card); padding: 28px 24px 32px; display: flex; flex-direction: column; gap: 14px; }
   .feature-icon {
     width: 44px; height: 44px; flex: none; display: grid; place-items: center;
@@ -195,26 +196,45 @@
   .pcard h3 { font-family: var(--serif); font-weight: 400; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; margin-top: 4px; }
   .pcard p { color: var(--soft); font-size: 15.5px; text-wrap: pretty; }
 
-  /* vignettes */
-  .grid3 { margin-top: clamp(56px, 7vw, 96px); display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(32px, 4vw, 56px); text-align: center; }
-  .preview-shot { width: min(100%, 360px); aspect-ratio: 2 / 1; margin: 0 auto; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line-dark); background: #101010; }
-  .preview-shot img { width: 100%; height: 100%; object-fit: contain; }
-  .vig h3 { margin-top: 24px; font-family: var(--serif); font-weight: 400; font-size: clamp(1.9rem, 3vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.1; }
-  .vig p { margin: 12px auto 0; max-width: 32ch; font-size: 15.5px; text-wrap: pretty; }
-
-  /* rows */
-  .rows { display: flex; flex-direction: column; gap: clamp(88px, 11vw, 150px); }
-  .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
-  .row.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  .row.flip .row-text { order: 2; }
-  .row h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2rem, 3.8vw, 3.25rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; }
-  .row p { margin-top: 20px; max-width: 44ch; color: var(--soft); font-size: clamp(1rem, 1.3vw, 1.1rem); text-wrap: pretty; }
-  .shot { border-radius: var(--r-card); overflow: hidden; background: #101010; }
-  .shot img { width: 100%; }
-  .shot.lightshot { border: 1px solid var(--line-light); background: #f4f4f0; }
-  .stack { position: relative; padding-bottom: 16%; }
-  .stack .a { width: 88%; }
-  .stack .b { position: absolute; right: 0; bottom: 0; width: 62%; border: 1px solid rgba(255, 255, 255, 0.28); }
+  /* ---------- Interactive screenshot gallery ---------- */
+  .gallery-hint { margin: 22px auto 0; text-align: center; font-size: 13px; }
+  .gallery-grid { margin-top: clamp(36px, 5vw, 64px); }
+  .gallery-card {
+    height: 100%; overflow: hidden; border: 1px solid var(--line-dark);
+    border-radius: var(--r-card); background: rgba(255, 255, 255, 0.035);
+  }
+  .gallery-image, .showcase-image {
+    position: relative; display: block; width: 100%; border: 0; padding: 0;
+    background: #101010; cursor: zoom-in; overflow: hidden;
+  }
+  .gallery-image { aspect-ratio: 1.95 / 1; }
+  .gallery-image img, .showcase-image img {
+    display: block; width: 100%; height: 100%; object-fit: contain;
+    transition: transform .25s ease;
+  }
+  .gallery-image:hover img, .showcase-image:hover img { transform: scale(1.015); }
+  .image-zoom {
+    position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px;
+    display: grid; place-items: center; border-radius: 50%;
+    background: rgba(0, 0, 0, .76); color: #fff; border: 1px solid rgba(255, 255, 255, .28);
+    opacity: .9; transition: opacity .2s ease, transform .2s ease;
+  }
+  .image-zoom svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .gallery-image:hover .image-zoom, .gallery-image:focus-visible .image-zoom { opacity: 1; transform: scale(1.06); }
+  .gallery-card-body { padding: 20px 22px 22px; }
+  .gallery-card-body h3 { font-family: var(--serif); font-weight: 400; font-size: 1.55rem; line-height: 1.12; letter-spacing: -.02em; }
+  .gallery-card-body p { margin-top: 9px; color: rgba(255, 255, 255, .68); font-size: 14.5px; text-wrap: pretty; }
+  .frame .tag { z-index: 2; pointer-events: none; }
+  .image-modal .modal-content { color: var(--paper); background: #111; border: 1px solid rgba(255, 255, 255, .18); border-radius: 10px; }
+  .image-modal .modal-header, .image-modal .modal-footer { border-color: rgba(255, 255, 255, .14); }
+  .image-modal .modal-title { font-family: var(--serif); font-size: 1.35rem; font-weight: 400; }
+  .image-modal .btn-close { filter: invert(1); opacity: .8; }
+  .image-modal .modal-body { display: grid; place-items: center; padding: 12px; background: #080808; }
+  .image-modal #imageModalContent { display: block; max-width: 100%; max-height: 78vh; width: auto; height: auto; object-fit: contain; }
+  .image-modal .modal-caption { margin-right: auto; color: rgba(255, 255, 255, .7); font-size: 13px; }
+  .image-modal .modal-original { color: var(--lime); font-size: 13px; text-underline-offset: 3px; }
+  .showcase-image { z-index: 1; }
+  .showcase-image img { height: auto; }
 
   /* index */
   .idx { margin-top: clamp(48px, 6vw, 80px); }
@@ -229,7 +249,7 @@
   }
 
   /* install */
-  .inst-grid { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .inst-grid { margin-top: clamp(48px, 6vw, 80px); }
   .icard { min-width: 0; border: 1px solid var(--line-dark); border-radius: var(--r-card); padding: clamp(24px, 3vw, 40px); display: flex; flex-direction: column; gap: 20px; }
   .icard h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.2rem, 3.6vw, 3rem); letter-spacing: -0.025em; line-height: 1; }
   .icard .desc { font-size: 15.5px; text-wrap: pretty; }
@@ -315,38 +335,21 @@
   .g6 { --glow: radial-gradient(50% 36% at 50% 12%, rgba(164, 237, 100, 0.17), transparent 72%), radial-gradient(45% 28% at 50% 100%, rgba(255, 255, 255, 0.06), transparent 70%); }
   .g7 { --glow: radial-gradient(50% 36% at 50% 0%, rgba(255, 255, 255, 0.30), transparent 70%); }
   .g8 { --glow: radial-gradient(72% 62% at 50% 114%, rgba(164, 237, 100, 0.32), transparent 70%), radial-gradient(38% 28% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%); }
-  .vig { position: relative; }
-  .vig::before {
-    content: ""; position: absolute; left: 50%; top: 150px; width: min(520px, 150%); aspect-ratio: 1;
-    transform: translate(-50%, -50%); border-radius: 50%; z-index: -1; pointer-events: none;
-    background: radial-gradient(circle, rgba(164, 237, 100, 0.22), transparent 66%);
-  }
-
   /* ---------- Responsive ---------- */
-  @media (max-width: 1080px) {
-    .grid4 { grid-template-columns: repeat(2, 1fr); }
-  }
   @media (max-width: 900px) {
-    .row, .row.flip { grid-template-columns: 1fr; }
-    .row.flip .row-text { order: 0; }
-    .row-text { text-align: center; }
-    .row p { margin-left: auto; margin-right: auto; }
-    .grid3 { grid-template-columns: 1fr; gap: 56px; }
     .idx-row { grid-template-columns: 1fr; }
-    .inst-grid { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 820px) {
     .tag { display: none; }
   }
   @media (max-width: 640px) {
-    .grid4 { grid-template-columns: 1fr; }
     .idx-row ul { columns: 1; }
     .top-right .pill { display: none; }
     .foot { flex-direction: column; text-align: center; }
     .foot .left { flex-direction: column; }
     .foot nav { justify-content: center; }
     .stats { flex-direction: column; gap: 6px; }
-    .stack { padding-bottom: 12%; }
+    .gallery-card-body { padding: 17px 18px 19px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -423,7 +426,9 @@
       <h2 class="h2" data-t="show.h2">Your whole counter, on one screen.</h2>
       <p class="lead muted" data-t="show.p">Search or scan, tap to add, charge. Mikiosk keeps the line moving while it keeps your books straight.</p>
       <div class="frame">
-        <img src="preview/1-point-of-sale.png" width="1000" height="500" data-ta="alt.pos" alt="Mikiosk point of sale screen with product cards and an empty cart" fetchpriority="high" decoding="async">
+        <button class="showcase-image js-lightbox" type="button" data-full="preview/1-point-of-sale.png" data-alt-t="alt.pos" data-aria-t="gallery.open" aria-label="Open image">
+          <img src="preview/1-point-of-sale.png" width="1360" height="697" data-ta="alt.pos" alt="Mikiosk point of sale screen" fetchpriority="high" decoding="async">
+        </button>
         <span class="tag" style="left:47%;top:22.1%" data-t="tag.1">Search or scan a barcode</span>
         <span class="tag" style="left:9.7%;top:49.5%" data-t="tag.2">Piece, kilo or liter</span>
         <span class="tag r" style="left:62%;top:5.5%" data-t="tag.3">Park a sale, serve the next</span>
@@ -436,68 +441,77 @@
   <section class="sec light g2">
     <div class="wrap">
       <h2 class="h2" data-t="pil.h2">Designed for the day-to-day work of a shop.</h2>
-      <div class="grid4">
-        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-database"/></svg></span><h3 data-t="pil1.t">Local data</h3><p data-t="pil1.p">Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.</p></div>
-        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-wifi-off"/></svg></span><h3 data-t="pil2.t">Works offline</h3><p data-t="pil2.p">An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.</p></div>
-        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-calculator"/></svg></span><h3 data-t="pil3.t">Exact amounts</h3><p data-t="pil3.p">Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.</p></div>
-        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-file-check"/></svg></span><h3 data-t="pil4.t">Transparent scope</h3><p data-t="pil4.p">Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.</p></div>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 feature-grid">
+        <div class="col"><article class="pcard h-100"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-database"/></svg></span><h3 data-t="pil1.t">Local data</h3><p data-t="pil1.p">Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.</p></article></div>
+        <div class="col"><article class="pcard h-100"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-wifi-off"/></svg></span><h3 data-t="pil2.t">Works offline</h3><p data-t="pil2.p">An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.</p></article></div>
+        <div class="col"><article class="pcard h-100"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-calculator"/></svg></span><h3 data-t="pil3.t">Exact amounts</h3><p data-t="pil3.p">Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.</p></article></div>
+        <div class="col"><article class="pcard h-100"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-file-check"/></svg></span><h3 data-t="pil4.t">Transparent scope</h3><p data-t="pil4.p">Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.</p></article></div>
       </div>
     </div>
   </section>
 
-  <!-- THREE JOBS -->
-  <section class="sec dark g3">
+  <!-- PRODUCT GALLERY -->
+  <section class="sec dark g3" id="screens">
     <div class="wrap">
-      <h2 class="h2" data-t="day.h2">Three jobs. One app.</h2>
-      <p class="lead muted" data-t="day.p">Most of a shopkeeper’s day comes down to selling, restocking and labeling. Mikiosk handles all three without a manual.</p>
-      <div class="grid3">
-        <div class="vig">
-          <div class="preview-shot"><img src="preview/1-point-of-sale.png" width="1000" height="500" data-ta="alt.pos" alt="Mikiosk point of sale screen" loading="lazy" decoding="async"></div>
-          <h3 data-t="v1.t">Sell</h3>
-          <p class="muted" data-t="v1.p">Sell by the piece, the kilo or the liter. Park a cart, split the payment, give exact change.</p>
-        </div>
-        <div class="vig">
-          <div class="preview-shot"><img src="preview/5-inventory-light-mode.png" width="1000" height="500" data-ta="alt.inv" alt="Mikiosk inventory in light mode" loading="lazy" decoding="async"></div>
-          <h3 data-t="v2.t">Restock</h3>
-          <p class="muted" data-t="v2.p">Know what is on the shelf. Every receipt, adjustment and sale lands in a ledger you can trust.</p>
-        </div>
-        <div class="vig">
-          <div class="preview-shot"><img src="preview/3-products-labels.png" width="1000" height="500" data-ta="alt.labels" alt="Mikiosk barcode label designer" loading="lazy" decoding="async"></div>
-          <h3 data-t="v3.t">Label</h3>
-          <p class="muted" data-t="v3.p">Print scannable barcode labels on sheets or rolls, and preview them before the batch.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+      <h2 class="h2" data-t="day.h2">A closer look at Mikiosk.</h2>
+      <p class="lead muted" data-t="day.p">Explore a selection of screens from everyday store operations. Mikiosk also includes cash management, customers, purchases, expenses, reports and exports.</p>
+      <p class="gallery-hint muted" data-t="gallery.hint">Select any image to view it at full size.</p>
 
-  <!-- SCREEN ROWS -->
-  <section class="sec light g4">
-    <div class="wrap rows">
-      <div class="row">
-        <div class="row-text">
-          <h2 data-t="row1.t">A catalog you can actually manage.</h2>
-          <p data-t="row1.p">Search by name or barcode, filter by status, and update prices across a whole category in one move. Bring your existing catalog in with an import instead of typing it twice.</p>
+      <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 gallery-grid">
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/6-Mikiosk-POS-in-action.png" data-alt-t="alt.action" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/6-Mikiosk-POS-in-action.png" data-ta="alt.action" alt="Mikiosk point of sale in action" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.action.t">Point of sale in action</h3><p data-t="gallery.action.p">A closer view of the checkout workflow at the counter.</p></div>
+          </article>
         </div>
-        <div class="shot"><img src="preview/2-products.png" width="1000" height="500" data-ta="alt.products" alt="Mikiosk product catalog with search, filters and bulk actions" loading="lazy" decoding="async"></div>
-      </div>
-
-      <div class="row flip">
-        <div class="row-text">
-          <h2 data-t="row2.t">Barcode labels, ready to stick.</h2>
-          <p data-t="row2.p">Pick your products, choose a sheet or a roll, set the label size in millimeters and preview the PDF before you print. Works with EAN-8, EAN-13, UPC-A and Code 128.</p>
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/1-point-of-sale.png" data-alt-t="alt.pos" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/1-point-of-sale.png" width="1360" height="697" data-ta="alt.pos" alt="Mikiosk point of sale screen" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.pos.t">Point of sale</h3><p data-t="gallery.pos.p">Search or scan products, build a cart and complete a sale.</p></div>
+          </article>
         </div>
-        <div class="stack">
-          <div class="shot a"><img src="preview/3-products-labels.png" width="1000" height="500" data-ta="alt.labels" alt="Mikiosk barcode label designer with paper and label size options" loading="lazy" decoding="async"></div>
-          <div class="shot b"><img src="preview/4-products-labels-pdf-preview.png" width="1000" height="500" data-ta="alt.pdf" alt="PDF preview of printable barcode labels" loading="lazy" decoding="async"></div>
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/2-products.png" data-alt-t="alt.products" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/2-products.png" width="1360" height="697" data-ta="alt.products" alt="Mikiosk product catalog" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.products.t">Product catalog</h3><p data-t="gallery.products.p">Manage products, categories, prices and product information.</p></div>
+          </article>
         </div>
-      </div>
-
-      <div class="row">
-        <div class="row-text">
-          <h2 data-t="row3.t">Always know what is on the shelf.</h2>
-          <p data-t="row3.p">Physical, reserved and available stock for every product, with a ledger behind every number. Light or dark theme, whichever is kinder to your eyes at closing time.</p>
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/3-products-labels.png" data-alt-t="alt.labels" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/3-products-labels.png" width="1359" height="692" data-ta="alt.labels" alt="Mikiosk barcode label designer" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.labels.t">Barcode labels</h3><p data-t="gallery.labels.p">Prepare labels for sheets or rolls and choose their dimensions.</p></div>
+          </article>
         </div>
-        <div class="shot lightshot"><img src="preview/5-inventory-light-mode.png" width="1000" height="500" data-ta="alt.inv" alt="Mikiosk inventory table in light theme showing physical, reserved and available stock" loading="lazy" decoding="async"></div>
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/4-products-labels-pdf-preview.png" data-alt-t="alt.pdf" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/4-products-labels-pdf-preview.png" width="1359" height="692" data-ta="alt.pdf" alt="Mikiosk barcode label PDF preview" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.pdf.t">Print preview</h3><p data-t="gallery.pdf.p">Review the generated PDF before printing a label batch.</p></div>
+          </article>
+        </div>
+        <div class="col">
+          <article class="gallery-card h-100">
+            <button class="gallery-image js-lightbox" type="button" data-full="preview/5-inventory-light-mode.png" data-alt-t="alt.inv" data-aria-t="gallery.open" aria-label="Open image">
+              <img src="preview/5-inventory-light-mode.png" width="1360" height="695" data-ta="alt.inv" alt="Mikiosk inventory in light mode" loading="lazy" decoding="async">
+              <span class="image-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"/></svg></span>
+            </button>
+            <div class="gallery-card-body"><h3 data-t="gallery.inventory.t">Inventory</h3><p data-t="gallery.inventory.p">Review physical, reserved and available stock.</p></div>
+          </article>
+        </div>
       </div>
     </div>
   </section>
@@ -522,8 +536,8 @@
       <h2 class="h2" data-t="inst.h2">Get Mikiosk in under two minutes.</h2>
       <p class="ver muted" data-t="inst.p">Current version 1.0.0</p>
 
-      <div class="inst-grid">
-        <div class="icard">
+      <div class="inst-grid row g-3">
+        <article class="icard col-12 col-lg-6">
           <div class="chead"><span class="ico"><svg aria-hidden="true"><use href="#ico-store"/></svg></span><h3>Windows</h3></div>
           <p class="desc muted" data-t="win.p">Windows 10 (2004) or newer, 64-bit. Updates arrive automatically through the Store.</p>
           <div class="btns">
@@ -535,9 +549,9 @@
             <button class="copy" type="button" data-t="copy">Copy</button>
             <pre><code><span class="cmd">winget install</span> <span class="fl">--id</span> <span class="val">9NGXDFTDT61Z</span> <span class="fl">--source</span> <span class="val">msstore</span></code></pre>
           </div>
-        </div>
+        </article>
 
-        <div class="icard">
+        <article class="icard col-12 col-lg-6">
           <div class="chead"><span class="ico"><svg aria-hidden="true"><use href="#ico-linux"/></svg></span><h3>Linux</h3></div>
           <p class="desc muted" data-t="lin.p">Debian, Ubuntu and derivatives, 64-bit (amd64). Verify the checksum, then install with apt.</p>
           <div class="btns">
@@ -556,7 +570,7 @@
 <span class="c"># install</span>
 <span class="cmd">sudo apt install</span> <span class="val">./mikiosk_1.0.0-1_amd64.deb</span></code></pre>
           </div>
-        </div>
+        </article>
       </div>
 
       <p class="note muted" data-t="inst.note">Back up your store from inside the app before you upgrade or uninstall. Removing the package keeps your data.</p>
@@ -592,6 +606,25 @@
 
 </main>
 
+
+<div class="modal fade image-modal" id="imageModal" tabindex="-1" aria-labelledby="imageModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="imageModalTitle" data-t="gallery.modal.title">Image preview</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" data-aria-t="gallery.close" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <img id="imageModalContent" src="" alt="" decoding="async">
+      </div>
+      <div class="modal-footer">
+        <span class="modal-caption" id="imageModalCaption"></span>
+        <a id="imageModalOriginal" class="modal-original" href="#" target="_blank" rel="noopener" data-t="gallery.modal.original">Open original image</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="foot">
     <div class="left">
@@ -608,9 +641,392 @@
   </div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEh0B0Gzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
 <script>
 (function () {
-  var I18N = {"en":{"meta.title":"Mikiosk | Free offline point of sale for kiosks and small shops","meta.desc":"Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud. Windows and Linux.","nav.get":"Get Mikiosk","hero.h1":"The point of sale that stays on your side of the counter.","hero.sub":"Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud.","hero.cta1":"Get it on Microsoft Store","hero.cta2":"Download for Linux","stat1.l":"Subscription","stat1.v":"none","stat2.l":"Account","stat2.v":"none","stat3.l":"Internet","stat3.v":"not needed","show.h2":"Your whole counter, on one screen.","show.p":"Search or scan, tap to add, charge. Mikiosk keeps the line moving while it keeps your books straight.","tag.1":"Search or scan a barcode","tag.2":"Piece, kilo or liter","tag.3":"Park a sale, serve the next","tag.4":"Cart and checkout","pil.h2":"Designed for the day-to-day work of a shop.","pil1.t":"Local data","pil1.p":"Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.","pil2.t":"Works offline","pil2.p":"An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.","pil3.t":"Exact amounts","pil3.p":"Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.","pil4.t":"Transparent scope","pil4.p":"Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.","day.h2":"Three jobs. One app.","day.p":"Most of a shopkeeper’s day comes down to selling, restocking and labeling. Mikiosk handles all three without a manual.","v1.t":"Sell","v1.p":"Sell by the piece, the kilo or the liter. Park a cart, split the payment, give exact change.","v2.t":"Restock","v2.p":"Know what is on the shelf. Every receipt, adjustment and sale lands in a ledger you can trust.","v3.t":"Label","v3.p":"Print scannable barcode labels on sheets or rolls, and preview them before the batch.","row1.t":"A catalog you can actually manage.","row1.p":"Search by name or barcode, filter by status, and update prices across a whole category in one move. Bring your existing catalog in with an import instead of typing it twice.","row2.t":"Barcode labels, ready to stick.","row2.p":"Pick your products, choose a sheet or a roll, set the label size in millimeters and preview the PDF before you print. Works with EAN-8, EAN-13, UPC-A and Code 128.","row3.t":"Always know what is on the shelf.","row3.p":"Physical, reserved and available stock for every product, with a ledger behind every number. Light or dark theme, whichever is kinder to your eyes at closing time.","alt.pos":"Mikiosk point of sale screen with product cards and an empty cart","alt.products":"Mikiosk product catalog with search, filters and bulk actions","alt.labels":"Mikiosk barcode label designer with paper and label size options","alt.pdf":"PDF preview of printable barcode labels","alt.inv":"Mikiosk inventory table in light theme showing physical, reserved and available stock","idx.h2":"Everything is included. Nothing is metered.","idx.sell.t":"Sell","idx.sell":["Draft cart with exact piece, weight and volume quantities","Parked carts, saved automatically as you work","Discounts, coupons and non-fiscal tax estimates","Cash and external payments, split settlement and exact change","Recovery of interrupted checkouts","Returns and cancellations with optional stock recovery"],"idx.stock.t":"Stock","idx.stock":["Products, categories and images","Inventory ledger with history for every product","Bulk price updates and product import","Barcode labels: EAN-8, EAN-13, UPC-A and Code 128","Suppliers and received purchases"],"idx.cash.t":"Cash and customers","idx.cash":["Cash register sessions with closing reconciliation","Manual cash movements","Customer records and account balances","Expenses with custom categories, linked to the drawer"],"idx.rep.t":"Reports and documents","idx.rep":["Reports on sales, profit, expenses and cash, with charts","PDF export from every list and report","XLSX export for your spreadsheets","Receipts for 58 mm and 80 mm thermal printers, A4 and Letter"],"idx.shop.t":"Your shop","idx.shop":["51 currencies, with audited base-currency conversion","English, Spanish and Portuguese interface","Light and dark themes","Local backup, restore and factory reset"],"inst.h2":"Get Mikiosk in under two minutes.","inst.p":"Current version 1.0.0","win.p":"Windows 10 (2004) or newer, 64-bit. Updates arrive automatically through the Store.","win.btn":"Open in Microsoft Store","win.id":"Product ID","win.alt":"Or install from the command line","lin.p":"Debian, Ubuntu and derivatives, 64-bit (amd64). Verify the checksum, then install with apt.","lin.btn":"All releases","lin.alt":"Download, verify and install","copy":"Copy","copied":"Copied","inst.note":"Back up your store from inside the app before you upgrade or uninstall. Removing the package keeps your data.","faq.h2":"Questions, answered plainly.","q1":"Is Mikiosk really free?","a1":"Yes. You can download and use it without paying, and local operation needs no account or subscription. It is designed to stay that way.","q2":"Do I need an internet connection?","a2":"No. Sales, reports, charts, PDFs and fonts all work offline. You only need the internet to download the app or its updates.","q3":"Where is my data stored?","a3":"In a local database on your computer. Nothing is uploaded. Back up from inside the app, keep a copy off the machine, and turn on disk encryption to protect it. Read the full <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">privacy policy</a>.","q4":"Does it issue tax invoices or take card payments?","a4":"No. Receipts are non-fiscal, and payments you collect outside the app are recorded as entries in your sales history. Mikiosk does not process card or online payments.","q5":"Which printers and scanners work?","a5":"Receipts and labels print through your operating system’s printer drivers, so any printer your computer can use is a candidate. Test one label with your scanner before printing a batch.","q6":"Can I use it in my language and currency?","a6":"The interface is available in English, Spanish and Portuguese, and Mikiosk supports 51 currencies. You choose the currency when you set up your store.","cta.h2":"Open for business.","cta.p":"Download Mikiosk and ring up your first sale today.","cta.src":"View the source","foot.tag":"Local-first point of sale.","foot.privacy":"Privacy","foot.docs":"Documentation","foot.issues":"Support","foot.license":"MIT License"},"es":{"meta.title":"Mikiosk | Punto de venta gratuito y sin conexión para kioscos y comercios","meta.desc":"Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube. Windows y Linux.","nav.get":"Obtener Mikiosk","hero.h1":"El punto de venta que se queda de tu lado del mostrador.","hero.sub":"Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube.","hero.cta1":"Obtener en Microsoft Store","hero.cta2":"Descargar para Linux","stat1.l":"Suscripción","stat1.v":"ninguna","stat2.l":"Cuenta","stat2.v":"ninguna","stat3.l":"Internet","stat3.v":"no necesario","show.h2":"Todo tu mostrador, en una sola pantalla.","show.p":"Busca o escanea, toca para agregar, cobra. Mikiosk mantiene la fila en movimiento mientras lleva tus cuentas en orden.","tag.1":"Busca o escanea un código","tag.2":"Por unidad, kilo o litro","tag.3":"Deja una venta en espera y atiende al siguiente","tag.4":"Carrito y cobro","pil.h2":"Diseñado para el trabajo diario de un comercio.","pil1.t":"Datos locales","pil1.p":"Tus ventas, existencias y clientes se guardan en una base de datos en tu equipo. No necesitas crear una cuenta, mantener un servidor ni subir información a la nube.","pil2.t":"Funciona sin conexión","pil2.p":"Una interrupción de internet no detiene la caja. Las ventas y las operaciones de stock se procesan localmente en tu computadora.","pil3.t":"Importes precisos","pil3.p":"Los importes se almacenan en las unidades menores de cada moneda y se procesan con aritmética verificada. Así se evitan imprecisiones al cerrar la caja.","pil4.t":"Alcance transparente","pil4.p":"Los comprobantes no son fiscales y los pagos externos solo se registran: la aplicación no los procesa. Mikiosk comunica con claridad qué funciones ofrece y cuáles no.","day.h2":"Tres tareas. Una sola app.","day.p":"Casi todo el día de un comerciante se reduce a vender, reponer y etiquetar. Mikiosk se encarga de las tres sin manual.","v1.t":"Vender","v1.p":"Vende por unidad, por kilo o por litro. Deja un carrito en espera, divide el pago, da el cambio exacto.","v2.t":"Reponer","v2.p":"Conoce lo que hay en el estante. Cada compra, ajuste y venta queda en un registro confiable.","v3.t":"Etiquetar","v3.p":"Imprime etiquetas con código de barras en hojas o rollos, y míralas en vista previa antes del lote.","row1.t":"Un catálogo que sí puedes manejar.","row1.p":"Busca por nombre o código de barras, filtra por estado y actualiza los precios de toda una categoría de una vez. Trae tu catálogo existente con una importación en lugar de escribirlo dos veces.","row2.t":"Etiquetas con código de barras, listas para pegar.","row2.p":"Elige tus productos, escoge hoja o rollo, define el tamaño en milímetros y revisa el PDF antes de imprimir. Compatible con EAN-8, EAN-13, UPC-A y Code 128.","row3.t":"Siempre sabes qué hay en el estante.","row3.p":"Stock físico, reservado y disponible de cada producto, con un registro detrás de cada número. Tema claro u oscuro, el que sea más amable con tus ojos a la hora de cerrar.","alt.pos":"Pantalla de punto de venta de Mikiosk con tarjetas de productos y un carrito vacío","alt.products":"Catálogo de productos de Mikiosk con búsqueda, filtros y acciones masivas","alt.labels":"Diseñador de etiquetas de Mikiosk con opciones de papel y tamaño de etiqueta","alt.pdf":"Vista previa en PDF de etiquetas con código de barras listas para imprimir","alt.inv":"Tabla de inventario de Mikiosk en tema claro con stock físico, reservado y disponible","idx.h2":"Todo está incluido. Nada se cobra por uso.","idx.sell.t":"Vender","idx.sell":["Carrito con cantidades exactas por unidad, peso y volumen","Carritos en espera, guardados automáticamente mientras trabajas","Descuentos, cupones y estimaciones de impuestos no fiscales","Pagos en efectivo y externos, cobro dividido y cambio exacto","Recuperación de cobros interrumpidos","Devoluciones y anulaciones con recuperación opcional de stock"],"idx.stock.t":"Stock","idx.stock":["Productos, categorías e imágenes","Registro de inventario con historial por producto","Actualización masiva de precios e importación de productos","Etiquetas de código de barras: EAN-8, EAN-13, UPC-A y Code 128","Proveedores y compras recibidas"],"idx.cash.t":"Caja y clientes","idx.cash":["Sesiones de caja con conciliación al cierre","Movimientos manuales de efectivo","Fichas de clientes y saldos de cuenta","Gastos con categorías propias, vinculados a la caja"],"idx.rep.t":"Informes y documentos","idx.rep":["Informes de ventas, ganancias, gastos y caja, con gráficos","Exportación a PDF desde cada lista e informe","Exportación a XLSX para tus hojas de cálculo","Recibos para impresoras térmicas de 58 mm y 80 mm, A4 y Carta"],"idx.shop.t":"Tu negocio","idx.shop":["51 monedas, con conversión auditada de moneda base","Interfaz en inglés, español y portugués","Temas claro y oscuro","Copia de seguridad local, restauración y restablecimiento de fábrica"],"inst.h2":"Instala Mikiosk en menos de dos minutos.","inst.p":"Versión actual 1.0.0","win.p":"Windows 10 (2004) o posterior, de 64 bits. Las actualizaciones llegan solas por la Store.","win.btn":"Abrir en Microsoft Store","win.id":"ID de producto","win.alt":"O instálalo desde la línea de comandos","lin.p":"Debian, Ubuntu y derivadas, de 64 bits (amd64). Verifica la suma de comprobación y luego instala con apt.","lin.btn":"Todas las versiones","lin.alt":"Descarga, verifica e instala","copy":"Copiar","copied":"Copiado","inst.note":"Haz una copia de seguridad desde la app antes de actualizar o desinstalar. Quitar el paquete conserva tus datos.","faq.h2":"Preguntas, respondidas con claridad.","q1":"¿Mikiosk es realmente gratis?","a1":"Sí. Puedes descargarlo y usarlo sin pagar, y el uso local no requiere cuenta ni suscripción. Está pensado para seguir así.","q2":"¿Necesito conexión a internet?","a2":"No. Ventas, informes, gráficos, PDF y fuentes funcionan sin conexión. Solo necesitas internet para descargar la app o sus actualizaciones.","q3":"¿Dónde se guardan mis datos?","a3":"En una base de datos local en tu computadora. No se sube nada. Haz copias de seguridad desde la app, guarda una copia fuera del equipo y activa el cifrado de disco para protegerla. Lee la <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidad</a> completa.","q4":"¿Emite facturas fiscales o cobra con tarjeta?","a4":"No. Los recibos no son fiscales y los pagos que cobras fuera de la app se registran como entradas en tu historial de ventas. Mikiosk no procesa pagos con tarjeta ni en línea.","q5":"¿Qué impresoras y lectores funcionan?","a5":"Los recibos y las etiquetas se imprimen con los controladores de impresora de tu sistema operativo, así que cualquier impresora que use tu computadora es candidata. Prueba una etiqueta con tu lector antes de imprimir un lote.","q6":"¿Puedo usarlo en mi idioma y moneda?","a6":"La interfaz está disponible en inglés, español y portugués, y Mikiosk admite 51 monedas. Eliges la moneda al configurar tu negocio.","cta.h2":"Abierto para vender.","cta.p":"Descarga Mikiosk y registra tu primera venta hoy.","cta.src":"Ver el código fuente","foot.tag":"Punto de venta local.","foot.privacy":"Privacidad","foot.docs":"Documentación","foot.issues":"Soporte","foot.license":"Licencia MIT"},"pt":{"meta.title":"Mikiosk | Ponto de venda gratuito e offline para quiosques e pequenos comércios","meta.desc":"O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem. Windows e Linux.","nav.get":"Baixar o Mikiosk","hero.h1":"O ponto de venda que fica do seu lado do balcão.","hero.sub":"O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem.","hero.cta1":"Baixar na Microsoft Store","hero.cta2":"Baixar para Linux","stat1.l":"Assinatura","stat1.v":"nenhuma","stat2.l":"Conta","stat2.v":"nenhuma","stat3.l":"Internet","stat3.v":"dispensável","show.h2":"Todo o seu balcão, em uma única tela.","show.p":"Busque ou escaneie, toque para adicionar, cobre. O Mikiosk mantém a fila andando enquanto mantém suas contas em ordem.","tag.1":"Busque ou escaneie um código","tag.2":"Por unidade, quilo ou litro","tag.3":"Deixe uma venda em espera e atenda o próximo","tag.4":"Carrinho e cobrança","pil.h2":"Projetado para a rotina diária de um comércio.","pil1.t":"Dados locais","pil1.p":"Suas vendas, seu estoque e os dados dos clientes ficam em um banco de dados no próprio computador. Não é necessário criar uma conta, manter um servidor ou enviar informações para a nuvem.","pil2.t":"Funciona offline","pil2.p":"Uma interrupção da internet não impede o atendimento no caixa. As vendas e as operações de estoque são processadas localmente no computador.","pil3.t":"Valores precisos","pil3.p":"Os valores são armazenados nas unidades menores de cada moeda e processados com aritmética verificada. Isso evita imprecisões no fechamento do caixa.","pil4.t":"Escopo transparente","pil4.p":"Os recibos não são fiscais e os pagamentos externos são registrados, não processados. O Mikiosk informa com clareza quais funções oferece e quais não oferece.","day.h2":"Três tarefas. Um só app.","day.p":"Quase todo o dia de um lojista se resume a vender, repor e etiquetar. O Mikiosk cuida das três sem manual.","v1.t":"Vender","v1.p":"Venda por unidade, por quilo ou por litro. Deixe um carrinho em espera, divida o pagamento, dê o troco exato.","v2.t":"Repor","v2.p":"Saiba o que há na prateleira. Cada compra, ajuste e venda entra em um registro confiável.","v3.t":"Etiquetar","v3.p":"Imprima etiquetas com código de barras em folhas ou rolos e confira a pré-visualização antes do lote.","row1.t":"Um catálogo que você consegue de fato gerenciar.","row1.p":"Busque por nome ou código de barras, filtre por status e atualize os preços de uma categoria inteira de uma vez. Traga seu catálogo atual com uma importação, sem digitar tudo de novo.","row2.t":"Etiquetas com código de barras, prontas para colar.","row2.p":"Escolha seus produtos, selecione folha ou rolo, defina o tamanho em milímetros e confira o PDF antes de imprimir. Compatível com EAN-8, EAN-13, UPC-A e Code 128.","row3.t":"Sempre saiba o que há na prateleira.","row3.p":"Estoque físico, reservado e disponível de cada produto, com um registro por trás de cada número. Tema claro ou escuro, o que for mais gentil com seus olhos na hora de fechar.","alt.pos":"Tela de ponto de venda do Mikiosk com cartões de produtos e um carrinho vazio","alt.products":"Catálogo de produtos do Mikiosk com busca, filtros e ações em massa","alt.labels":"Editor de etiquetas do Mikiosk com opções de papel e tamanho da etiqueta","alt.pdf":"Pré-visualização em PDF de etiquetas com código de barras prontas para imprimir","alt.inv":"Tabela de estoque do Mikiosk no tema claro com estoque físico, reservado e disponível","idx.h2":"Tudo incluído. Nada é cobrado por uso.","idx.sell.t":"Vender","idx.sell":["Carrinho com quantidades exatas por unidade, peso e volume","Carrinhos em espera, salvos automaticamente enquanto você trabalha","Descontos, cupons e estimativas de impostos não fiscais","Pagamentos em dinheiro e externos, divisão do pagamento e troco exato","Recuperação de cobranças interrompidas","Devoluções e cancelamentos com recuperação opcional de estoque"],"idx.stock.t":"Estoque","idx.stock":["Produtos, categorias e imagens","Registro de estoque com histórico de cada produto","Atualização de preços em massa e importação de produtos","Etiquetas de código de barras: EAN-8, EAN-13, UPC-A e Code 128","Fornecedores e compras recebidas"],"idx.cash.t":"Caixa e clientes","idx.cash":["Sessões de caixa com conferência no fechamento","Movimentações manuais de dinheiro","Cadastro de clientes e saldos de conta","Despesas com categorias próprias, ligadas ao caixa"],"idx.rep.t":"Relatórios e documentos","idx.rep":["Relatórios de vendas, lucro, despesas e caixa, com gráficos","Exportação em PDF de cada lista e relatório","Exportação em XLSX para suas planilhas","Recibos para impressoras térmicas de 58 mm e 80 mm, A4 e Carta"],"idx.shop.t":"Seu negócio","idx.shop":["51 moedas, com conversão auditada da moeda base","Interface em inglês, espanhol e português","Temas claro e escuro","Backup local, restauração e redefinição de fábrica"],"inst.h2":"Instale o Mikiosk em menos de dois minutos.","inst.p":"Versão atual 1.0.0","win.p":"Windows 10 (2004) ou superior, 64 bits. As atualizações chegam sozinhas pela Store.","win.btn":"Abrir na Microsoft Store","win.id":"ID do produto","win.alt":"Ou instale pela linha de comando","lin.p":"Debian, Ubuntu e derivadas, 64 bits (amd64). Verifique o checksum e depois instale com o apt.","lin.btn":"Todas as versões","lin.alt":"Baixe, verifique e instale","copy":"Copiar","copied":"Copiado","inst.note":"Faça um backup pelo app antes de atualizar ou desinstalar. Remover o pacote mantém seus dados.","faq.h2":"Perguntas, respondidas com clareza.","q1":"O Mikiosk é mesmo gratuito?","a1":"Sim. Você pode baixar e usar sem pagar, e o uso local não exige conta nem assinatura. Foi pensado para continuar assim.","q2":"Preciso de conexão com a internet?","a2":"Não. Vendas, relatórios, gráficos, PDFs e fontes funcionam offline. Você só precisa de internet para baixar o app ou suas atualizações.","q3":"Onde ficam guardados os meus dados?","a3":"Em um banco de dados local no seu computador. Nada é enviado. Faça backups pelo app, guarde uma cópia fora da máquina e ative a criptografia de disco para protegê-lo. Leia a <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidade</a> completa.","q4":"Emite nota fiscal ou cobra no cartão?","a4":"Não. Os recibos não são fiscais, e os pagamentos recebidos fora do app são registrados como lançamentos no histórico de vendas. O Mikiosk não processa pagamentos com cartão nem online.","q5":"Quais impressoras e leitores funcionam?","a5":"Recibos e etiquetas são impressos pelos drivers de impressora do seu sistema operacional, então qualquer impressora que o seu computador use é candidata. Teste uma etiqueta com o seu leitor antes de imprimir um lote.","q6":"Posso usar no meu idioma e na minha moeda?","a6":"A interface está disponível em inglês, espanhol e português, e o Mikiosk aceita 51 moedas. Você escolhe a moeda ao configurar o seu negócio.","cta.h2":"Aberto para vender.","cta.p":"Baixe o Mikiosk e faça sua primeira venda hoje.","cta.src":"Ver o código-fonte","foot.tag":"Ponto de venda local.","foot.privacy":"Privacidade","foot.docs":"Documentação","foot.issues":"Suporte","foot.license":"Licença MIT"}};
+  var I18N = {
+  "en": {
+    "meta.title": "Mikiosk | Free offline point of sale for kiosks and small shops",
+    "meta.desc": "Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud. Windows and Linux.",
+    "nav.get": "Get Mikiosk",
+    "hero.h1": "The point of sale that stays on your side of the counter.",
+    "hero.sub": "Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud.",
+    "hero.cta1": "Get it on Microsoft Store",
+    "hero.cta2": "Download for Linux",
+    "stat1.l": "Subscription",
+    "stat1.v": "none",
+    "stat2.l": "Account",
+    "stat2.v": "none",
+    "stat3.l": "Internet",
+    "stat3.v": "not needed",
+    "show.h2": "Your whole counter, on one screen.",
+    "show.p": "Search or scan, tap to add, charge. Mikiosk keeps the line moving while it keeps your books straight.",
+    "tag.1": "Search or scan a barcode",
+    "tag.2": "Piece, kilo or liter",
+    "tag.3": "Park a sale, serve the next",
+    "tag.4": "Cart and checkout",
+    "pil.h2": "Designed for the day-to-day work of a shop.",
+    "pil1.t": "Local data",
+    "pil1.p": "Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.",
+    "pil2.t": "Works offline",
+    "pil2.p": "An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.",
+    "pil3.t": "Exact amounts",
+    "pil3.p": "Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.",
+    "pil4.t": "Transparent scope",
+    "pil4.p": "Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.",
+    "day.h2": "A closer look at Mikiosk.",
+    "day.p": "Explore a selection of screens from everyday store operations. Mikiosk also includes cash management, customers, purchases, expenses, reports and exports.",
+    "alt.pos": "Mikiosk point of sale screen",
+    "alt.products": "Mikiosk product catalog with search, filters and bulk actions",
+    "alt.labels": "Mikiosk barcode label designer with paper and label size options",
+    "alt.pdf": "PDF preview of printable barcode labels",
+    "alt.inv": "Mikiosk inventory table in light theme showing physical, reserved and available stock",
+    "idx.h2": "Everything is included. Nothing is metered.",
+    "idx.sell.t": "Sell",
+    "idx.sell": [
+      "Draft cart with exact piece, weight and volume quantities",
+      "Parked carts, saved automatically as you work",
+      "Discounts, coupons and non-fiscal tax estimates",
+      "Cash and external payments, split settlement and exact change",
+      "Recovery of interrupted checkouts",
+      "Returns and cancellations with optional stock recovery"
+    ],
+    "idx.stock.t": "Stock",
+    "idx.stock": [
+      "Products, categories and images",
+      "Inventory ledger with history for every product",
+      "Bulk price updates and product import",
+      "Barcode labels: EAN-8, EAN-13, UPC-A and Code 128",
+      "Suppliers and received purchases"
+    ],
+    "idx.cash.t": "Cash and customers",
+    "idx.cash": [
+      "Cash register sessions with closing reconciliation",
+      "Manual cash movements",
+      "Customer records and account balances",
+      "Expenses with custom categories, linked to the drawer"
+    ],
+    "idx.rep.t": "Reports and documents",
+    "idx.rep": [
+      "Reports on sales, profit, expenses and cash, with charts",
+      "PDF export from every list and report",
+      "XLSX export for your spreadsheets",
+      "Receipts for 58 mm and 80 mm thermal printers, A4 and Letter"
+    ],
+    "idx.shop.t": "Your shop",
+    "idx.shop": [
+      "51 currencies, with audited base-currency conversion",
+      "English, Spanish and Portuguese interface",
+      "Light and dark themes",
+      "Local backup, restore and factory reset"
+    ],
+    "inst.h2": "Get Mikiosk in under two minutes.",
+    "inst.p": "Current version 1.0.0",
+    "win.p": "Windows 10 (2004) or newer, 64-bit. Updates arrive automatically through the Store.",
+    "win.btn": "Open in Microsoft Store",
+    "win.id": "Product ID",
+    "win.alt": "Or install from the command line",
+    "lin.p": "Debian, Ubuntu and derivatives, 64-bit (amd64). Verify the checksum, then install with apt.",
+    "lin.btn": "All releases",
+    "lin.alt": "Download, verify and install",
+    "copy": "Copy",
+    "copied": "Copied",
+    "inst.note": "Back up your store from inside the app before you upgrade or uninstall. Removing the package keeps your data.",
+    "faq.h2": "Questions, answered plainly.",
+    "q1": "Is Mikiosk really free?",
+    "a1": "Yes. You can download and use it without paying, and local operation needs no account or subscription. It is designed to stay that way.",
+    "q2": "Do I need an internet connection?",
+    "a2": "No. Sales, reports, charts, PDFs and fonts all work offline. You only need the internet to download the app or its updates.",
+    "q3": "Where is my data stored?",
+    "a3": "In a local database on your computer. Nothing is uploaded. Back up from inside the app, keep a copy off the machine, and turn on disk encryption to protect it. Read the full <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">privacy policy</a>.",
+    "q4": "Does it issue tax invoices or take card payments?",
+    "a4": "No. Receipts are non-fiscal, and payments you collect outside the app are recorded as entries in your sales history. Mikiosk does not process card or online payments.",
+    "q5": "Which printers and scanners work?",
+    "a5": "Receipts and labels print through your operating system’s printer drivers, so any printer your computer can use is a candidate. Test one label with your scanner before printing a batch.",
+    "q6": "Can I use it in my language and currency?",
+    "a6": "The interface is available in English, Spanish and Portuguese, and Mikiosk supports 51 currencies. You choose the currency when you set up your store.",
+    "cta.h2": "Open for business.",
+    "cta.p": "Download Mikiosk and ring up your first sale today.",
+    "cta.src": "View the source",
+    "foot.tag": "Local-first point of sale.",
+    "foot.privacy": "Privacy",
+    "foot.docs": "Documentation",
+    "foot.issues": "Support",
+    "foot.license": "MIT License",
+    "gallery.hint": "Select any image to view it at full size.",
+    "gallery.open": "Open image in full size",
+    "gallery.action.t": "Point of sale in action",
+    "gallery.action.p": "A closer view of the checkout workflow at the counter.",
+    "gallery.pos.t": "Point of sale",
+    "gallery.pos.p": "Search or scan products, build a cart and complete a sale.",
+    "gallery.products.t": "Product catalog",
+    "gallery.products.p": "Manage products, categories, prices and product information.",
+    "gallery.labels.t": "Barcode labels",
+    "gallery.labels.p": "Prepare labels for sheets or rolls and choose their dimensions.",
+    "gallery.pdf.t": "Print preview",
+    "gallery.pdf.p": "Review the generated PDF before printing a label batch.",
+    "gallery.inventory.t": "Inventory",
+    "gallery.inventory.p": "Review physical, reserved and available stock.",
+    "gallery.modal.title": "Image preview",
+    "gallery.modal.original": "Open original image",
+    "alt.action": "Mikiosk point of sale in action",
+    "gallery.close": "Close image preview"
+  },
+  "es": {
+    "meta.title": "Mikiosk | Punto de venta gratuito y sin conexión para kioscos y comercios",
+    "meta.desc": "Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube. Windows y Linux.",
+    "nav.get": "Obtener Mikiosk",
+    "hero.h1": "El punto de venta que se queda de tu lado del mostrador.",
+    "hero.sub": "Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube.",
+    "hero.cta1": "Obtener en Microsoft Store",
+    "hero.cta2": "Descargar para Linux",
+    "stat1.l": "Suscripción",
+    "stat1.v": "ninguna",
+    "stat2.l": "Cuenta",
+    "stat2.v": "ninguna",
+    "stat3.l": "Internet",
+    "stat3.v": "no necesario",
+    "show.h2": "Todo tu mostrador, en una sola pantalla.",
+    "show.p": "Busca o escanea, toca para agregar, cobra. Mikiosk mantiene la fila en movimiento mientras lleva tus cuentas en orden.",
+    "tag.1": "Busca o escanea un código",
+    "tag.2": "Por unidad, kilo o litro",
+    "tag.3": "Deja una venta en espera y atiende al siguiente",
+    "tag.4": "Carrito y cobro",
+    "pil.h2": "Diseñado para el trabajo diario de un comercio.",
+    "pil1.t": "Datos locales",
+    "pil1.p": "Tus ventas, existencias y clientes se guardan en una base de datos en tu equipo. No necesitas crear una cuenta, mantener un servidor ni subir información a la nube.",
+    "pil2.t": "Funciona sin conexión",
+    "pil2.p": "Una interrupción de internet no detiene la caja. Las ventas y las operaciones de stock se procesan localmente en tu computadora.",
+    "pil3.t": "Importes precisos",
+    "pil3.p": "Los importes se almacenan en las unidades menores de cada moneda y se procesan con aritmética verificada. Así se evitan imprecisiones al cerrar la caja.",
+    "pil4.t": "Alcance transparente",
+    "pil4.p": "Los comprobantes no son fiscales y los pagos externos solo se registran: la aplicación no los procesa. Mikiosk comunica con claridad qué funciones ofrece y cuáles no.",
+    "day.h2": "Conoce Mikiosk por dentro.",
+    "day.p": "Explora una selección de pantallas del trabajo diario de un comercio. Mikiosk también incluye gestión de caja, clientes, compras, gastos, informes y exportaciones.",
+    "alt.pos": "Pantalla del punto de venta de Mikiosk",
+    "alt.products": "Catálogo de productos de Mikiosk con búsqueda, filtros y acciones masivas",
+    "alt.labels": "Diseñador de etiquetas de Mikiosk con opciones de papel y tamaño",
+    "alt.pdf": "Vista previa en PDF de etiquetas con códigos de barras",
+    "alt.inv": "Tabla de inventario de Mikiosk en tema claro con existencias físicas, reservadas y disponibles",
+    "idx.h2": "Todo está incluido. Nada se cobra por uso.",
+    "idx.sell.t": "Vender",
+    "idx.sell": [
+      "Carrito con cantidades exactas por unidad, peso y volumen",
+      "Carritos en espera, guardados automáticamente mientras trabajas",
+      "Descuentos, cupones y estimaciones de impuestos no fiscales",
+      "Pagos en efectivo y externos, cobro dividido y cambio exacto",
+      "Recuperación de cobros interrumpidos",
+      "Devoluciones y anulaciones con recuperación opcional de stock"
+    ],
+    "idx.stock.t": "Stock",
+    "idx.stock": [
+      "Productos, categorías e imágenes",
+      "Registro de inventario con historial por producto",
+      "Actualización masiva de precios e importación de productos",
+      "Etiquetas de código de barras: EAN-8, EAN-13, UPC-A y Code 128",
+      "Proveedores y compras recibidas"
+    ],
+    "idx.cash.t": "Caja y clientes",
+    "idx.cash": [
+      "Sesiones de caja con conciliación al cierre",
+      "Movimientos manuales de efectivo",
+      "Fichas de clientes y saldos de cuenta",
+      "Gastos con categorías propias, vinculados a la caja"
+    ],
+    "idx.rep.t": "Informes y documentos",
+    "idx.rep": [
+      "Informes de ventas, ganancias, gastos y caja, con gráficos",
+      "Exportación a PDF desde cada lista e informe",
+      "Exportación a XLSX para tus hojas de cálculo",
+      "Recibos para impresoras térmicas de 58 mm y 80 mm, A4 y Carta"
+    ],
+    "idx.shop.t": "Tu negocio",
+    "idx.shop": [
+      "51 monedas, con conversión auditada de moneda base",
+      "Interfaz en inglés, español y portugués",
+      "Temas claro y oscuro",
+      "Copia de seguridad local, restauración y restablecimiento de fábrica"
+    ],
+    "inst.h2": "Instala Mikiosk en menos de dos minutos.",
+    "inst.p": "Versión actual 1.0.0",
+    "win.p": "Windows 10 (2004) o posterior, de 64 bits. Las actualizaciones llegan solas por la Store.",
+    "win.btn": "Abrir en Microsoft Store",
+    "win.id": "ID de producto",
+    "win.alt": "O instálalo desde la línea de comandos",
+    "lin.p": "Debian, Ubuntu y derivadas, de 64 bits (amd64). Verifica la suma de comprobación y luego instala con apt.",
+    "lin.btn": "Todas las versiones",
+    "lin.alt": "Descarga, verifica e instala",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "inst.note": "Haz una copia de seguridad desde la app antes de actualizar o desinstalar. Quitar el paquete conserva tus datos.",
+    "faq.h2": "Preguntas, respondidas con claridad.",
+    "q1": "¿Mikiosk es realmente gratis?",
+    "a1": "Sí. Puedes descargarlo y usarlo sin pagar, y el uso local no requiere cuenta ni suscripción. Está pensado para seguir así.",
+    "q2": "¿Necesito conexión a internet?",
+    "a2": "No. Ventas, informes, gráficos, PDF y fuentes funcionan sin conexión. Solo necesitas internet para descargar la app o sus actualizaciones.",
+    "q3": "¿Dónde se guardan mis datos?",
+    "a3": "En una base de datos local en tu computadora. No se sube nada. Haz copias de seguridad desde la app, guarda una copia fuera del equipo y activa el cifrado de disco para protegerla. Lee la <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidad</a> completa.",
+    "q4": "¿Emite facturas fiscales o cobra con tarjeta?",
+    "a4": "No. Los recibos no son fiscales y los pagos que cobras fuera de la app se registran como entradas en tu historial de ventas. Mikiosk no procesa pagos con tarjeta ni en línea.",
+    "q5": "¿Qué impresoras y lectores funcionan?",
+    "a5": "Los recibos y las etiquetas se imprimen con los controladores de impresora de tu sistema operativo, así que cualquier impresora que use tu computadora es candidata. Prueba una etiqueta con tu lector antes de imprimir un lote.",
+    "q6": "¿Puedo usarlo en mi idioma y moneda?",
+    "a6": "La interfaz está disponible en inglés, español y portugués, y Mikiosk admite 51 monedas. Eliges la moneda al configurar tu negocio.",
+    "cta.h2": "Abierto para vender.",
+    "cta.p": "Descarga Mikiosk y registra tu primera venta hoy.",
+    "cta.src": "Ver el código fuente",
+    "foot.tag": "Punto de venta local.",
+    "foot.privacy": "Privacidad",
+    "foot.docs": "Documentación",
+    "foot.issues": "Soporte",
+    "foot.license": "Licencia MIT",
+    "gallery.hint": "Selecciona cualquier imagen para verla ampliada.",
+    "gallery.open": "Abrir imagen en tamaño completo",
+    "gallery.action.t": "El punto de venta en funcionamiento",
+    "gallery.action.p": "Una vista del proceso de atención y cobro en el mostrador.",
+    "gallery.pos.t": "Punto de venta",
+    "gallery.pos.p": "Busca o escanea productos, prepara el carrito y registra la venta.",
+    "gallery.products.t": "Catálogo de productos",
+    "gallery.products.p": "Administra productos, categorías, precios e información.",
+    "gallery.labels.t": "Etiquetas con códigos de barras",
+    "gallery.labels.p": "Prepara etiquetas para hojas o rollos y define sus dimensiones.",
+    "gallery.pdf.t": "Vista previa de impresión",
+    "gallery.pdf.p": "Revisa el PDF generado antes de imprimir un lote de etiquetas.",
+    "gallery.inventory.t": "Inventario",
+    "gallery.inventory.p": "Consulta las existencias físicas, reservadas y disponibles.",
+    "gallery.modal.title": "Vista ampliada",
+    "gallery.modal.original": "Abrir imagen original",
+    "alt.action": "Punto de venta Mikiosk en funcionamiento",
+    "gallery.close": "Cerrar vista ampliada"
+  },
+  "pt": {
+    "meta.title": "Mikiosk | Ponto de venda gratuito e offline para quiosques e pequenos comércios",
+    "meta.desc": "O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem. Windows e Linux.",
+    "nav.get": "Baixar o Mikiosk",
+    "hero.h1": "O ponto de venda que fica do seu lado do balcão.",
+    "hero.sub": "O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem.",
+    "hero.cta1": "Baixar na Microsoft Store",
+    "hero.cta2": "Baixar para Linux",
+    "stat1.l": "Assinatura",
+    "stat1.v": "nenhuma",
+    "stat2.l": "Conta",
+    "stat2.v": "nenhuma",
+    "stat3.l": "Internet",
+    "stat3.v": "dispensável",
+    "show.h2": "Todo o seu balcão, em uma única tela.",
+    "show.p": "Busque ou escaneie, toque para adicionar, cobre. O Mikiosk mantém a fila andando enquanto mantém suas contas em ordem.",
+    "tag.1": "Busque ou escaneie um código",
+    "tag.2": "Por unidade, quilo ou litro",
+    "tag.3": "Deixe uma venda em espera e atenda o próximo",
+    "tag.4": "Carrinho e cobrança",
+    "pil.h2": "Projetado para a rotina diária de um comércio.",
+    "pil1.t": "Dados locais",
+    "pil1.p": "Suas vendas, seu estoque e os dados dos clientes ficam em um banco de dados no próprio computador. Não é necessário criar uma conta, manter um servidor ou enviar informações para a nuvem.",
+    "pil2.t": "Funciona offline",
+    "pil2.p": "Uma interrupção da internet não impede o atendimento no caixa. As vendas e as operações de estoque são processadas localmente no computador.",
+    "pil3.t": "Valores precisos",
+    "pil3.p": "Os valores são armazenados nas unidades menores de cada moeda e processados com aritmética verificada. Isso evita imprecisões no fechamento do caixa.",
+    "pil4.t": "Escopo transparente",
+    "pil4.p": "Os recibos não são fiscais e os pagamentos externos são registrados, não processados. O Mikiosk informa com clareza quais funções oferece e quais não oferece.",
+    "day.h2": "Conheça o Mikiosk por dentro.",
+    "day.p": "Explore uma seleção de telas das operações diárias de um comércio. O Mikiosk também inclui gestão de caixa, clientes, compras, despesas, relatórios e exportações.",
+    "alt.pos": "Tela de ponto de venda do Mikiosk",
+    "alt.products": "Catálogo de produtos do Mikiosk com busca, filtros e ações em massa",
+    "alt.labels": "Editor de etiquetas do Mikiosk com opções de papel e tamanho",
+    "alt.pdf": "Pré-visualização em PDF de etiquetas com códigos de barras",
+    "alt.inv": "Tabela de estoque do Mikiosk no tema claro com estoque físico, reservado e disponível",
+    "idx.h2": "Tudo incluído. Nada é cobrado por uso.",
+    "idx.sell.t": "Vender",
+    "idx.sell": [
+      "Carrinho com quantidades exatas por unidade, peso e volume",
+      "Carrinhos em espera, salvos automaticamente enquanto você trabalha",
+      "Descontos, cupons e estimativas de impostos não fiscais",
+      "Pagamentos em dinheiro e externos, divisão do pagamento e troco exato",
+      "Recuperação de cobranças interrompidas",
+      "Devoluções e cancelamentos com recuperação opcional de estoque"
+    ],
+    "idx.stock.t": "Estoque",
+    "idx.stock": [
+      "Produtos, categorias e imagens",
+      "Registro de estoque com histórico de cada produto",
+      "Atualização de preços em massa e importação de produtos",
+      "Etiquetas de código de barras: EAN-8, EAN-13, UPC-A e Code 128",
+      "Fornecedores e compras recebidas"
+    ],
+    "idx.cash.t": "Caixa e clientes",
+    "idx.cash": [
+      "Sessões de caixa com conferência no fechamento",
+      "Movimentações manuais de dinheiro",
+      "Cadastro de clientes e saldos de conta",
+      "Despesas com categorias próprias, ligadas ao caixa"
+    ],
+    "idx.rep.t": "Relatórios e documentos",
+    "idx.rep": [
+      "Relatórios de vendas, lucro, despesas e caixa, com gráficos",
+      "Exportação em PDF de cada lista e relatório",
+      "Exportação em XLSX para suas planilhas",
+      "Recibos para impressoras térmicas de 58 mm e 80 mm, A4 e Carta"
+    ],
+    "idx.shop.t": "Seu negócio",
+    "idx.shop": [
+      "51 moedas, com conversão auditada da moeda base",
+      "Interface em inglês, espanhol e português",
+      "Temas claro e escuro",
+      "Backup local, restauração e redefinição de fábrica"
+    ],
+    "inst.h2": "Instale o Mikiosk em menos de dois minutos.",
+    "inst.p": "Versão atual 1.0.0",
+    "win.p": "Windows 10 (2004) ou superior, 64 bits. As atualizações chegam sozinhas pela Store.",
+    "win.btn": "Abrir na Microsoft Store",
+    "win.id": "ID do produto",
+    "win.alt": "Ou instale pela linha de comando",
+    "lin.p": "Debian, Ubuntu e derivadas, 64 bits (amd64). Verifique o checksum e depois instale com o apt.",
+    "lin.btn": "Todas as versões",
+    "lin.alt": "Baixe, verifique e instale",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "inst.note": "Faça um backup pelo app antes de atualizar ou desinstalar. Remover o pacote mantém seus dados.",
+    "faq.h2": "Perguntas, respondidas com clareza.",
+    "q1": "O Mikiosk é mesmo gratuito?",
+    "a1": "Sim. Você pode baixar e usar sem pagar, e o uso local não exige conta nem assinatura. Foi pensado para continuar assim.",
+    "q2": "Preciso de conexão com a internet?",
+    "a2": "Não. Vendas, relatórios, gráficos, PDFs e fontes funcionam offline. Você só precisa de internet para baixar o app ou suas atualizações.",
+    "q3": "Onde ficam guardados os meus dados?",
+    "a3": "Em um banco de dados local no seu computador. Nada é enviado. Faça backups pelo app, guarde uma cópia fora da máquina e ative a criptografia de disco para protegê-lo. Leia a <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidade</a> completa.",
+    "q4": "Emite nota fiscal ou cobra no cartão?",
+    "a4": "Não. Os recibos não são fiscais, e os pagamentos recebidos fora do app são registrados como lançamentos no histórico de vendas. O Mikiosk não processa pagamentos com cartão nem online.",
+    "q5": "Quais impressoras e leitores funcionam?",
+    "a5": "Recibos e etiquetas são impressos pelos drivers de impressora do seu sistema operacional, então qualquer impressora que o seu computador use é candidata. Teste uma etiqueta com o seu leitor antes de imprimir um lote.",
+    "q6": "Posso usar no meu idioma e na minha moeda?",
+    "a6": "A interface está disponível em inglês, espanhol e português, e o Mikiosk aceita 51 moedas. Você escolhe a moeda ao configurar o seu negócio.",
+    "cta.h2": "Aberto para vender.",
+    "cta.p": "Baixe o Mikiosk e faça sua primeira venda hoje.",
+    "cta.src": "Ver o código-fonte",
+    "foot.tag": "Ponto de venda local.",
+    "foot.privacy": "Privacidade",
+    "foot.docs": "Documentação",
+    "foot.issues": "Suporte",
+    "foot.license": "Licença MIT",
+    "gallery.hint": "Selecione qualquer imagem para visualizá-la em tamanho ampliado.",
+    "gallery.open": "Abrir imagem em tamanho completo",
+    "gallery.action.t": "Ponto de venda em funcionamento",
+    "gallery.action.p": "Uma visão do atendimento e da finalização de vendas no balcão.",
+    "gallery.pos.t": "Ponto de venda",
+    "gallery.pos.p": "Busque ou escaneie produtos, monte o carrinho e registre a venda.",
+    "gallery.products.t": "Catálogo de produtos",
+    "gallery.products.p": "Gerencie produtos, categorias, preços e informações.",
+    "gallery.labels.t": "Etiquetas com códigos de barras",
+    "gallery.labels.p": "Prepare etiquetas para folhas ou rolos e defina suas dimensões.",
+    "gallery.pdf.t": "Pré-visualização de impressão",
+    "gallery.pdf.p": "Confira o PDF gerado antes de imprimir um lote de etiquetas.",
+    "gallery.inventory.t": "Estoque",
+    "gallery.inventory.p": "Consulte o estoque físico, reservado e disponível.",
+    "gallery.modal.title": "Visualização ampliada",
+    "gallery.modal.original": "Abrir imagem original",
+    "alt.action": "Ponto de venda Mikiosk em funcionamento",
+    "gallery.close": "Fechar visualização ampliada"
+  }
+};
   var SUPPORTED = ['en', 'es', 'pt'];
   var current = 'en';
 
@@ -645,9 +1061,13 @@
     document.querySelectorAll('[data-ta]').forEach(function (el) {
       var v = d[el.getAttribute('data-ta')]; if (v) el.setAttribute('alt', v);
     });
+    document.querySelectorAll('[data-aria-t]').forEach(function (el) {
+      var v = d[el.getAttribute('data-aria-t')]; if (v) el.setAttribute('aria-label', v);
+    });
     var md = document.querySelector('meta[name="description"]'); if (md) md.setAttribute('content', d['meta.desc']);
     var ot = document.querySelector('meta[property="og:title"]'); if (ot) ot.setAttribute('content', d['meta.title']);
     var od = document.querySelector('meta[property="og:description"]'); if (od) od.setAttribute('content', d['meta.desc']);
+    var oa = document.querySelector('meta[property="og:image:alt"]'); if (oa && d['alt.pos']) oa.setAttribute('content', d['alt.pos']);
     document.querySelectorAll('.langs button').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === l));
     });
@@ -657,6 +1077,40 @@
   document.querySelectorAll('.langs button').forEach(function (b) {
     b.addEventListener('click', function () { setLang(b.getAttribute('data-lang'), true); });
   });
+
+
+  /* Bootstrap image lightbox */
+  var imageModalElement = document.getElementById('imageModal');
+  var imageModalContent = document.getElementById('imageModalContent');
+  var imageModalCaption = document.getElementById('imageModalCaption');
+  var imageModalOriginal = document.getElementById('imageModalOriginal');
+
+  document.querySelectorAll('.js-lightbox').forEach(function (trigger) {
+    trigger.addEventListener('click', function () {
+      var source = trigger.getAttribute('data-full');
+      var altKey = trigger.getAttribute('data-alt-t');
+      var alt = altKey && I18N[current][altKey] ? I18N[current][altKey] : '';
+      if (!source || !imageModalElement || !imageModalContent) return;
+
+      imageModalContent.src = source;
+      imageModalContent.alt = alt;
+      imageModalCaption.textContent = alt;
+      imageModalOriginal.href = source;
+
+      if (window.bootstrap && window.bootstrap.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(imageModalElement).show();
+      } else {
+        window.open(source, '_blank', 'noopener,noreferrer');
+      }
+    });
+  });
+
+  if (imageModalElement) {
+    imageModalElement.addEventListener('hidden.bs.modal', function () {
+      imageModalContent.removeAttribute('src');
+      imageModalContent.alt = '';
+    });
+  }
 
   /* copy buttons */
   document.querySelectorAll('.copy').forEach(function (btn) {
