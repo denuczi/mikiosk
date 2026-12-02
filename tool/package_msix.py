@@ -61,7 +61,7 @@ def manifest(name, publisher, display, version):
     add(package, 'Identity', {'Name': name, 'Publisher': publisher,
                               'Version': version, 'ProcessorArchitecture': 'x64'})
     props = add(package, 'Properties')
-    add(props, 'DisplayName', value='Mikiosk')
+    add(props, 'DisplayName', value='Mikiosk - POS')
     add(props, 'PublisherDisplayName', value=display)
     add(props, 'Logo', value=r'Assets\StoreLogo.png')
     deps = add(package, 'Dependencies')
