@@ -27,6 +27,39 @@ Built for kiosks, corner shops, and small retailers. No account, no subscription
 
 <br>
 
+<div align="center">
+
+<img src="preview/1-point-of-sale.png" alt="Mikiosk point of sale screen" width="860">
+
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="preview/2-products.png" alt="Product catalog"><br>
+      <sub>Product catalog</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="preview/5-inventory-light-mode.png" alt="Inventory in light mode"><br>
+      <sub>Inventory, light theme</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="preview/3-products-labels.png" alt="Barcode label designer"><br>
+      <sub>Barcode labels</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="preview/4-products-labels-pdf-preview.png" alt="Barcode labels PDF preview"><br>
+      <sub>Label PDF preview</sub>
+    </td>
+  </tr>
+</table>
+
+<br>
+
 ## What is Mikiosk
 
 Mikiosk is a desktop point of sale for the counter of a small shop. You sell, control stock, close the cash register, record expenses, and read your reports, all from one fast application that stores its data in a local SQLite database on your own machine.
