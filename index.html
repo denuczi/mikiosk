@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t="meta.title">Mikiosk | Free offline point of sale for kiosks and small shops</title>
+<meta name="description" content="Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud. Windows and Linux.">
+<meta name="theme-color" content="#c4c3b6">
+<link rel="canonical" href="https://denuczi.github.io/mikiosk/">
+<link rel="icon" type="image/png" href="assets/branding/mikiosk-symbol.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mikiosk">
+<meta property="og:title" content="Mikiosk | Free offline point of sale for kiosks and small shops">
+<meta property="og:description" content="Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud. Windows and Linux.">
+<meta property="og:url" content="https://denuczi.github.io/mikiosk/">
+<meta property="og:image" content="https://denuczi.github.io/mikiosk/preview/1-point-of-sale.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="1000">
+<meta property="og:image:height" content="500">
+<meta property="og:image:alt" content="Mikiosk point of sale screen">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mikiosk",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Windows 10, Windows 11, Linux",
+  "softwareVersion": "1.0.0",
+  "description": "Free offline point of sale and stock control for kiosks and small shops.",
+  "url": "https://denuczi.github.io/mikiosk/",
+  "downloadUrl": "https://apps.microsoft.com/detail/9NGXDFTDT61Z",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+
+<style>
+  :root {
+    --putty: #c4c3b6;
+    --ink: #000000;
+    --bone: #e7e5e4;
+    --chalk: #ebebeb;
+    --vellum: #dfdcd5;
+    --graphite: #595855;
+    --soft: #33322f;
+    --paper: #ffffff;
+    --lime: #a4ed64;
+    --sand: #e6c28a;
+    --line-dark: rgba(255, 255, 255, 0.16);
+    --line-light: rgba(0, 0, 0, 0.16);
+    --serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --r-card: 9px;
+    --r-pill: 28.8px;
+    --gut: clamp(20px, 4vw, 48px);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--putty);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+  h1, h2, h3, p { margin: 0; }
+
+  /* ---------- Header ---------- */
+  .top {
+    height: 72px;
+    padding: 0 clamp(20px, 3vw, 40px);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .brand img { width: 32px; height: 32px; }
+  .top-right { display: flex; align-items: center; gap: 14px; }
+  .langs { display: flex; gap: 2px; }
+  .langs button {
+    background: none; border: 0; cursor: pointer; padding: 6px 8px; border-radius: 6px;
+    font: 500 12px/1 var(--sans); color: var(--soft); transition: color .15s ease;
+  }
+  .langs button:hover { color: var(--ink); }
+  .langs button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
+
+  /* ---------- Buttons ---------- */
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 46px; padding: 0 24px; border-radius: var(--r-pill);
+    background: var(--ink); color: var(--paper); border: 1px solid var(--ink);
+    font: 500 15px/1 var(--sans); text-decoration: none; cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+  }
+  .pill:hover { background: #262626; }
+  .pill-sm { height: 36px; padding: 0 16px; font-size: 13px; }
+  .pill-lime { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+  .pill-lime:hover { background: #bdf58a; border-color: #bdf58a; }
+  .pill-ghost { background: transparent; color: inherit; border-color: currentColor; }
+  .pill-ghost:hover { background: rgba(0, 0, 0, 0.08); }
+  .dark .pill-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+
+  /* ---------- Awning ---------- */
+  .awning {
+    --w: clamp(40px, 6.25vw, 96px);
+    position: relative; height: clamp(36px, 4.4vw, 64px);
+    background: repeating-linear-gradient(90deg, var(--ink) 0 var(--w), var(--bone) var(--w) calc(var(--w) * 2));
+  }
+  .awning::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%;
+    height: calc(var(--w) / 2);
+    background:
+      radial-gradient(circle at calc(var(--w) / 2) 0, var(--ink) calc(var(--w) / 2 - 0.6px), transparent calc(var(--w) / 2)) 0 0 / calc(var(--w) * 2) 100% repeat-x,
+      radial-gradient(circle at calc(var(--w) * 1.5) 0, var(--bone) calc(var(--w) / 2 - 0.6px), transparent calc(var(--w) / 2)) 0 0 / calc(var(--w) * 2) 100% repeat-x;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { background: var(--putty); }
+  .hero-copy { max-width: 920px; margin: 0 auto; padding: clamp(72px, 9vw, 120px) var(--gut) clamp(48px, 6vw, 80px); text-align: center; }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 400; font-optical-sizing: auto;
+    font-size: clamp(2.5rem, 6.4vw, 5.4rem); line-height: 1.02; letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+  .hero .sub { max-width: 580px; margin: 26px auto 0; font-size: clamp(1.02rem, 1.5vw, 1.2rem); line-height: 1.55; color: var(--soft); text-wrap: pretty; }
+  .cta-row { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px 14px; justify-content: center; }
+  .stats { margin-top: 44px; display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: center; font-size: 15px; }
+  .stat span { color: var(--soft); }
+  .stat span::after { content: ": "; }
+  .stat b { font-weight: 600; }
+
+  .wordmark {
+    position: relative; height: 0.8em; overflow: hidden;
+    font-family: var(--serif); font-weight: 500; font-optical-sizing: auto;
+    font-size: 29vw; line-height: 0.84; letter-spacing: -0.009em; color: var(--ink);
+    user-select: none; -webkit-user-select: none;
+  }
+  .word { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: max-content; white-space: nowrap; }
+  .word i {
+    font-style: normal; display: inline-block;
+    animation: rise 1.25s cubic-bezier(.19, 1, .22, 1) both;
+    animation-delay: calc(var(--i) * 70ms + 120ms);
+  }
+  @keyframes rise { from { transform: translateY(108%); } }
+
+  /* ---------- Sections ---------- */
+  section { position: relative; }
+  .sec { padding: clamp(80px, 11vw, 150px) var(--gut); }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  .dark { background: var(--ink); color: var(--paper); }
+  .dark .muted { color: rgba(255, 255, 255, 0.68); }
+  .light { background: var(--putty); }
+  .bone { background: var(--bone); }
+  .h2 {
+    font-family: var(--serif); font-weight: 400; font-optical-sizing: auto;
+    font-size: clamp(2.4rem, 6.2vw, 5.4rem); line-height: 0.99; letter-spacing: -0.03em;
+    text-wrap: balance; text-align: center; margin: 0 auto; max-width: 16ch;
+  }
+  .lead { max-width: 560px; margin: 24px auto 0; text-align: center; font-size: clamp(1rem, 1.4vw, 1.15rem); text-wrap: pretty; }
+
+  /* showcase */
+  .frame { position: relative; margin: clamp(48px, 6vw, 80px) auto 0; max-width: 1180px; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line-dark); background: #101010; }
+  .frame img { width: 100%; }
+  .tag {
+    position: absolute; transform: translate(-9px, -50%);
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px 6px 8px;
+    background: var(--bone); color: var(--ink); border-radius: var(--r-pill);
+    font: 500 12px/1 var(--sans); white-space: nowrap;
+  }
+  .tag::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--lime); border: 2px solid var(--ink); flex: none; }
+  .tag.r { transform: translate(calc(-100% + 9px), -50%); flex-direction: row-reverse; padding: 6px 8px 6px 13px; }
+
+  /* pillars */
+  .grid4 { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .pcard { background: var(--bone); border-radius: var(--r-card); padding: 28px 24px 32px; display: flex; flex-direction: column; gap: 14px; }
+  .feature-icon {
+    width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+    border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 11px;
+    background: rgba(164, 237, 100, 0.24); color: var(--ink);
+  }
+  .feature-icon svg { width: 23px; height: 23px; }
+  .pcard h3 { font-family: var(--serif); font-weight: 400; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.02em; margin-top: 4px; }
+  .pcard p { color: var(--soft); font-size: 15.5px; text-wrap: pretty; }
+
+  /* vignettes */
+  .grid3 { margin-top: clamp(56px, 7vw, 96px); display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(32px, 4vw, 56px); text-align: center; }
+  .preview-shot { width: min(100%, 360px); aspect-ratio: 2 / 1; margin: 0 auto; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line-dark); background: #101010; }
+  .preview-shot img { width: 100%; height: 100%; object-fit: contain; }
+  .vig h3 { margin-top: 24px; font-family: var(--serif); font-weight: 400; font-size: clamp(1.9rem, 3vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.1; }
+  .vig p { margin: 12px auto 0; max-width: 32ch; font-size: 15.5px; text-wrap: pretty; }
+
+  /* rows */
+  .rows { display: flex; flex-direction: column; gap: clamp(88px, 11vw, 150px); }
+  .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+  .row.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .row.flip .row-text { order: 2; }
+  .row h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(2rem, 3.8vw, 3.25rem); line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; }
+  .row p { margin-top: 20px; max-width: 44ch; color: var(--soft); font-size: clamp(1rem, 1.3vw, 1.1rem); text-wrap: pretty; }
+  .shot { border-radius: var(--r-card); overflow: hidden; background: #101010; }
+  .shot img { width: 100%; }
+  .shot.lightshot { border: 1px solid var(--line-light); background: #f4f4f0; }
+  .stack { position: relative; padding-bottom: 16%; }
+  .stack .a { width: 88%; }
+  .stack .b { position: absolute; right: 0; bottom: 0; width: 62%; border: 1px solid rgba(255, 255, 255, 0.28); }
+
+  /* index */
+  .idx { margin-top: clamp(48px, 6vw, 80px); }
+  .idx-row { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 20px clamp(24px, 5vw, 72px); padding: 36px 0; border-top: 1px solid var(--line-light); }
+  .idx-row:last-child { border-bottom: 1px solid var(--line-light); }
+  .idx-row h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.7rem, 2.6vw, 2.2rem); letter-spacing: -0.02em; line-height: 1.1; }
+  .idx-row ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 40px; }
+  .idx-row li { position: relative; padding-left: 24px; margin: 0 0 12px; break-inside: avoid; font-size: 16px; color: var(--soft); }
+  .idx-row li::before {
+    content: ""; position: absolute; left: 2px; top: 0.72em; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--ink);
+  }
+
+  /* install */
+  .inst-grid { margin-top: clamp(48px, 6vw, 80px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .icard { min-width: 0; border: 1px solid var(--line-dark); border-radius: var(--r-card); padding: clamp(24px, 3vw, 40px); display: flex; flex-direction: column; gap: 20px; }
+  .icard h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.2rem, 3.6vw, 3rem); letter-spacing: -0.025em; line-height: 1; }
+  .icard .desc { font-size: 15.5px; text-wrap: pretty; }
+  .icard .btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .kv { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; font-size: 14px; }
+  .kv span { color: rgba(255, 255, 255, 0.68); }
+  .kv code { font-family: var(--mono); font-size: 14px; color: var(--sand); }
+  .sublabel { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.68); margin-top: 4px; }
+  .code { position: relative; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line-dark); border-radius: var(--r-card); }
+  .code pre { margin: 0; padding: 20px 20px 20px; overflow-x: auto; font: 400 13.5px/1.75 var(--mono); color: var(--paper); tab-size: 2; }
+  .code .copy {
+    position: absolute; top: 10px; right: 10px; height: 28px; padding: 0 12px; border-radius: var(--r-pill);
+    background: var(--ink); color: var(--paper); border: 1px solid var(--line-dark);
+    font: 500 12px/1 var(--sans); cursor: pointer; transition: border-color .15s ease;
+  }
+  .code .copy:hover { border-color: var(--paper); }
+  .code.has-copy pre { padding-top: 46px; }
+  .c { color: #8a8a85; }
+  .cmd { color: var(--paper); font-weight: 500; }
+  .fl { color: var(--lime); }
+  .val { color: var(--sand); }
+  .note { margin-top: 28px; text-align: center; font-size: 14.5px; max-width: 60ch; margin-left: auto; margin-right: auto; }
+  .ver { margin-top: 20px; text-align: center; font-size: 15px; font-weight: 500; }
+
+  /* faq */
+  .faq { max-width: 820px; margin: clamp(48px, 6vw, 80px) auto 0; }
+  details { border-top: 1px solid var(--line-light); }
+  details:last-child { border-bottom: 1px solid var(--line-light); }
+  summary {
+    list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 24px;
+    padding: 26px 0; font-family: var(--serif); font-weight: 400; font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+    line-height: 1.2; letter-spacing: -0.015em;
+  }
+  summary::-webkit-details-marker { display: none; }
+  .plus { position: relative; width: 18px; height: 18px; flex: none; }
+  .plus::before, .plus::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; background: currentColor; transition: transform .25s ease; }
+  .plus::after { transform: rotate(90deg); }
+  details[open] .plus::after { transform: rotate(0deg); }
+  details .ans { padding: 0 0 30px; max-width: 62ch; color: var(--soft); font-size: 16.5px; text-wrap: pretty; }
+  details .ans a { text-underline-offset: 3px; }
+
+  /* cta */
+  .cta { text-align: center; }
+  .cta h2 {
+    font-family: var(--serif); font-weight: 500; font-optical-sizing: auto;
+    font-size: clamp(3.4rem, 13vw, 11.5rem); line-height: 0.9; letter-spacing: -0.04em; text-wrap: balance;
+  }
+  .cta p { margin: 28px auto 0; max-width: 460px; font-size: clamp(1rem, 1.4vw, 1.15rem); }
+  .cta .cta-row { margin-top: 40px; }
+
+  /* footer */
+  footer { background: var(--chalk); padding: 44px var(--gut); }
+  .foot { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 24px 40px; justify-content: space-between; align-items: center; font-size: 14px; }
+  .foot nav { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+  .foot a { text-decoration: none; }
+  .foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .foot .left { display: flex; align-items: center; gap: 14px; color: var(--soft); }
+  .foot .left img { width: 28px; height: 28px; }
+
+
+  /* ---------- Icons ---------- */
+  .ic { width: 19px; height: 19px; flex: none; }
+  .chead { display: flex; align-items: center; gap: 18px; }
+  .ico { width: 58px; height: 58px; flex: none; border-radius: 50%; border: 1px solid var(--line-dark); display: grid; place-items: center; }
+  .ico svg { width: 27px; height: 27px; }
+
+  /* ---------- Soft circular glows ---------- */
+  .hero { position: relative; isolation: isolate; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(46% 40% at 50% 32%, rgba(255, 255, 255, 0.36), transparent 72%),
+      radial-gradient(34% 34% at 92% 60%, rgba(164, 237, 100, 0.22), transparent 70%),
+      radial-gradient(30% 30% at 4% 80%, rgba(255, 255, 255, 0.18), transparent 70%);
+  }
+  .sec { isolation: isolate; overflow: hidden; }
+  .sec::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--glow, none); }
+  .g1 { --glow: radial-gradient(56% 38% at 50% 64%, rgba(164, 237, 100, 0.17), transparent 72%), radial-gradient(42% 28% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%); }
+  .g2 { --glow: radial-gradient(46% 38% at 8% 0%, rgba(255, 255, 255, 0.32), transparent 70%), radial-gradient(40% 38% at 100% 100%, rgba(164, 237, 100, 0.16), transparent 70%); }
+  .g3 { --glow: radial-gradient(60% 34% at 50% 100%, rgba(164, 237, 100, 0.15), transparent 70%), radial-gradient(40% 28% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%); }
+  .g4 { --glow: radial-gradient(45% 20% at 100% 18%, rgba(255, 255, 255, 0.30), transparent 70%), radial-gradient(45% 20% at 0% 82%, rgba(164, 237, 100, 0.14), transparent 70%); }
+  .g5 { --glow: radial-gradient(50% 28% at 50% 0%, rgba(255, 255, 255, 0.6), transparent 70%); }
+  .g6 { --glow: radial-gradient(50% 36% at 50% 12%, rgba(164, 237, 100, 0.17), transparent 72%), radial-gradient(45% 28% at 50% 100%, rgba(255, 255, 255, 0.06), transparent 70%); }
+  .g7 { --glow: radial-gradient(50% 36% at 50% 0%, rgba(255, 255, 255, 0.30), transparent 70%); }
+  .g8 { --glow: radial-gradient(72% 62% at 50% 114%, rgba(164, 237, 100, 0.32), transparent 70%), radial-gradient(38% 28% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 70%); }
+  .vig { position: relative; }
+  .vig::before {
+    content: ""; position: absolute; left: 50%; top: 150px; width: min(520px, 150%); aspect-ratio: 1;
+    transform: translate(-50%, -50%); border-radius: 50%; z-index: -1; pointer-events: none;
+    background: radial-gradient(circle, rgba(164, 237, 100, 0.22), transparent 66%);
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1080px) {
+    .grid4 { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 900px) {
+    .row, .row.flip { grid-template-columns: 1fr; }
+    .row.flip .row-text { order: 0; }
+    .row-text { text-align: center; }
+    .row p { margin-left: auto; margin-right: auto; }
+    .grid3 { grid-template-columns: 1fr; gap: 56px; }
+    .idx-row { grid-template-columns: 1fr; }
+    .inst-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .tag { display: none; }
+  }
+  @media (max-width: 640px) {
+    .grid4 { grid-template-columns: 1fr; }
+    .idx-row ul { columns: 1; }
+    .top-right .pill { display: none; }
+    .foot { flex-direction: column; text-align: center; }
+    .foot .left { flex-direction: column; }
+    .foot nav { justify-content: center; }
+    .stats { flex-direction: column; gap: 6px; }
+    .stack { padding-bottom: 12%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .word i { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="ico-linux" viewBox="0 0 24 24"><path fill="currentColor" d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></symbol>
+  <symbol id="ico-store" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 7.5h13.6l.9 12.1a1.4 1.4 0 0 1-1.4 1.5H5.7a1.4 1.4 0 0 1-1.4-1.5z"/><path d="M8.6 7.5V6.6a3.4 3.4 0 0 1 6.8 0v.9"/></g><path fill="currentColor" d="M8.7 10.7h3.1v3.1H8.7zM12.3 10.7h3.1v3.1h-3.1zM8.7 14.3h3.1v3.1H8.7zM12.3 14.3h3.1v3.1h-3.1z"/></symbol>
+  <symbol id="ico-database" viewBox="0 0 24 24">
+    <ellipse cx="12" cy="5" rx="8.25" ry="3.25" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M3.75 5v14c0 1.8 3.69 3.25 8.25 3.25s8.25-1.45 8.25-3.25V5M3.75 12c0 1.8 3.69 3.25 8.25 3.25s8.25-1.45 8.25-3.25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="ico-wifi-off" viewBox="0 0 24 24">
+    <path d="M2.5 8.7a15.2 15.2 0 0 1 17.1-2.3M5.4 12a10.5 10.5 0 0 1 7.5-2.7M8.9 15.5a5.2 5.2 0 0 1 3.6-1.1M12 20h.01M3 3l18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="ico-calculator" viewBox="0 0 24 24">
+    <rect x="5" y="2.75" width="14" height="18.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 15h.01M12 15h.01M15.5 15h.01M8.5 18.5h.01M12 18.5h.01M15.5 18.5h.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ico-file-check" viewBox="0 0 24 24">
+    <path d="M13.5 2.75H6.75A1.75 1.75 0 0 0 5 4.5v15A1.75 1.75 0 0 0 6.75 21.25h10.5A1.75 1.75 0 0 0 19 19.5V8.25zM13.5 2.75v5.5H19M8.5 12h4M8.5 15.5h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m13.5 17 1.75 1.75L19 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <header class="top">
+      <a class="brand" href="#">
+        <img src="assets/branding/mikiosk-symbol.png" width="32" height="32" alt="">
+        <span>Mikiosk</span>
+      </a>
+      <div class="top-right">
+        <div class="langs" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
+          <button type="button" data-lang="pt" aria-pressed="false">PT</button>
+        </div>
+        <a class="pill pill-sm" href="#install" data-t="nav.get">Get Mikiosk</a>
+      </div>
+    </header>
+
+    <div class="awning" aria-hidden="true"></div>
+
+    <div class="hero-copy">
+      <h1 data-t="hero.h1">The point of sale that stays on your side of the counter.</h1>
+      <p class="sub" data-t="hero.sub">Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud.</p>
+      <div class="cta-row">
+        <a class="pill" href="https://apps.microsoft.com/detail/9NGXDFTDT61Z" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#ico-store"/></svg><span data-t="hero.cta1">Get it on Microsoft Store</span></a>
+        <a class="pill pill-ghost" href="#install"><svg class="ic" aria-hidden="true"><use href="#ico-linux"/></svg><span data-t="hero.cta2">Download for Linux</span></a>
+      </div>
+      <div class="stats">
+        <div class="stat"><span data-t="stat1.l">Subscription</span><b data-t="stat1.v">none</b></div>
+        <div class="stat"><span data-t="stat2.l">Account</span><b data-t="stat2.v">none</b></div>
+        <div class="stat"><span data-t="stat3.l">Internet</span><b data-t="stat3.v">not needed</b></div>
+      </div>
+    </div>
+
+    <div class="wordmark" aria-hidden="true" id="wordmark">
+      <span class="word" id="word"><i style="--i:0">M</i><i style="--i:1">i</i><i style="--i:2">k</i><i style="--i:3">i</i><i style="--i:4">o</i><i style="--i:5">s</i><i style="--i:6">k</i></span>
+    </div>
+  </section>
+
+  <!-- SHOWCASE -->
+  <section class="sec dark g1">
+    <div class="wrap">
+      <h2 class="h2" data-t="show.h2">Your whole counter, on one screen.</h2>
+      <p class="lead muted" data-t="show.p">Search or scan, tap to add, charge. Mikiosk keeps the line moving while it keeps your books straight.</p>
+      <div class="frame">
+        <img src="preview/1-point-of-sale.png" width="1000" height="500" data-ta="alt.pos" alt="Mikiosk point of sale screen with product cards and an empty cart" fetchpriority="high" decoding="async">
+        <span class="tag" style="left:47%;top:22.1%" data-t="tag.1">Search or scan a barcode</span>
+        <span class="tag" style="left:9.7%;top:49.5%" data-t="tag.2">Piece, kilo or liter</span>
+        <span class="tag r" style="left:62%;top:5.5%" data-t="tag.3">Park a sale, serve the next</span>
+        <span class="tag" style="left:79%;top:67%" data-t="tag.4">Cart and checkout</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLARS -->
+  <section class="sec light g2">
+    <div class="wrap">
+      <h2 class="h2" data-t="pil.h2">Designed for the day-to-day work of a shop.</h2>
+      <div class="grid4">
+        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-database"/></svg></span><h3 data-t="pil1.t">Local data</h3><p data-t="pil1.p">Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.</p></div>
+        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-wifi-off"/></svg></span><h3 data-t="pil2.t">Works offline</h3><p data-t="pil2.p">An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.</p></div>
+        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-calculator"/></svg></span><h3 data-t="pil3.t">Exact amounts</h3><p data-t="pil3.p">Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.</p></div>
+        <div class="pcard"><span class="feature-icon"><svg aria-hidden="true"><use href="#ico-file-check"/></svg></span><h3 data-t="pil4.t">Transparent scope</h3><p data-t="pil4.p">Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- THREE JOBS -->
+  <section class="sec dark g3">
+    <div class="wrap">
+      <h2 class="h2" data-t="day.h2">Three jobs. One app.</h2>
+      <p class="lead muted" data-t="day.p">Most of a shopkeeper’s day comes down to selling, restocking and labeling. Mikiosk handles all three without a manual.</p>
+      <div class="grid3">
+        <div class="vig">
+          <div class="preview-shot"><img src="preview/1-point-of-sale.png" width="1000" height="500" data-ta="alt.pos" alt="Mikiosk point of sale screen" loading="lazy" decoding="async"></div>
+          <h3 data-t="v1.t">Sell</h3>
+          <p class="muted" data-t="v1.p">Sell by the piece, the kilo or the liter. Park a cart, split the payment, give exact change.</p>
+        </div>
+        <div class="vig">
+          <div class="preview-shot"><img src="preview/5-inventory-light-mode.png" width="1000" height="500" data-ta="alt.inv" alt="Mikiosk inventory in light mode" loading="lazy" decoding="async"></div>
+          <h3 data-t="v2.t">Restock</h3>
+          <p class="muted" data-t="v2.p">Know what is on the shelf. Every receipt, adjustment and sale lands in a ledger you can trust.</p>
+        </div>
+        <div class="vig">
+          <div class="preview-shot"><img src="preview/3-products-labels.png" width="1000" height="500" data-ta="alt.labels" alt="Mikiosk barcode label designer" loading="lazy" decoding="async"></div>
+          <h3 data-t="v3.t">Label</h3>
+          <p class="muted" data-t="v3.p">Print scannable barcode labels on sheets or rolls, and preview them before the batch.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN ROWS -->
+  <section class="sec light g4">
+    <div class="wrap rows">
+      <div class="row">
+        <div class="row-text">
+          <h2 data-t="row1.t">A catalog you can actually manage.</h2>
+          <p data-t="row1.p">Search by name or barcode, filter by status, and update prices across a whole category in one move. Bring your existing catalog in with an import instead of typing it twice.</p>
+        </div>
+        <div class="shot"><img src="preview/2-products.png" width="1000" height="500" data-ta="alt.products" alt="Mikiosk product catalog with search, filters and bulk actions" loading="lazy" decoding="async"></div>
+      </div>
+
+      <div class="row flip">
+        <div class="row-text">
+          <h2 data-t="row2.t">Barcode labels, ready to stick.</h2>
+          <p data-t="row2.p">Pick your products, choose a sheet or a roll, set the label size in millimeters and preview the PDF before you print. Works with EAN-8, EAN-13, UPC-A and Code 128.</p>
+        </div>
+        <div class="stack">
+          <div class="shot a"><img src="preview/3-products-labels.png" width="1000" height="500" data-ta="alt.labels" alt="Mikiosk barcode label designer with paper and label size options" loading="lazy" decoding="async"></div>
+          <div class="shot b"><img src="preview/4-products-labels-pdf-preview.png" width="1000" height="500" data-ta="alt.pdf" alt="PDF preview of printable barcode labels" loading="lazy" decoding="async"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-text">
+          <h2 data-t="row3.t">Always know what is on the shelf.</h2>
+          <p data-t="row3.p">Physical, reserved and available stock for every product, with a ledger behind every number. Light or dark theme, whichever is kinder to your eyes at closing time.</p>
+        </div>
+        <div class="shot lightshot"><img src="preview/5-inventory-light-mode.png" width="1000" height="500" data-ta="alt.inv" alt="Mikiosk inventory table in light theme showing physical, reserved and available stock" loading="lazy" decoding="async"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INDEX -->
+  <section class="sec bone g5">
+    <div class="wrap">
+      <h2 class="h2" style="max-width:20ch" data-t="idx.h2">Everything is included. Nothing is metered.</h2>
+      <div class="idx">
+        <div class="idx-row"><h3 data-t="idx.sell.t">Sell</h3><ul data-tl="idx.sell"><li>Draft cart with exact piece, weight and volume quantities</li><li>Parked carts, saved automatically as you work</li><li>Discounts, coupons and non-fiscal tax estimates</li><li>Cash and external payments, split settlement and exact change</li><li>Recovery of interrupted checkouts</li><li>Returns and cancellations with optional stock recovery</li></ul></div>
+        <div class="idx-row"><h3 data-t="idx.stock.t">Stock</h3><ul data-tl="idx.stock"><li>Products, categories and images</li><li>Inventory ledger with history for every product</li><li>Bulk price updates and product import</li><li>Barcode labels: EAN-8, EAN-13, UPC-A and Code 128</li><li>Suppliers and received purchases</li></ul></div>
+        <div class="idx-row"><h3 data-t="idx.cash.t">Cash and customers</h3><ul data-tl="idx.cash"><li>Cash register sessions with closing reconciliation</li><li>Manual cash movements</li><li>Customer records and account balances</li><li>Expenses with custom categories, linked to the drawer</li></ul></div>
+        <div class="idx-row"><h3 data-t="idx.rep.t">Reports and documents</h3><ul data-tl="idx.rep"><li>Reports on sales, profit, expenses and cash, with charts</li><li>PDF export from every list and report</li><li>XLSX export for your spreadsheets</li><li>Receipts for 58 mm and 80 mm thermal printers, A4 and Letter</li></ul></div>
+        <div class="idx-row"><h3 data-t="idx.shop.t">Your shop</h3><ul data-tl="idx.shop"><li>51 currencies, with audited base-currency conversion</li><li>English, Spanish and Portuguese interface</li><li>Light and dark themes</li><li>Local backup, restore and factory reset</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INSTALL -->
+  <section class="sec dark g6" id="install">
+    <div class="wrap">
+      <h2 class="h2" data-t="inst.h2">Get Mikiosk in under two minutes.</h2>
+      <p class="ver muted" data-t="inst.p">Current version 1.0.0</p>
+
+      <div class="inst-grid">
+        <div class="icard">
+          <div class="chead"><span class="ico"><svg aria-hidden="true"><use href="#ico-store"/></svg></span><h3>Windows</h3></div>
+          <p class="desc muted" data-t="win.p">Windows 10 (2004) or newer, 64-bit. Updates arrive automatically through the Store.</p>
+          <div class="btns">
+            <a class="pill pill-lime" href="https://apps.microsoft.com/detail/9NGXDFTDT61Z" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#ico-store"/></svg><span data-t="win.btn">Open in Microsoft Store</span></a>
+          </div>
+          <div class="kv"><span data-t="win.id">Product ID</span><code>9NGXDFTDT61Z</code></div>
+          <p class="sublabel" data-t="win.alt">Or install from the command line</p>
+          <div class="code has-copy">
+            <button class="copy" type="button" data-t="copy">Copy</button>
+            <pre><code><span class="cmd">winget install</span> <span class="fl">--id</span> <span class="val">9NGXDFTDT61Z</span> <span class="fl">--source</span> <span class="val">msstore</span></code></pre>
+          </div>
+        </div>
+
+        <div class="icard">
+          <div class="chead"><span class="ico"><svg aria-hidden="true"><use href="#ico-linux"/></svg></span><h3>Linux</h3></div>
+          <p class="desc muted" data-t="lin.p">Debian, Ubuntu and derivatives, 64-bit (amd64). Verify the checksum, then install with apt.</p>
+          <div class="btns">
+            <a class="pill pill-lime" href="https://github.com/denuczi/mikiosk/releases" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#ico-linux"/></svg><span data-t="lin.btn">All releases</span></a>
+          </div>
+          <div class="kv"><span>.deb</span><code>mikiosk_1.0.0-1_amd64.deb</code></div>
+          <p class="sublabel" data-t="lin.alt">Download, verify and install</p>
+          <div class="code has-copy">
+            <button class="copy" type="button" data-t="copy">Copy</button>
+            <pre><code><span class="c"># download the package and its checksum</span>
+<span class="cmd">wget</span> <span class="val">https://github.com/denuczi/mikiosk/releases/download/v1.0.0/mikiosk_1.0.0-1_amd64.deb{,.sha256}</span>
+
+<span class="c"># verify</span>
+<span class="cmd">sha256sum</span> <span class="fl">-c</span> <span class="val">mikiosk_1.0.0-1_amd64.deb.sha256</span>
+
+<span class="c"># install</span>
+<span class="cmd">sudo apt install</span> <span class="val">./mikiosk_1.0.0-1_amd64.deb</span></code></pre>
+          </div>
+        </div>
+      </div>
+
+      <p class="note muted" data-t="inst.note">Back up your store from inside the app before you upgrade or uninstall. Removing the package keeps your data.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec light g7">
+    <div class="wrap">
+      <h2 class="h2" data-t="faq.h2">Questions, answered plainly.</h2>
+      <div class="faq">
+        <details><summary><span data-t="q1">Is Mikiosk really free?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a1">Yes. You can download and use it without paying, and local operation needs no account or subscription. It is designed to stay that way.</div></details>
+        <details><summary><span data-t="q2">Do I need an internet connection?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a2">No. Sales, reports, charts, PDFs and fonts all work offline. You only need the internet to download the app or its updates.</div></details>
+        <details><summary><span data-t="q3">Where is my data stored?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a3">In a local database on your computer. Nothing is uploaded. Back up from inside the app, keep a copy off the machine, and turn on disk encryption to protect it. Read the full <a href="https://denuczi.github.io/mikiosk/privacy.html">privacy policy</a>.</div></details>
+        <details><summary><span data-t="q4">Does it issue tax invoices or take card payments?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a4">No. Receipts are non-fiscal, and payments you collect outside the app are recorded as entries in your sales history. Mikiosk does not process card or online payments.</div></details>
+        <details><summary><span data-t="q5">Which printers and scanners work?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a5">Receipts and labels print through your operating system’s printer drivers, so any printer your computer can use is a candidate. Test one label with your scanner before printing a batch.</div></details>
+        <details><summary><span data-t="q6">Can I use it in my language and currency?</span><span class="plus" aria-hidden="true"></span></summary><div class="ans" data-t="a6">The interface is available in English, Spanish and Portuguese, and Mikiosk supports 51 currencies. You choose the currency when you set up your store.</div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="sec dark cta g8">
+    <div class="wrap">
+      <h2 data-t="cta.h2">Open for business.</h2>
+      <p class="muted" data-t="cta.p">Download Mikiosk and ring up your first sale today.</p>
+      <div class="cta-row">
+        <a class="pill pill-lime" href="https://apps.microsoft.com/detail/9NGXDFTDT61Z" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#ico-store"/></svg><span data-t="hero.cta1">Get it on Microsoft Store</span></a>
+        <a class="pill pill-ghost" href="https://github.com/denuczi/mikiosk" rel="noopener" data-t="cta.src">View the source</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="foot">
+    <div class="left">
+      <img src="assets/branding/mikiosk-symbol.png" width="28" height="28" alt="">
+      <span>© 2026 Mikiosk. <span data-t="foot.tag">Local-first point of sale.</span></span>
+    </div>
+    <nav>
+      <a href="https://denuczi.github.io/mikiosk/privacy.html" data-t="foot.privacy">Privacy</a>
+      <a href="https://github.com/denuczi/mikiosk/tree/main/docs" rel="noopener" data-t="foot.docs">Documentation</a>
+      <a href="https://github.com/denuczi/mikiosk/issues" rel="noopener" data-t="foot.issues">Support</a>
+      <a href="https://github.com/denuczi/mikiosk" rel="noopener">GitHub</a>
+      <a href="https://github.com/denuczi/mikiosk/blob/main/LICENSE" rel="noopener" data-t="foot.license">MIT License</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var I18N = {"en":{"meta.title":"Mikiosk | Free offline point of sale for kiosks and small shops","meta.desc":"Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud. Windows and Linux.","nav.get":"Get Mikiosk","hero.h1":"The point of sale that stays on your side of the counter.","hero.sub":"Mikiosk is a free point of sale and stock control for kiosks and small shops. No account, no subscription, no cloud.","hero.cta1":"Get it on Microsoft Store","hero.cta2":"Download for Linux","stat1.l":"Subscription","stat1.v":"none","stat2.l":"Account","stat2.v":"none","stat3.l":"Internet","stat3.v":"not needed","show.h2":"Your whole counter, on one screen.","show.p":"Search or scan, tap to add, charge. Mikiosk keeps the line moving while it keeps your books straight.","tag.1":"Search or scan a barcode","tag.2":"Piece, kilo or liter","tag.3":"Park a sale, serve the next","tag.4":"Cart and checkout","pil.h2":"Designed for the day-to-day work of a shop.","pil1.t":"Local data","pil1.p":"Your sales, stock and customer records stay in a database on your own computer. No account to create, no server to maintain, and no information uploaded to the cloud.","pil2.t":"Works offline","pil2.p":"An interrupted internet connection does not stop the checkout. Sales and stock operations run locally on your computer.","pil3.t":"Exact amounts","pil3.p":"Amounts are stored in each currency’s minor units and processed with checked arithmetic. This avoids floating-point inaccuracies when the cash register is closed.","pil4.t":"Transparent scope","pil4.p":"Receipts are non-fiscal and external payments are recorded, not processed. Mikiosk states clearly which functions it provides and which it does not.","day.h2":"Three jobs. One app.","day.p":"Most of a shopkeeper’s day comes down to selling, restocking and labeling. Mikiosk handles all three without a manual.","v1.t":"Sell","v1.p":"Sell by the piece, the kilo or the liter. Park a cart, split the payment, give exact change.","v2.t":"Restock","v2.p":"Know what is on the shelf. Every receipt, adjustment and sale lands in a ledger you can trust.","v3.t":"Label","v3.p":"Print scannable barcode labels on sheets or rolls, and preview them before the batch.","row1.t":"A catalog you can actually manage.","row1.p":"Search by name or barcode, filter by status, and update prices across a whole category in one move. Bring your existing catalog in with an import instead of typing it twice.","row2.t":"Barcode labels, ready to stick.","row2.p":"Pick your products, choose a sheet or a roll, set the label size in millimeters and preview the PDF before you print. Works with EAN-8, EAN-13, UPC-A and Code 128.","row3.t":"Always know what is on the shelf.","row3.p":"Physical, reserved and available stock for every product, with a ledger behind every number. Light or dark theme, whichever is kinder to your eyes at closing time.","alt.pos":"Mikiosk point of sale screen with product cards and an empty cart","alt.products":"Mikiosk product catalog with search, filters and bulk actions","alt.labels":"Mikiosk barcode label designer with paper and label size options","alt.pdf":"PDF preview of printable barcode labels","alt.inv":"Mikiosk inventory table in light theme showing physical, reserved and available stock","idx.h2":"Everything is included. Nothing is metered.","idx.sell.t":"Sell","idx.sell":["Draft cart with exact piece, weight and volume quantities","Parked carts, saved automatically as you work","Discounts, coupons and non-fiscal tax estimates","Cash and external payments, split settlement and exact change","Recovery of interrupted checkouts","Returns and cancellations with optional stock recovery"],"idx.stock.t":"Stock","idx.stock":["Products, categories and images","Inventory ledger with history for every product","Bulk price updates and product import","Barcode labels: EAN-8, EAN-13, UPC-A and Code 128","Suppliers and received purchases"],"idx.cash.t":"Cash and customers","idx.cash":["Cash register sessions with closing reconciliation","Manual cash movements","Customer records and account balances","Expenses with custom categories, linked to the drawer"],"idx.rep.t":"Reports and documents","idx.rep":["Reports on sales, profit, expenses and cash, with charts","PDF export from every list and report","XLSX export for your spreadsheets","Receipts for 58 mm and 80 mm thermal printers, A4 and Letter"],"idx.shop.t":"Your shop","idx.shop":["51 currencies, with audited base-currency conversion","English, Spanish and Portuguese interface","Light and dark themes","Local backup, restore and factory reset"],"inst.h2":"Get Mikiosk in under two minutes.","inst.p":"Current version 1.0.0","win.p":"Windows 10 (2004) or newer, 64-bit. Updates arrive automatically through the Store.","win.btn":"Open in Microsoft Store","win.id":"Product ID","win.alt":"Or install from the command line","lin.p":"Debian, Ubuntu and derivatives, 64-bit (amd64). Verify the checksum, then install with apt.","lin.btn":"All releases","lin.alt":"Download, verify and install","copy":"Copy","copied":"Copied","inst.note":"Back up your store from inside the app before you upgrade or uninstall. Removing the package keeps your data.","faq.h2":"Questions, answered plainly.","q1":"Is Mikiosk really free?","a1":"Yes. You can download and use it without paying, and local operation needs no account or subscription. It is designed to stay that way.","q2":"Do I need an internet connection?","a2":"No. Sales, reports, charts, PDFs and fonts all work offline. You only need the internet to download the app or its updates.","q3":"Where is my data stored?","a3":"In a local database on your computer. Nothing is uploaded. Back up from inside the app, keep a copy off the machine, and turn on disk encryption to protect it. Read the full <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">privacy policy</a>.","q4":"Does it issue tax invoices or take card payments?","a4":"No. Receipts are non-fiscal, and payments you collect outside the app are recorded as entries in your sales history. Mikiosk does not process card or online payments.","q5":"Which printers and scanners work?","a5":"Receipts and labels print through your operating system’s printer drivers, so any printer your computer can use is a candidate. Test one label with your scanner before printing a batch.","q6":"Can I use it in my language and currency?","a6":"The interface is available in English, Spanish and Portuguese, and Mikiosk supports 51 currencies. You choose the currency when you set up your store.","cta.h2":"Open for business.","cta.p":"Download Mikiosk and ring up your first sale today.","cta.src":"View the source","foot.tag":"Local-first point of sale.","foot.privacy":"Privacy","foot.docs":"Documentation","foot.issues":"Support","foot.license":"MIT License"},"es":{"meta.title":"Mikiosk | Punto de venta gratuito y sin conexión para kioscos y comercios","meta.desc":"Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube. Windows y Linux.","nav.get":"Obtener Mikiosk","hero.h1":"El punto de venta que se queda de tu lado del mostrador.","hero.sub":"Mikiosk es un punto de venta y control de stock gratuito para kioscos y comercios pequeños. Sin cuenta, sin suscripción, sin nube.","hero.cta1":"Obtener en Microsoft Store","hero.cta2":"Descargar para Linux","stat1.l":"Suscripción","stat1.v":"ninguna","stat2.l":"Cuenta","stat2.v":"ninguna","stat3.l":"Internet","stat3.v":"no necesario","show.h2":"Todo tu mostrador, en una sola pantalla.","show.p":"Busca o escanea, toca para agregar, cobra. Mikiosk mantiene la fila en movimiento mientras lleva tus cuentas en orden.","tag.1":"Busca o escanea un código","tag.2":"Por unidad, kilo o litro","tag.3":"Deja una venta en espera y atiende al siguiente","tag.4":"Carrito y cobro","pil.h2":"Diseñado para el trabajo diario de un comercio.","pil1.t":"Datos locales","pil1.p":"Tus ventas, existencias y clientes se guardan en una base de datos en tu equipo. No necesitas crear una cuenta, mantener un servidor ni subir información a la nube.","pil2.t":"Funciona sin conexión","pil2.p":"Una interrupción de internet no detiene la caja. Las ventas y las operaciones de stock se procesan localmente en tu computadora.","pil3.t":"Importes precisos","pil3.p":"Los importes se almacenan en las unidades menores de cada moneda y se procesan con aritmética verificada. Así se evitan imprecisiones al cerrar la caja.","pil4.t":"Alcance transparente","pil4.p":"Los comprobantes no son fiscales y los pagos externos solo se registran: la aplicación no los procesa. Mikiosk comunica con claridad qué funciones ofrece y cuáles no.","day.h2":"Tres tareas. Una sola app.","day.p":"Casi todo el día de un comerciante se reduce a vender, reponer y etiquetar. Mikiosk se encarga de las tres sin manual.","v1.t":"Vender","v1.p":"Vende por unidad, por kilo o por litro. Deja un carrito en espera, divide el pago, da el cambio exacto.","v2.t":"Reponer","v2.p":"Conoce lo que hay en el estante. Cada compra, ajuste y venta queda en un registro confiable.","v3.t":"Etiquetar","v3.p":"Imprime etiquetas con código de barras en hojas o rollos, y míralas en vista previa antes del lote.","row1.t":"Un catálogo que sí puedes manejar.","row1.p":"Busca por nombre o código de barras, filtra por estado y actualiza los precios de toda una categoría de una vez. Trae tu catálogo existente con una importación en lugar de escribirlo dos veces.","row2.t":"Etiquetas con código de barras, listas para pegar.","row2.p":"Elige tus productos, escoge hoja o rollo, define el tamaño en milímetros y revisa el PDF antes de imprimir. Compatible con EAN-8, EAN-13, UPC-A y Code 128.","row3.t":"Siempre sabes qué hay en el estante.","row3.p":"Stock físico, reservado y disponible de cada producto, con un registro detrás de cada número. Tema claro u oscuro, el que sea más amable con tus ojos a la hora de cerrar.","alt.pos":"Pantalla de punto de venta de Mikiosk con tarjetas de productos y un carrito vacío","alt.products":"Catálogo de productos de Mikiosk con búsqueda, filtros y acciones masivas","alt.labels":"Diseñador de etiquetas de Mikiosk con opciones de papel y tamaño de etiqueta","alt.pdf":"Vista previa en PDF de etiquetas con código de barras listas para imprimir","alt.inv":"Tabla de inventario de Mikiosk en tema claro con stock físico, reservado y disponible","idx.h2":"Todo está incluido. Nada se cobra por uso.","idx.sell.t":"Vender","idx.sell":["Carrito con cantidades exactas por unidad, peso y volumen","Carritos en espera, guardados automáticamente mientras trabajas","Descuentos, cupones y estimaciones de impuestos no fiscales","Pagos en efectivo y externos, cobro dividido y cambio exacto","Recuperación de cobros interrumpidos","Devoluciones y anulaciones con recuperación opcional de stock"],"idx.stock.t":"Stock","idx.stock":["Productos, categorías e imágenes","Registro de inventario con historial por producto","Actualización masiva de precios e importación de productos","Etiquetas de código de barras: EAN-8, EAN-13, UPC-A y Code 128","Proveedores y compras recibidas"],"idx.cash.t":"Caja y clientes","idx.cash":["Sesiones de caja con conciliación al cierre","Movimientos manuales de efectivo","Fichas de clientes y saldos de cuenta","Gastos con categorías propias, vinculados a la caja"],"idx.rep.t":"Informes y documentos","idx.rep":["Informes de ventas, ganancias, gastos y caja, con gráficos","Exportación a PDF desde cada lista e informe","Exportación a XLSX para tus hojas de cálculo","Recibos para impresoras térmicas de 58 mm y 80 mm, A4 y Carta"],"idx.shop.t":"Tu negocio","idx.shop":["51 monedas, con conversión auditada de moneda base","Interfaz en inglés, español y portugués","Temas claro y oscuro","Copia de seguridad local, restauración y restablecimiento de fábrica"],"inst.h2":"Instala Mikiosk en menos de dos minutos.","inst.p":"Versión actual 1.0.0","win.p":"Windows 10 (2004) o posterior, de 64 bits. Las actualizaciones llegan solas por la Store.","win.btn":"Abrir en Microsoft Store","win.id":"ID de producto","win.alt":"O instálalo desde la línea de comandos","lin.p":"Debian, Ubuntu y derivadas, de 64 bits (amd64). Verifica la suma de comprobación y luego instala con apt.","lin.btn":"Todas las versiones","lin.alt":"Descarga, verifica e instala","copy":"Copiar","copied":"Copiado","inst.note":"Haz una copia de seguridad desde la app antes de actualizar o desinstalar. Quitar el paquete conserva tus datos.","faq.h2":"Preguntas, respondidas con claridad.","q1":"¿Mikiosk es realmente gratis?","a1":"Sí. Puedes descargarlo y usarlo sin pagar, y el uso local no requiere cuenta ni suscripción. Está pensado para seguir así.","q2":"¿Necesito conexión a internet?","a2":"No. Ventas, informes, gráficos, PDF y fuentes funcionan sin conexión. Solo necesitas internet para descargar la app o sus actualizaciones.","q3":"¿Dónde se guardan mis datos?","a3":"En una base de datos local en tu computadora. No se sube nada. Haz copias de seguridad desde la app, guarda una copia fuera del equipo y activa el cifrado de disco para protegerla. Lee la <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidad</a> completa.","q4":"¿Emite facturas fiscales o cobra con tarjeta?","a4":"No. Los recibos no son fiscales y los pagos que cobras fuera de la app se registran como entradas en tu historial de ventas. Mikiosk no procesa pagos con tarjeta ni en línea.","q5":"¿Qué impresoras y lectores funcionan?","a5":"Los recibos y las etiquetas se imprimen con los controladores de impresora de tu sistema operativo, así que cualquier impresora que use tu computadora es candidata. Prueba una etiqueta con tu lector antes de imprimir un lote.","q6":"¿Puedo usarlo en mi idioma y moneda?","a6":"La interfaz está disponible en inglés, español y portugués, y Mikiosk admite 51 monedas. Eliges la moneda al configurar tu negocio.","cta.h2":"Abierto para vender.","cta.p":"Descarga Mikiosk y registra tu primera venta hoy.","cta.src":"Ver el código fuente","foot.tag":"Punto de venta local.","foot.privacy":"Privacidad","foot.docs":"Documentación","foot.issues":"Soporte","foot.license":"Licencia MIT"},"pt":{"meta.title":"Mikiosk | Ponto de venda gratuito e offline para quiosques e pequenos comércios","meta.desc":"O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem. Windows e Linux.","nav.get":"Baixar o Mikiosk","hero.h1":"O ponto de venda que fica do seu lado do balcão.","hero.sub":"O Mikiosk é um ponto de venda e controle de estoque gratuito para quiosques e pequenos comércios. Sem conta, sem assinatura, sem nuvem.","hero.cta1":"Baixar na Microsoft Store","hero.cta2":"Baixar para Linux","stat1.l":"Assinatura","stat1.v":"nenhuma","stat2.l":"Conta","stat2.v":"nenhuma","stat3.l":"Internet","stat3.v":"dispensável","show.h2":"Todo o seu balcão, em uma única tela.","show.p":"Busque ou escaneie, toque para adicionar, cobre. O Mikiosk mantém a fila andando enquanto mantém suas contas em ordem.","tag.1":"Busque ou escaneie um código","tag.2":"Por unidade, quilo ou litro","tag.3":"Deixe uma venda em espera e atenda o próximo","tag.4":"Carrinho e cobrança","pil.h2":"Projetado para a rotina diária de um comércio.","pil1.t":"Dados locais","pil1.p":"Suas vendas, seu estoque e os dados dos clientes ficam em um banco de dados no próprio computador. Não é necessário criar uma conta, manter um servidor ou enviar informações para a nuvem.","pil2.t":"Funciona offline","pil2.p":"Uma interrupção da internet não impede o atendimento no caixa. As vendas e as operações de estoque são processadas localmente no computador.","pil3.t":"Valores precisos","pil3.p":"Os valores são armazenados nas unidades menores de cada moeda e processados com aritmética verificada. Isso evita imprecisões no fechamento do caixa.","pil4.t":"Escopo transparente","pil4.p":"Os recibos não são fiscais e os pagamentos externos são registrados, não processados. O Mikiosk informa com clareza quais funções oferece e quais não oferece.","day.h2":"Três tarefas. Um só app.","day.p":"Quase todo o dia de um lojista se resume a vender, repor e etiquetar. O Mikiosk cuida das três sem manual.","v1.t":"Vender","v1.p":"Venda por unidade, por quilo ou por litro. Deixe um carrinho em espera, divida o pagamento, dê o troco exato.","v2.t":"Repor","v2.p":"Saiba o que há na prateleira. Cada compra, ajuste e venda entra em um registro confiável.","v3.t":"Etiquetar","v3.p":"Imprima etiquetas com código de barras em folhas ou rolos e confira a pré-visualização antes do lote.","row1.t":"Um catálogo que você consegue de fato gerenciar.","row1.p":"Busque por nome ou código de barras, filtre por status e atualize os preços de uma categoria inteira de uma vez. Traga seu catálogo atual com uma importação, sem digitar tudo de novo.","row2.t":"Etiquetas com código de barras, prontas para colar.","row2.p":"Escolha seus produtos, selecione folha ou rolo, defina o tamanho em milímetros e confira o PDF antes de imprimir. Compatível com EAN-8, EAN-13, UPC-A e Code 128.","row3.t":"Sempre saiba o que há na prateleira.","row3.p":"Estoque físico, reservado e disponível de cada produto, com um registro por trás de cada número. Tema claro ou escuro, o que for mais gentil com seus olhos na hora de fechar.","alt.pos":"Tela de ponto de venda do Mikiosk com cartões de produtos e um carrinho vazio","alt.products":"Catálogo de produtos do Mikiosk com busca, filtros e ações em massa","alt.labels":"Editor de etiquetas do Mikiosk com opções de papel e tamanho da etiqueta","alt.pdf":"Pré-visualização em PDF de etiquetas com código de barras prontas para imprimir","alt.inv":"Tabela de estoque do Mikiosk no tema claro com estoque físico, reservado e disponível","idx.h2":"Tudo incluído. Nada é cobrado por uso.","idx.sell.t":"Vender","idx.sell":["Carrinho com quantidades exatas por unidade, peso e volume","Carrinhos em espera, salvos automaticamente enquanto você trabalha","Descontos, cupons e estimativas de impostos não fiscais","Pagamentos em dinheiro e externos, divisão do pagamento e troco exato","Recuperação de cobranças interrompidas","Devoluções e cancelamentos com recuperação opcional de estoque"],"idx.stock.t":"Estoque","idx.stock":["Produtos, categorias e imagens","Registro de estoque com histórico de cada produto","Atualização de preços em massa e importação de produtos","Etiquetas de código de barras: EAN-8, EAN-13, UPC-A e Code 128","Fornecedores e compras recebidas"],"idx.cash.t":"Caixa e clientes","idx.cash":["Sessões de caixa com conferência no fechamento","Movimentações manuais de dinheiro","Cadastro de clientes e saldos de conta","Despesas com categorias próprias, ligadas ao caixa"],"idx.rep.t":"Relatórios e documentos","idx.rep":["Relatórios de vendas, lucro, despesas e caixa, com gráficos","Exportação em PDF de cada lista e relatório","Exportação em XLSX para suas planilhas","Recibos para impressoras térmicas de 58 mm e 80 mm, A4 e Carta"],"idx.shop.t":"Seu negócio","idx.shop":["51 moedas, com conversão auditada da moeda base","Interface em inglês, espanhol e português","Temas claro e escuro","Backup local, restauração e redefinição de fábrica"],"inst.h2":"Instale o Mikiosk em menos de dois minutos.","inst.p":"Versão atual 1.0.0","win.p":"Windows 10 (2004) ou superior, 64 bits. As atualizações chegam sozinhas pela Store.","win.btn":"Abrir na Microsoft Store","win.id":"ID do produto","win.alt":"Ou instale pela linha de comando","lin.p":"Debian, Ubuntu e derivadas, 64 bits (amd64). Verifique o checksum e depois instale com o apt.","lin.btn":"Todas as versões","lin.alt":"Baixe, verifique e instale","copy":"Copiar","copied":"Copiado","inst.note":"Faça um backup pelo app antes de atualizar ou desinstalar. Remover o pacote mantém seus dados.","faq.h2":"Perguntas, respondidas com clareza.","q1":"O Mikiosk é mesmo gratuito?","a1":"Sim. Você pode baixar e usar sem pagar, e o uso local não exige conta nem assinatura. Foi pensado para continuar assim.","q2":"Preciso de conexão com a internet?","a2":"Não. Vendas, relatórios, gráficos, PDFs e fontes funcionam offline. Você só precisa de internet para baixar o app ou suas atualizações.","q3":"Onde ficam guardados os meus dados?","a3":"Em um banco de dados local no seu computador. Nada é enviado. Faça backups pelo app, guarde uma cópia fora da máquina e ative a criptografia de disco para protegê-lo. Leia a <a href=\"https://denuczi.github.io/mikiosk/privacy.html\">política de privacidade</a> completa.","q4":"Emite nota fiscal ou cobra no cartão?","a4":"Não. Os recibos não são fiscais, e os pagamentos recebidos fora do app são registrados como lançamentos no histórico de vendas. O Mikiosk não processa pagamentos com cartão nem online.","q5":"Quais impressoras e leitores funcionam?","a5":"Recibos e etiquetas são impressos pelos drivers de impressora do seu sistema operacional, então qualquer impressora que o seu computador use é candidata. Teste uma etiqueta com o seu leitor antes de imprimir um lote.","q6":"Posso usar no meu idioma e na minha moeda?","a6":"A interface está disponível em inglês, espanhol e português, e o Mikiosk aceita 51 moedas. Você escolhe a moeda ao configurar o seu negócio.","cta.h2":"Aberto para vender.","cta.p":"Baixe o Mikiosk e faça sua primeira venda hoje.","cta.src":"Ver o código-fonte","foot.tag":"Ponto de venda local.","foot.privacy":"Privacidade","foot.docs":"Documentação","foot.issues":"Suporte","foot.license":"Licença MIT"}};
+  var SUPPORTED = ['en', 'es', 'pt'];
+  var current = 'en';
+
+  function detect() {
+    try {
+      var q = new URLSearchParams(location.search).get('lang');
+      if (SUPPORTED.indexOf(q) > -1) return q;
+    } catch (e) {}
+    try {
+      var s = localStorage.getItem('mk-lang');
+      if (SUPPORTED.indexOf(s) > -1) return s;
+    } catch (e) {}
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+    for (var i = 0; i < list.length; i++) {
+      var c = String(list[i] || '').slice(0, 2).toLowerCase();
+      if (SUPPORTED.indexOf(c) > -1) return c;
+    }
+    return 'en';
+  }
+
+  function setLang(l, persist) {
+    var d = I18N[l]; if (!d) return;
+    current = l;
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-t]').forEach(function (el) {
+      var v = d[el.getAttribute('data-t')]; if (v != null) el.innerHTML = v;
+    });
+    document.querySelectorAll('[data-tl]').forEach(function (el) {
+      var arr = d[el.getAttribute('data-tl')]; if (!arr) return;
+      el.innerHTML = arr.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    });
+    document.querySelectorAll('[data-ta]').forEach(function (el) {
+      var v = d[el.getAttribute('data-ta')]; if (v) el.setAttribute('alt', v);
+    });
+    var md = document.querySelector('meta[name="description"]'); if (md) md.setAttribute('content', d['meta.desc']);
+    var ot = document.querySelector('meta[property="og:title"]'); if (ot) ot.setAttribute('content', d['meta.title']);
+    var od = document.querySelector('meta[property="og:description"]'); if (od) od.setAttribute('content', d['meta.desc']);
+    document.querySelectorAll('.langs button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === l));
+    });
+    if (persist) { try { localStorage.setItem('mk-lang', l); } catch (e) {} }
+  }
+
+  document.querySelectorAll('.langs button').forEach(function (b) {
+    b.addEventListener('click', function () { setLang(b.getAttribute('data-lang'), true); });
+  });
+
+  /* copy buttons */
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var pre = btn.parentElement.querySelector('pre');
+      var text = pre.innerText.replace(/\s+$/, '');
+      function done() {
+        btn.textContent = I18N[current]['copied'];
+        setTimeout(function () { btn.textContent = I18N[current]['copy']; }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+      } else { fallback(text); done(); }
+    });
+  });
+  function fallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  /* fit the wordmark so it spans the viewport and bleeds slightly past both edges */
+  function fit() {
+    var wm = document.getElementById('wordmark'), word = document.getElementById('word');
+    if (!wm || !word) return;
+    wm.style.fontSize = '100px';
+    var w = word.getBoundingClientRect().width;
+    if (!w) return;
+    var vw = document.documentElement.clientWidth;
+    wm.style.fontSize = (vw * 1.03 / w * 100) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); }
+
+  var start = detect();
+  if (start !== 'en') setLang(start, false);
+})();
+</script>
+</body>
+</html>
