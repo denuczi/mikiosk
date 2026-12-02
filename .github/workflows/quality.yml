@@ -1,8 +1,22 @@
+
 name: Quality
 
 on:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'index.html'
+      - 'privacy.html'
+      - 'preview/**'
+
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'index.html'
+      - 'privacy.html'
+      - 'preview/**'
 
 permissions:
   contents: read
